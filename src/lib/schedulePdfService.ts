@@ -10,6 +10,15 @@ import { Share } from '@capacitor/share';
 import { CourseItem, CourseNoteItem } from '../types/schedule';
 import { registerTurkishFonts, setPdfTypography } from './pdfFonts';
 import { FontThemeId } from './fontStorage';
+import {
+  PDF_PRINT_PALETTE,
+  PDF_PAGE_MARGINS,
+  setTextRgb,
+  setFillRgb,
+  setDrawRgb,
+  drawEditorialTopRule,
+  drawEditorialSectionHeader
+} from './pdfPalette';
 
 export interface MergedCourseGroup {
   key: string;
@@ -90,8 +99,10 @@ export function truncateTextToWidth(doc: jsPDF, text: string, maxWidth: number):
 }
 
 /**
- * Draws an aesthetic rounded badge with custom fill, border, and text.
- * Perfect for badging lecture dates, times, and tags.
+ * Draws a restrained 2-color print-ready badge using the editorial palette:
+ * - 'burgundy': Single focal highlight (white surface, crisp #8a2a43 hairline border & text)
+ * - 'amber':    Emphasized ink tag (warm paper #f7f5f0, #e2ddd3 border, #1c1917 dark ink)
+ * - others:     Neutral metadata tag (warm paper #f7f5f0, #e2ddd3 border, #334155 ink)
  */
 export function drawPillBadge(
   doc: jsPDF,
@@ -109,34 +120,27 @@ export function drawPillBadge(
   const badgeHeight = 5.2;
   const startX = alignRight ? x - badgeWidth : x;
 
-  if (variant === 'amber') {
-    // Warm amber badge for Lecture Date (Ders Tarihi)
-    doc.setFillColor(254, 243, 199); // #fef3c7
-    doc.setDrawColor(245, 158, 11); // #f59e0b
-    doc.setTextColor(180, 83, 9); // #b45309
-  } else if (variant === 'emerald') {
-    // Soft emerald badge for Day/Hour or Completed
-    doc.setFillColor(236, 253, 245); // #ecfdf5
-    doc.setDrawColor(52, 211, 153); // #34d399
-    doc.setTextColor(4, 120, 87); // #047857
-  } else if (variant === 'teal') {
-    doc.setFillColor(240, 253, 250); // #f0fdfa
-    doc.setDrawColor(45, 212, 191); // #2dd4bf
-    doc.setTextColor(15, 118, 110); // #0f766e
-  } else if (variant === 'burgundy') {
-    // Brand burgundy badge
-    doc.setFillColor(253, 242, 244); // #fdf2f4
-    doc.setDrawColor(244, 162, 97); // #f4a261
-    doc.setTextColor(138, 42, 67); // #8a2a43
+  if (variant === 'burgundy') {
+    // Institutional burgundy focal accent (< 10% ink budget; crisp in B&W print)
+    setFillRgb(doc, PDF_PRINT_PALETTE.white);
+    setDrawRgb(doc, PDF_PRINT_PALETTE.burgundy);
+    setTextRgb(doc, PDF_PRINT_PALETTE.burgundy);
+    doc.setLineWidth(0.3);
+  } else if (variant === 'amber') {
+    // Primary dark ink tag on warm paper gray (dates, course codes)
+    setFillRgb(doc, PDF_PRINT_PALETTE.paperBg);
+    setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
+    setTextRgb(doc, PDF_PRINT_PALETTE.inkPrimary);
+    doc.setLineWidth(0.25);
   } else {
-    // Neutral gray badge
-    doc.setFillColor(243, 244, 246);
-    doc.setDrawColor(209, 213, 219);
-    doc.setTextColor(51, 65, 85);
+    // Quiet secondary dark ink metadata tag on warm paper gray
+    setFillRgb(doc, PDF_PRINT_PALETTE.paperBg);
+    setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
+    setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
+    doc.setLineWidth(0.25);
   }
 
-  doc.setLineWidth(0.25);
-  doc.roundedRect(startX, y, badgeWidth, badgeHeight, 1.4, 1.4, 'FD');
+  doc.roundedRect(startX, y, badgeWidth, badgeHeight, 1.2, 1.2, 'FD');
   doc.text(cleanText, startX + 3.25, y + 3.8);
 
   return { width: badgeWidth, height: badgeHeight };
@@ -210,7 +214,8 @@ export function groupNotesByCourseAndGrade(
  */
 export async function deliverPdf(
   doc: jsPDF,
-  filename: string
+  filename: string,
+  shareMeta?: { text?: string; dialogTitle?: string }
 ): Promise<{ success: boolean; method: 'native-share' | 'browser-download'; message: string }> {
   const safeFilename = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
 
@@ -227,9 +232,9 @@ export async function deliverPdf(
 
       await Share.share({
         title: safeFilename,
-        text: 'K7AÜ Kampüs Dijital Ders Notları PDF Raporu',
+        text: shareMeta?.text || 'K7AÜ Kampüs Dijital Ders Notları PDF Raporu',
         url: fileResult.uri,
-        dialogTitle: 'Ders Notları PDF Dosyasını Kaydet / Aç'
+        dialogTitle: shareMeta?.dialogTitle || 'Ders Notları PDF Dosyasını Kaydet / Aç'
       });
 
       return {
@@ -298,11 +303,12 @@ export function buildCourseNotesPdfDoc(options: {
 
   const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
   const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
-  const marginX = 14;
-  const contentWidth = pageWidth - marginX * 2; // 182mm
-  const bottomMargin = 16;
+  const marginX = PDF_PAGE_MARGINS.side; // 18mm
+  const marginTop = PDF_PAGE_MARGINS.top; // 18mm
+  const contentWidth = pageWidth - marginX * 2; // 174mm
+  const bottomMargin = PDF_PAGE_MARGINS.bottom; // 20mm
 
-  let currentY = 12;
+  let currentY = marginTop;
 
   const dateStr = new Date().toLocaleDateString('tr-TR', {
     day: 'numeric',
@@ -321,16 +327,12 @@ export function buildCourseNotesPdfDoc(options: {
 
   const drawPageHeader = (isFirstPage: boolean) => {
     if (isFirstPage) {
-      const bannerHeight = 2.8;
-      doc.setFillColor(138, 42, 67);
-      doc.rect(marginX, currentY, contentWidth, bannerHeight, 'F');
-      
-      // Symmetrical breathing room between top banner and header title
-      currentY += bannerHeight + 6.0;
+      const ruleHeight = drawEditorialTopRule(doc, marginX, currentY, contentWidth);
+      currentY += ruleHeight + 6.4;
 
       setPdfTypography(doc, 'heading', 'bold');
-      doc.setFontSize(13);
-      doc.setTextColor(138, 42, 67);
+      doc.setFontSize(12.5);
+      setTextRgb(doc, PDF_PRINT_PALETTE.burgundy);
       doc.text('K7AÜ KAMPÜS DİJİTAL', marginX, currentY);
 
       const reportDateText = `Rapor Tarihi: ${dateStr}`;
@@ -340,7 +342,7 @@ export function buildCourseNotesPdfDoc(options: {
 
       setPdfTypography(doc, 'heading', 'bold');
       doc.setFontSize(9.5);
-      doc.setTextColor(38, 70, 83);
+      setTextRgb(doc, PDF_PRINT_PALETTE.inkPrimary);
       const subtitle =
         subtitleOverride ||
         (notes.length > 1
@@ -350,29 +352,24 @@ export function buildCourseNotesPdfDoc(options: {
 
       currentY += 4.5;
 
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.4);
+      setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
+      doc.setLineWidth(0.35);
       doc.line(marginX, currentY, pageWidth - marginX, currentY);
       currentY += 6;
     } else {
-      const bannerHeight = 1.8;
-      doc.setFillColor(138, 42, 67);
-      doc.rect(marginX, currentY, contentWidth, bannerHeight, 'F');
-      currentY += bannerHeight + 4.2;
-
       setPdfTypography(doc, 'heading', 'bold');
-      doc.setFontSize(8.5);
-      doc.setTextColor(138, 42, 67);
+      doc.setFontSize(8.2);
+      setTextRgb(doc, PDF_PRINT_PALETTE.burgundy);
       const runningTitle = `${courseCode} - ${courseName} • Ders Notları`;
       doc.text(truncateTextToWidth(doc, runningTitle, contentWidth - 55), marginX, currentY);
 
       setPdfTypography(doc, 'body', 'normal');
       doc.setFontSize(7.5);
-      doc.setTextColor(100, 116, 139);
+      setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
       doc.text('K7AÜ Kampüs Dijital', pageWidth - marginX, currentY, { align: 'right' });
 
       currentY += 3.5;
-      doc.setDrawColor(226, 232, 240);
+      setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
       doc.setLineWidth(0.3);
       doc.line(marginX, currentY, pageWidth - marginX, currentY);
       currentY += 5.5;
@@ -380,14 +377,14 @@ export function buildCourseNotesPdfDoc(options: {
   };
 
   const drawPageFooter = (pageNum: number, totalPages: number) => {
-    const footerY = pageHeight - 9;
-    doc.setDrawColor(226, 232, 240);
+    const footerY = pageHeight - PDF_PAGE_MARGINS.footerOffset;
+    setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
     doc.setLineWidth(0.3);
     doc.line(marginX, footerY - 2.5, pageWidth - marginX, footerY - 2.5);
 
     setPdfTypography(doc, 'body', 'normal');
     doc.setFontSize(7.5);
-    doc.setTextColor(148, 163, 184);
+    setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
     doc.text(
       'K7AÜ Kampüs Dijital • Akademik Notlar Arşivi',
       marginX,
@@ -404,7 +401,7 @@ export function buildCourseNotesPdfDoc(options: {
   const ensureSpace = (neededHeight: number) => {
     if (currentY + neededHeight > pageHeight - bottomMargin) {
       doc.addPage();
-      currentY = 12;
+      currentY = marginTop;
       drawPageHeader(false);
     }
   };
@@ -415,9 +412,11 @@ export function buildCourseNotesPdfDoc(options: {
   // 2. Course Meta Card
   const metaCardX = marginX;
   const metaCardWidth = contentWidth;
-  const col1X = metaCardX + 5;
-  const col2X = metaCardX + 94;
-  const colWidth = 83;
+  const colPad = 5;
+  const colGap = 6;
+  const colWidth = (metaCardWidth - colPad * 2 - colGap) / 2;
+  const col1X = metaCardX + colPad;
+  const col2X = col1X + colWidth + colGap;
 
   setPdfTypography(doc, 'heading', 'bold');
   doc.setFontSize(11);
@@ -431,14 +430,14 @@ export function buildCourseNotesPdfDoc(options: {
 
   ensureSpace(metaBoxHeight + 6);
 
-  doc.setFillColor(250, 250, 249);
-  doc.setDrawColor(226, 232, 240);
-  doc.setLineWidth(0.35);
-  doc.roundedRect(metaCardX, currentY, metaCardWidth, metaBoxHeight, 2, 2, 'FD');
+  setFillRgb(doc, PDF_PRINT_PALETTE.paperBg);
+  setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
+  doc.setLineWidth(0.32);
+  doc.roundedRect(metaCardX, currentY, metaCardWidth, metaBoxHeight, 1.6, 1.6, 'FD');
 
   setPdfTypography(doc, 'heading', 'bold');
   doc.setFontSize(11);
-  doc.setTextColor(30, 41, 59);
+  setTextRgb(doc, PDF_PRINT_PALETTE.inkPrimary);
   let titleCursorY = currentY + 6.5;
   wrappedTitleLines.forEach((tLine: string) => {
     doc.text(tLine, col1X, titleCursorY);
@@ -447,7 +446,7 @@ export function buildCourseNotesPdfDoc(options: {
 
   setPdfTypography(doc, 'body', 'normal');
   doc.setFontSize(8.2);
-  doc.setTextColor(71, 85, 105);
+  setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
 
   let metaY = titleCursorY + 1.5;
 
@@ -480,13 +479,17 @@ export function buildCourseNotesPdfDoc(options: {
 
     setPdfTypography(doc, 'heading', 'bold');
     doc.setFontSize(9.5);
-    doc.setTextColor(138, 42, 67);
+    setTextRgb(doc, PDF_PRINT_PALETTE.inkPrimary);
     doc.text('DERS NOTLARI İÇİNDEKİLER VE İŞLENEN KONULAR', marginX, currentY);
-    currentY += 4.5;
+    currentY += 4.2;
 
-    doc.setDrawColor(226, 232, 240);
+    setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
     doc.setLineWidth(0.3);
     doc.line(marginX, currentY, pageWidth - marginX, currentY);
+    // Subtle burgundy section indicator rule
+    setDrawRgb(doc, PDF_PRINT_PALETTE.burgundy);
+    doc.setLineWidth(0.65);
+    doc.line(marginX, currentY, marginX + 26, currentY);
     currentY += 5.5;
 
     notes.forEach((item, idx) => {
@@ -494,12 +497,12 @@ export function buildCourseNotesPdfDoc(options: {
 
       setPdfTypography(doc, 'body', 'bold');
       doc.setFontSize(8);
-      doc.setTextColor(100, 116, 139);
+      setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
       doc.text(`${idx + 1}.`, marginX + 2, currentY + 3.8);
 
       setPdfTypography(doc, 'body', 'normal');
       doc.setFontSize(8.2);
-      doc.setTextColor(30, 41, 59);
+      setTextRgb(doc, PDF_PRINT_PALETTE.inkPrimary);
       const rawTitle = formatPdfText(item.title || 'Ders Notu');
       const maxTitleWidth = contentWidth - 62;
       const cleanTitle = truncateTextToWidth(doc, rawTitle, maxTitleWidth);
@@ -524,22 +527,20 @@ export function buildCourseNotesPdfDoc(options: {
 
     ensureSpace(32);
 
-    const headerBoxHeight = 9.5;
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.35);
-    doc.roundedRect(marginX, currentY, contentWidth, headerBoxHeight, 1.5, 1.5, 'FD');
+    const headerBoxHeight = 9.2;
+    setFillRgb(doc, PDF_PRINT_PALETTE.burgundy);
+    doc.roundedRect(marginX, currentY, contentWidth, headerBoxHeight, 1.2, 1.2, 'F');
 
     setPdfTypography(doc, 'heading', 'bold');
     doc.setFontSize(9.2);
-    doc.setTextColor(138, 42, 67);
+    setTextRgb(doc, PDF_PRINT_PALETTE.white);
     const maxTitleW = contentWidth - 64;
     const cleanHeaderTitle = truncateTextToWidth(doc, formatPdfText(noteTitle), maxTitleW);
-    doc.text(cleanHeaderTitle, marginX + 3.5, currentY + 6.2);
+    doc.text(cleanHeaderTitle, marginX + 3.5, currentY + 6.1);
 
     const noteDateStr = formatTurkishDate(note.date);
     const dateBadgeLabel = noteDateStr ? `Ders Tarihi: ${noteDateStr}` : 'Ders Notu Kaydı';
-    drawPillBadge(doc, dateBadgeLabel, pageWidth - marginX - 2.5, currentY + 2.15, 'amber', true);
+    drawPillBadge(doc, dateBadgeLabel, pageWidth - marginX - 2.5, currentY + 2.0, 'amber', true);
 
     currentY += headerBoxHeight + 3.5;
 
@@ -586,7 +587,7 @@ export function buildCourseNotesPdfDoc(options: {
 
     setPdfTypography(doc, 'body', 'normal');
     doc.setFontSize(fontSize);
-    doc.setTextColor(30, 41, 59);
+    setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
 
     const cleanContent = formatPdfText(note.content || 'Not içeriği bulunmuyor.');
     const paragraphs = cleanContent.split('\n');
@@ -612,7 +613,7 @@ export function buildCourseNotesPdfDoc(options: {
 
         setPdfTypography(doc, 'body', 'normal');
         doc.setFontSize(fontSize);
-        doc.setTextColor(30, 41, 59);
+        setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
 
         // Aligned with header box title and badges at marginX + 3.5
         const lineX = marginX + 3.5 + (lIdx === 0 ? 0 : lineIndent);
@@ -626,7 +627,7 @@ export function buildCourseNotesPdfDoc(options: {
     if (index < notes.length - 1) {
       ensureSpace(14);
       currentY += 2;
-      doc.setDrawColor(226, 232, 240);
+      setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
       doc.setLineWidth(0.3);
       doc.line(marginX, currentY, pageWidth - marginX, currentY);
       currentY += 8;
@@ -691,29 +692,28 @@ export function buildMasterBookletPdfDoc(
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const marginX = 14;
-  const contentWidth = pageWidth - marginX * 2;
-  const bottomMargin = 16;
+  const marginX = PDF_PAGE_MARGINS.side; // 18mm
+  const marginTop = PDF_PAGE_MARGINS.top; // 18mm
+  const contentWidth = pageWidth - marginX * 2; // 174mm
+  const bottomMargin = PDF_PAGE_MARGINS.bottom; // 20mm
 
-  let currentY = 12;
+  let currentY = marginTop;
   const dateStr = new Date().toLocaleDateString('tr-TR', {
     day: 'numeric',
     month: 'long',
     year: 'numeric'
   });
 
-  const drawPageHeader = (isFirstPage: boolean) => {
+  let activeRunningHeader = 'K7AÜ KAMPÜS DİJİTAL • TÜM DERSLER NOT KİTAPÇIĞI';
+
+  const drawPageHeader = (isFirstPage: boolean, customLeftTitle?: string) => {
     if (isFirstPage) {
-      const bannerHeight = 2.8;
-      doc.setFillColor(138, 42, 67);
-      doc.rect(marginX, currentY, contentWidth, bannerHeight, 'F');
-      
-      // Symmetrical breathing room between top banner and header title
-      currentY += bannerHeight + 6.0;
+      const ruleHeight = drawEditorialTopRule(doc, marginX, currentY, contentWidth);
+      currentY += ruleHeight + 6.4;
 
       setPdfTypography(doc, 'heading', 'bold');
-      doc.setFontSize(13);
-      doc.setTextColor(138, 42, 67);
+      doc.setFontSize(12.5);
+      setTextRgb(doc, PDF_PRINT_PALETTE.burgundy);
       doc.text('K7AÜ KAMPÜS DİJİTAL', marginX, currentY);
 
       const reportDateText = `Rapor Tarihi: ${dateStr}`;
@@ -723,32 +723,32 @@ export function buildMasterBookletPdfDoc(
 
       setPdfTypography(doc, 'heading', 'bold');
       doc.setFontSize(9.5);
-      doc.setTextColor(38, 70, 83);
+      setTextRgb(doc, PDF_PRINT_PALETTE.inkPrimary);
       doc.text('TÜM DERSLER ÇALIŞMA VE DERS NOTLARI KİTAPÇIĞI', marginX, currentY);
 
       currentY += 4.5;
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.4);
+      setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
+      doc.setLineWidth(0.35);
       doc.line(marginX, currentY, pageWidth - marginX, currentY);
       currentY += 6;
     } else {
-      const bannerHeight = 1.8;
-      doc.setFillColor(138, 42, 67);
-      doc.rect(marginX, currentY, contentWidth, bannerHeight, 'F');
-      currentY += bannerHeight + 4.2;
-
+      const headerLabel = customLeftTitle || activeRunningHeader;
       setPdfTypography(doc, 'heading', 'bold');
-      doc.setFontSize(8.5);
-      doc.setTextColor(138, 42, 67);
-      doc.text('K7AÜ KAMPÜS DİJİTAL • TÜM DERSLER NOT KİTAPÇIĞI', marginX, currentY);
+      doc.setFontSize(8.2);
+      setTextRgb(doc, PDF_PRINT_PALETTE.burgundy);
+      doc.text(
+        truncateTextToWidth(doc, formatPdfText(headerLabel), contentWidth - 46),
+        marginX,
+        currentY
+      );
 
       setPdfTypography(doc, 'body', 'normal');
       doc.setFontSize(7.5);
-      doc.setTextColor(100, 116, 139);
+      setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
       doc.text(`Rapor: ${dateStr}`, pageWidth - marginX, currentY, { align: 'right' });
 
       currentY += 3.5;
-      doc.setDrawColor(226, 232, 240);
+      setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
       doc.setLineWidth(0.3);
       doc.line(marginX, currentY, pageWidth - marginX, currentY);
       currentY += 5.5;
@@ -756,14 +756,14 @@ export function buildMasterBookletPdfDoc(
   };
 
   const drawPageFooter = (pageNum: number, totalPages: number) => {
-    const footerY = pageHeight - 9;
-    doc.setDrawColor(226, 232, 240);
+    const footerY = pageHeight - PDF_PAGE_MARGINS.footerOffset;
+    setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
     doc.setLineWidth(0.3);
     doc.line(marginX, footerY - 2.5, pageWidth - marginX, footerY - 2.5);
 
     setPdfTypography(doc, 'body', 'normal');
     doc.setFontSize(7.5);
-    doc.setTextColor(148, 163, 184);
+    setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
     doc.text(
       'K7AÜ Kampüs Dijital • Genel Ders Notları Kitapçığı',
       marginX,
@@ -780,7 +780,7 @@ export function buildMasterBookletPdfDoc(
   const ensureSpace = (neededHeight: number) => {
     if (currentY + neededHeight > pageHeight - bottomMargin) {
       doc.addPage();
-      currentY = 12;
+      currentY = marginTop;
       drawPageHeader(false);
     }
   };
@@ -790,80 +790,135 @@ export function buildMasterBookletPdfDoc(
 
   // Overview box
   ensureSpace(25);
-  doc.setFillColor(250, 250, 249);
-  doc.setDrawColor(226, 232, 240);
-  doc.setLineWidth(0.35);
-  doc.roundedRect(marginX, currentY, contentWidth, 20, 2, 2, 'FD');
+  setFillRgb(doc, PDF_PRINT_PALETTE.paperBg);
+  setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
+  doc.setLineWidth(0.32);
+  doc.roundedRect(marginX, currentY, contentWidth, 20, 1.6, 1.6, 'FD');
 
   setPdfTypography(doc, 'heading', 'bold');
   doc.setFontSize(10.5);
-  doc.setTextColor(38, 70, 83);
+  setTextRgb(doc, PDF_PRINT_PALETTE.inkPrimary);
   doc.text('GENEL AKADEMİK NOT RAPORU', marginX + 5, currentY + 6.5);
 
   setPdfTypography(doc, 'body', 'normal');
   doc.setFontSize(8.2);
-  doc.setTextColor(71, 85, 105);
+  setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
   doc.text(
-    formatPdfText(`Farklı Ders Grubu: ${groups.length} Ders`),
+    truncateTextToWidth(doc, formatPdfText(`Farklı Ders Grubu: ${groups.length} Ders`), 52),
     marginX + 5,
     currentY + 14
   );
   doc.text(
-    formatPdfText(`Toplam Kayıtlı Not: ${allNotes.length} Adet`),
-    marginX + 65,
+    truncateTextToWidth(doc, formatPdfText(`Toplam Kayıtlı Not: ${allNotes.length} Adet`), 54),
+    marginX + 60,
     currentY + 14
   );
   doc.text(
-    'Tüm Sınıflar ve İşlenen Konular',
-    marginX + 125,
+    truncateTextToWidth(doc, 'Tüm Sınıflar ve İşlenen Konular', contentWidth - 122),
+    marginX + 118,
     currentY + 14
   );
 
-  currentY += 27;
+  currentY += 26;
 
-  // Process each Course Group
+  // Process each Course Group — each course section begins with a clean chapter divider
+  const totalGroupsPadded = String(groups.length).padStart(2, '0');
+
   for (let gIdx = 0; gIdx < groups.length; gIdx++) {
     const group = groups[gIdx];
-    ensureSpace(35);
+    const chapterNumStr = String(gIdx + 1).padStart(2, '0');
+    const chapterKickerText = `BÖLÜM ${chapterNumStr} / ${totalGroupsPadded}`;
+    const chapterGradeText = formatPdfText((group.gradeLabel || 'Genel').toLocaleUpperCase('tr-TR'));
 
-    const groupBannerHeight = 8.5;
-    doc.setFillColor(138, 42, 67);
-    doc.roundedRect(marginX, currentY, contentWidth, groupBannerHeight, 1.2, 1.2, 'F');
+    // Start every subsequent course cleanly on a fresh page so chapters never collide
+    if (gIdx > 0) {
+      doc.addPage();
+      currentY = marginTop;
+      drawPageHeader(false, 'K7AÜ KAMPÜS DİJİTAL • TÜM DERSLER NOT KİTAPÇIĞI');
+    } else {
+      ensureSpace(46);
+    }
 
+    // Set continuation header context in case this course spans multiple pages
+    activeRunningHeader = `BÖLÜM ${chapterNumStr} • ${group.courseCode} - ${group.courseName}`;
+
+    // Clean Editorial Section Divider Strip (BÖLÜM XX / YY  ———  SINIF)
+    const kickerBaselineY = currentY + 3.2;
     setPdfTypography(doc, 'heading', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(255, 255, 255);
-    const groupHeaderTitle = `[${group.gradeLabel}] ${group.courseCode} - ${group.courseName}`;
+    doc.setFontSize(7.8);
+    setTextRgb(doc, PDF_PRINT_PALETTE.burgundy);
+    doc.text(chapterKickerText, marginX, kickerBaselineY);
+    const leftKickerW = doc.getTextWidth(chapterKickerText);
+
+    setPdfTypography(doc, 'body', 'bold');
+    doc.setFontSize(7.5);
+    setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
+    doc.text(chapterGradeText, pageWidth - marginX, kickerBaselineY, { align: 'right' });
+    const rightKickerW = doc.getTextWidth(chapterGradeText);
+
+    const ruleStartX = marginX + leftKickerW + 3.0;
+    const ruleEndX = pageWidth - marginX - rightKickerW - 3.0;
+    const ruleY = kickerBaselineY - 1.0;
+    if (ruleEndX > ruleStartX + 4) {
+      setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
+      doc.setLineWidth(0.32);
+      doc.line(ruleStartX, ruleY, ruleEndX, ruleY);
+
+      setDrawRgb(doc, PDF_PRINT_PALETTE.burgundy);
+      doc.setLineWidth(0.6);
+      doc.line(ruleStartX, ruleY, Math.min(ruleStartX + 16, ruleEndX), ruleY);
+    }
+
+    currentY += 5.4;
+
+    // Institutional Burgundy Course Section Header
+    const groupHeaderTitle = `${group.courseCode} - ${group.courseName}`;
+    setPdfTypography(doc, 'heading', 'bold');
+    doc.setFontSize(9.6);
+    const truncatedGroupTitle = truncateTextToWidth(doc, formatPdfText(groupHeaderTitle), contentWidth - 30);
+
+    const groupBannerHeight = drawEditorialSectionHeader(doc, {
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: 8.8,
+      title: truncatedGroupTitle,
+      rightMeta: `${group.notes.length} Not`,
+      titleFontSize: 9.6
+    });
+
+    currentY += groupBannerHeight + 1.4;
+
+    // Warm Paper Gray Course Meta Bar (Instructor & Classroom)
+    const metaStripH = 6.8;
+    setFillRgb(doc, PDF_PRINT_PALETTE.paperBg);
+    setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(marginX, currentY, contentWidth, metaStripH, 1.0, 1.0, 'FD');
+
+    const instructorLabel = formatPdfText(`Öğretim Elemanı: ${group.instructor || 'Belirtilmedi'}`);
+    const classroomLabel = formatPdfText(`Derslik: ${group.classroom || 'Belirtilmedi'}`);
+
+    setPdfTypography(doc, 'body', 'bold');
+    doc.setFontSize(7.6);
+    setTextRgb(doc, PDF_PRINT_PALETTE.inkPrimary);
     doc.text(
-      truncateTextToWidth(doc, formatPdfText(groupHeaderTitle), contentWidth - 30),
+      truncateTextToWidth(doc, instructorLabel, contentWidth * 0.58),
       marginX + 3.5,
-      currentY + 5.8
+      currentY + 4.55
     );
 
-    doc.setFontSize(8);
+    setPdfTypography(doc, 'body', 'normal');
+    doc.setFontSize(7.6);
+    setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
     doc.text(
-      `${group.notes.length} Not`,
+      truncateTextToWidth(doc, classroomLabel, contentWidth * 0.36),
       pageWidth - marginX - 3.5,
-      currentY + 5.8,
+      currentY + 4.55,
       { align: 'right' }
     );
 
-    currentY += groupBannerHeight + 3.2;
-
-    // High-visibility, prominent Badge Strip for Instructor and Classroom
-    let groupBadgeCursorX = marginX + 3.5;
-    const instructorLabel = `Öğretim Elemanı: ${group.instructor || 'Belirtilmedi'}`;
-    const classroomLabel = `Derslik: ${group.classroom || 'Belirtilmedi'}`;
-
-    const instBadge = drawPillBadge(doc, instructorLabel, groupBadgeCursorX, currentY, 'burgundy', false);
-    groupBadgeCursorX += instBadge.width + 2.5;
-
-    if (groupBadgeCursorX + 45 < pageWidth - marginX) {
-      const classBadge = drawPillBadge(doc, classroomLabel, groupBadgeCursorX, currentY, 'teal', false);
-      groupBadgeCursorX += classBadge.width + 2.5;
-    }
-
-    currentY += 8.5;
+    currentY += metaStripH + 6.0;
 
     for (let nIdx = 0; nIdx < group.notes.length; nIdx++) {
       const note = group.notes[nIdx];
@@ -871,7 +926,7 @@ export function buildMasterBookletPdfDoc(
 
       setPdfTypography(doc, 'heading', 'bold');
       doc.setFontSize(8.8);
-      doc.setTextColor(38, 70, 83);
+      setTextRgb(doc, PDF_PRINT_PALETTE.inkPrimary);
       const noteTitleStr = `${gIdx + 1}.${nIdx + 1} ${note.title || 'Ders Notu'}`;
       doc.text(
         truncateTextToWidth(doc, formatPdfText(noteTitleStr), contentWidth - 62),
@@ -892,7 +947,7 @@ export function buildMasterBookletPdfDoc(
 
       setPdfTypography(doc, 'body', 'normal');
       doc.setFontSize(fontSize);
-      doc.setTextColor(51, 65, 85);
+      setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
 
       const cleanContent = formatPdfText(note.content || 'Not içeriği bulunmuyor.');
       const paragraphs = cleanContent.split('\n');
@@ -918,7 +973,7 @@ export function buildMasterBookletPdfDoc(
 
           setPdfTypography(doc, 'body', 'normal');
           doc.setFontSize(fontSize);
-          doc.setTextColor(51, 65, 85);
+          setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
 
           const lineX = marginX + 3.5 + (lIdx === 0 ? 0 : lineIndent);
           doc.text(wrappedLines[lIdx], lineX, currentY);
@@ -930,14 +985,12 @@ export function buildMasterBookletPdfDoc(
 
       if (nIdx < group.notes.length - 1) {
         ensureSpace(8);
-        doc.setDrawColor(241, 245, 249);
+        setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
         doc.setLineWidth(0.25);
         doc.line(marginX + 3, currentY, pageWidth - marginX - 3, currentY);
         currentY += 5;
       }
     }
-
-    currentY += 7;
   }
 
   const totalPages = doc.getNumberOfPages();

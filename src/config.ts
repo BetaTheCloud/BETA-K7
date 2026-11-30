@@ -147,43 +147,49 @@ export function isMobileAppEnvironment(): boolean {
 export function getEffectiveApiBase(): string {
   // 1. Mobile APK / Hybrid container: Needs remote backend URL
   if (isMobileAppEnvironment()) {
-    if (typeof window !== 'undefined') {
-      const custom = localStorage.getItem('CUSTOM_API_BASE_URL');
-      if (custom && custom.trim().length > 0) {
-        return custom.trim().replace(/\/+$/, '');
+    try {
+      if (typeof window !== 'undefined') {
+        const custom = localStorage.getItem('CUSTOM_API_BASE_URL');
+        if (custom && custom.trim().length > 0) {
+          return custom.trim().replace(/\/+$/, '');
+        }
       }
-    }
+    } catch {}
     const envUrl = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
     return envUrl || DEFAULT_REMOTE_API_BASE;
   }
 
   // 2. Web runtime (AI Studio preview, local dev, unified full-stack):
   // Clean up any stale localStorage that pointed to beta-k7.onrender.com
-  if (typeof window !== 'undefined') {
-    const custom = localStorage.getItem('CUSTOM_API_BASE_URL');
-    if (custom && custom.includes('beta-k7.onrender.com')) {
-      try {
-        localStorage.removeItem('CUSTOM_API_BASE_URL');
-      } catch {}
+  try {
+    if (typeof window !== 'undefined') {
+      const custom = localStorage.getItem('CUSTOM_API_BASE_URL');
+      if (custom && custom.includes('beta-k7.onrender.com')) {
+        try {
+          localStorage.removeItem('CUSTOM_API_BASE_URL');
+        } catch {}
+      }
+      // Only return custom if it's explicitly set by user to an active alternative server
+      if (custom && custom.trim().length > 0 && !custom.includes('beta-k7.onrender.com')) {
+        return custom.trim().replace(/\/+$/, '');
+      }
     }
-    // Only return custom if it's explicitly set by user to an active alternative server
-    if (custom && custom.trim().length > 0 && !custom.includes('beta-k7.onrender.com')) {
-      return custom.trim().replace(/\/+$/, '');
-    }
-  }
+  } catch {}
 
   // Always use same-origin relative endpoints ('') so the app communicates directly with its own backend
   return '';
 }
 
 export function setCustomApiBase(url: string): void {
-  if (typeof window !== 'undefined') {
-    if (url && url.trim().length > 0) {
-      localStorage.setItem('CUSTOM_API_BASE_URL', url.trim().replace(/\/+$/, ''));
-    } else {
-      localStorage.removeItem('CUSTOM_API_BASE_URL');
+  try {
+    if (typeof window !== 'undefined') {
+      if (url && url.trim().length > 0) {
+        localStorage.setItem('CUSTOM_API_BASE_URL', url.trim().replace(/\/+$/, ''));
+      } else {
+        localStorage.removeItem('CUSTOM_API_BASE_URL');
+      }
     }
-  }
+  } catch {}
 }
 
 export function getApiUrl(path: string): string {

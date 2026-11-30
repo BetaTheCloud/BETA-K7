@@ -4,48 +4,82 @@
  */
 
 import { NavLink } from 'react-router-dom';
-import { Compass, Megaphone, Newspaper, LayoutGrid, GraduationCap } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import { Home, Megaphone, Newspaper, LayoutGrid, GraduationCap } from './icons/AdaptiveIcon';
 import { cn } from '../lib/utils';
 
 export default function BottomNav() {
+  const prefersReducedMotion = useReducedMotion();
+
   const navItems = [
-    { to: '/', label: 'Ana Sayfa', shortLabel: 'Ana Sayfa', icon: Compass },
-    { to: '/schedule', label: 'Derslerim', shortLabel: 'Derslerim', icon: GraduationCap },
-    { to: '/campus', label: 'Hizmetler', shortLabel: 'Hizmetler', icon: LayoutGrid },
-    { to: '/announcements', label: 'Duyurular', shortLabel: 'Duyurular', icon: Megaphone },
-    { to: '/news', label: 'Haberler', shortLabel: 'Haberler', icon: Newspaper },
+    { to: '/', label: 'Ana Sayfa', icon: Home },
+    { to: '/news', label: 'Haberler', icon: Newspaper },
+    { to: '/campus', label: 'Kampüs', icon: LayoutGrid },
+    { to: '/announcements', label: 'Duyurular', icon: Megaphone },
+    { to: '/schedule', label: 'Derslerim', icon: GraduationCap },
   ];
 
+  const springTransition = prefersReducedMotion
+    ? { duration: 0 }
+    : { type: 'spring' as const, stiffness: 450, damping: 32, mass: 0.72 };
+
   return (
-    <nav 
+    <nav
       aria-label="Mobil Gezinme Menüsü"
-      className="md:hidden fixed bottom-[max(0.75rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] inset-x-3.5 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[440px] z-40"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pointer-events-none"
     >
-      <div className="relative backdrop-blur-xl bg-[#fcfbf9]/95 dark:bg-[#264653]/95 rounded-2xl border border-[#e6e2d6] dark:border-white/15 shadow-[0_8px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)] px-1.5 py-1.5 transition-colors">
-        <div className="flex justify-around items-center h-12">
+      <div className="pointer-events-auto max-w-md mx-auto rounded-[22px] bg-[var(--app-header-bg)] backdrop-blur-2xl border border-[var(--app-border)] shadow-[0_12px_36px_-8px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[0_14px_40px_-6px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors overflow-hidden">
+        <div className="grid grid-cols-5 h-[62px] px-1.5">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
-              className={({ isActive }) =>
-                cn(
-                  'flex flex-col items-center justify-center flex-1 h-full py-1 px-1 rounded-xl transition-all duration-200 active:scale-95 select-none relative group',
-                  isActive
-                    ? 'bg-[#8a2a43] text-white font-bold shadow-xs'
-                    : 'text-stone-600/80 dark:text-white/65 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100/50 dark:hover:bg-white/5'
-                )
-              }
+              end={item.to === '/'}
+              className="relative flex flex-col items-center justify-center h-full px-1 select-none group active:scale-95 transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--brand-fg)] rounded-[18px]"
             >
               {({ isActive }) => (
                 <>
-                  <item.icon
-                    className={cn(
-                      'w-4.5 h-4.5 transition-transform duration-200',
-                      isActive ? 'scale-110 stroke-[2.3]' : 'stroke-[1.7] group-hover:scale-105'
+                  {/* Subtle top horizon accent & ambient wash */}
+                  {isActive && (
+                    <motion.span
+                      layoutId="k7-nav-horizon"
+                      transition={springTransition}
+                      className="pointer-events-none absolute inset-x-1 top-0 bottom-0 flex flex-col items-center overflow-hidden rounded-[16px]"
+                    >
+                      <span className="w-7 h-[3px] rounded-b-full bg-[var(--brand-active-bg)] dark:bg-[var(--brand-fg)]" />
+                      <span className="w-full flex-1 bg-[radial-gradient(ellipse_80%_75%_at_50%_0%,var(--brand-soft-bg)_0%,transparent_100%)]" />
+                    </motion.span>
+                  )}
+
+                  {/* Vibrant corporate brand icon stage */}
+                  <div className="relative z-10 flex items-center justify-center w-10 h-7 mt-0.5">
+                    {isActive && (
+                      <motion.span
+                        layoutId="k7-nav-icon-jewel"
+                        transition={springTransition}
+                        className="absolute inset-0 rounded-[10px] bg-[var(--brand-active-bg)] shadow-[0_4px_14px_-2px_var(--brand-ring)] ring-1 ring-white/20 dark:ring-white/15"
+                      />
                     )}
-                  />
-                  <span className="text-[10px] tracking-tight leading-none mt-1 font-sans">
-                    {item.shortLabel}
+                    <item.icon
+                      className={cn(
+                        'relative z-10 w-[18px] h-[18px] transition-all duration-150',
+                        isActive
+                          ? 'text-[var(--brand-active-text)] stroke-[2.2] scale-105'
+                          : 'text-stone-500 dark:text-white/55 stroke-[1.7] group-hover:text-stone-900 dark:group-hover:text-white'
+                      )}
+                    />
+                  </div>
+
+                  {/* Crisp single-line label */}
+                  <span
+                    className={cn(
+                      'relative z-10 text-[10.5px] leading-none tracking-tight whitespace-nowrap mt-1 transition-colors duration-150',
+                      isActive
+                        ? 'font-bold text-stone-900 dark:text-white'
+                        : 'font-medium text-stone-500 dark:text-white/55 group-hover:text-stone-800 dark:group-hover:text-white'
+                    )}
+                  >
+                    {item.label}
                   </span>
                 </>
               )}

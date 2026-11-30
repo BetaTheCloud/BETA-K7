@@ -5,7 +5,7 @@
  */
 
 export type QuickServiceId =
-  | 'schedule'
+  | 'bologna'
   | 'staff'
   | 'events'
   | 'map'
@@ -15,7 +15,6 @@ export type QuickServiceId =
   | 'library'
   | 'transport'
   | 'hotel'
-  | 'bologna'
   | 'calendar'
   | 'phonebook';
 
@@ -33,13 +32,12 @@ export interface QuickServiceConfig {
 
 export const DEFAULT_QUICK_SERVICES: QuickServiceConfig[] = [
   {
-    id: 'schedule',
-    title: 'Derslerim',
-    subtitle: 'Program & Notlar',
-    iconName: 'GraduationCap',
-    to: '/schedule',
-    isModal: false,
-    colorName: 'amber',
+    id: 'bologna',
+    title: 'Bologna',
+    subtitle: 'Ders Planları',
+    iconName: 'Landmark',
+    to: '/bologna',
+    colorName: 'purple',
     visible: true,
     order: 0
   },
@@ -135,16 +133,6 @@ export const DEFAULT_QUICK_SERVICES: QuickServiceConfig[] = [
     order: 9
   },
   {
-    id: 'bologna',
-    title: 'Bologna',
-    subtitle: 'Ders Planları',
-    iconName: 'Landmark',
-    to: '/bologna',
-    colorName: 'purple',
-    visible: false,
-    order: 10
-  },
-  {
     id: 'calendar',
     title: 'Akademik Takvim',
     subtitle: 'Sınav & Tatil',
@@ -152,7 +140,7 @@ export const DEFAULT_QUICK_SERVICES: QuickServiceConfig[] = [
     to: '/calendar',
     colorName: 'teal',
     visible: false,
-    order: 11
+    order: 10
   },
   {
     id: 'phonebook',
@@ -162,60 +150,97 @@ export const DEFAULT_QUICK_SERVICES: QuickServiceConfig[] = [
     to: '/campus?tab=phonebook',
     colorName: 'amber',
     visible: false,
-    order: 12
+    order: 11
   }
 ];
 
-const STORAGE_KEY = 'k7_quick_services_v3';
+const STORAGE_KEY = 'k7_quick_services_v4';
+const PREV_STORAGE_KEY = 'k7_quick_services_v3';
 export const QUICK_SERVICES_CHANGED_EVENT = 'k7_quick_services_changed';
+
+function hydrateQuickServices(parsed: Array<{ id?: string; visible?: boolean; order?: number }>): QuickServiceConfig[] {
+  const defaultMap = new Map<QuickServiceId, QuickServiceConfig>();
+  DEFAULT_QUICK_SERVICES.forEach((d) => defaultMap.set(d.id, d));
+
+  const result: QuickServiceConfig[] = [];
+  const seenIds = new Set<QuickServiceId>();
+
+  parsed.forEach((item, index) => {
+    const id = item?.id as QuickServiceId | undefined;
+    if (id && defaultMap.has(id) && !seenIds.has(id)) {
+      const def = defaultMap.get(id)!;
+      seenIds.add(id);
+      result.push({
+        ...def,
+        order: typeof item.order === 'number' ? item.order : index,
+        visible: typeof item.visible === 'boolean' ? item.visible : def.visible
+      });
+    }
+  });
+
+  // Append any newly added default items that were missing
+  DEFAULT_QUICK_SERVICES.forEach((def) => {
+    if (!seenIds.has(def.id)) {
+      result.push({
+        ...def,
+        order: result.length
+      });
+    }
+  });
+
+  result.sort((a, b) => a.order - b.order);
+  return result.map((item, idx) => ({ ...item, order: idx }));
+}
 
 export function getQuickServicesConfigs(): QuickServiceConfig[] {
   if (typeof window === 'undefined') return DEFAULT_QUICK_SERVICES;
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_QUICK_SERVICES;
-
-    const parsed: Partial<QuickServiceConfig>[] = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_QUICK_SERVICES;
-
-    const defaultMap = new Map<QuickServiceId, QuickServiceConfig>();
-    DEFAULT_QUICK_SERVICES.forEach((d) => defaultMap.set(d.id, d));
-
-    const result: QuickServiceConfig[] = [];
-    const seenIds = new Set<QuickServiceId>();
-
-    parsed.forEach((item, index) => {
-      if (item && item.id && defaultMap.has(item.id)) {
-        const def = defaultMap.get(item.id)!;
-        seenIds.add(item.id);
-        result.push({
-          ...def,
-          ...item,
-          title: def.title,
-          subtitle: def.subtitle,
-          iconName: def.iconName,
-          to: def.to,
-          isModal: def.isModal,
-          colorName: def.colorName,
-          order: typeof item.order === 'number' ? item.order : index,
-          visible: typeof item.visible === 'boolean' ? item.visible : def.visible
-        });
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return hydrateQuickServices(parsed);
       }
-    });
+    }
 
-    // Append any newly added default items that were missing
-    DEFAULT_QUICK_SERVICES.forEach((def) => {
-      if (!seenIds.has(def.id)) {
-        result.push({
-          ...def,
-          order: result.length
-        });
+    // One-time migration from v3: replace legacy 'schedule' (Derslerim) slot with 'bologna'
+    const prevRaw = localStorage.getItem(PREV_STORAGE_KEY);
+    if (prevRaw) {
+      const prevParsed = JSON.parse(prevRaw);
+      if (Array.isArray(prevParsed) && prevParsed.length > 0) {
+        const legacySchedule = prevParsed.find((p: any) => p?.id === 'schedule');
+        const migratedList = prevParsed
+          .filter((p: any) => p?.id && p.id !== 'schedule')
+          .map((p: any) => {
+            if (p.id === 'bologna') {
+              return {
+                id: 'bologna',
+                visible: true,
+                order: typeof legacySchedule?.order === 'number' ? legacySchedule.order : 0
+              };
+            }
+            return p;
+          });
+
+        if (!migratedList.some((p: any) => p.id === 'bologna')) {
+          migratedList.unshift({
+            id: 'bologna',
+            visible: true,
+            order: typeof legacySchedule?.order === 'number' ? legacySchedule.order : 0
+          });
+        }
+
+        const hydrated = hydrateQuickServices(migratedList);
+        saveQuickServicesConfigs(hydrated);
+        try {
+          localStorage.removeItem(PREV_STORAGE_KEY);
+        } catch {}
+        return hydrated;
       }
-    });
+    }
 
-    result.sort((a, b) => a.order - b.order);
-    return result;
+    return DEFAULT_QUICK_SERVICES;
   } catch (err) {
     console.warn('Quick services parse error, using default:', err);
     return DEFAULT_QUICK_SERVICES;
@@ -271,6 +296,7 @@ export function resetQuickServicesConfigs(): QuickServiceConfig[] {
   if (typeof window !== 'undefined') {
     try {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(PREV_STORAGE_KEY);
       window.dispatchEvent(new CustomEvent(QUICK_SERVICES_CHANGED_EVENT, { detail: DEFAULT_QUICK_SERVICES }));
     } catch {}
   }

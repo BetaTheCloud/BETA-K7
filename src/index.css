@@ -25,6 +25,7 @@
 
 html {
   scrollbar-gutter: stable;
+  overflow-x: clip;
 }
 
 body {
@@ -32,6 +33,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   letter-spacing: -0.011em;
+  overflow-x: clip;
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
 }
@@ -137,10 +139,17 @@ img, svg, video {
 
 /* ================= K7AÜ LOGO & KURUMSAL TEMA MOTORU ================= */
 :root {
+  color-scheme: light;
   --brand-primary: #8a2a43;
   --brand-secondary: #363d50;
   --brand-accent: #8a2a43;
-  --app-bg: #f6f7f9;
+  --brand-fg: #8a2a43;
+  --brand-soft-bg: rgba(138, 42, 67, 0.10);
+  --brand-soft-border: rgba(138, 42, 67, 0.25);
+  --brand-active-bg: #8a2a43;
+  --brand-active-text: #ffffff;
+  --hero-gradient: linear-gradient(135deg, #363d50 0%, #682034 55%, #8a2a43 100%);
+  --app-bg: #fbf8f3;
   --app-card: #ffffff;
   --app-border: #e2e8f0;
   --app-header-bg: rgba(255, 255, 255, 0.95);
@@ -148,14 +157,39 @@ img, svg, video {
 }
 
 html.dark {
+  color-scheme: dark;
   --brand-primary: #8a2a43;
   --brand-secondary: #363d50;
   --brand-accent: #a83856;
+  --brand-fg: #ff577f;
+  --brand-soft-bg: rgba(138, 42, 67, 0.28);
+  --brand-soft-border: rgba(255, 87, 127, 0.36);
+  --brand-active-bg: #8a2a43;
+  --brand-active-text: #ffffff;
+  --hero-gradient: linear-gradient(135deg, #363d50 0%, #682034 55%, #8a2a43 100%);
   --app-bg: #1a1f2b;
   --app-card: #262d3d;
   --app-border: rgba(255, 255, 255, 0.09);
   --app-header-bg: rgba(38, 45, 61, 0.95);
   --app-text: #f8fafc;
+}
+
+html.dark select,
+html.dark input[type="time"],
+html.dark input[type="date"] {
+  color-scheme: dark;
+}
+
+html.dark select option,
+html.dark select optgroup {
+  background-color: var(--app-card, #1e293b);
+  color: #f8fafc;
+}
+
+html:not(.dark) select option,
+html:not(.dark) select optgroup {
+  background-color: #ffffff;
+  color: #1c1917;
 }
 
 /* Palette 1: K7AÜ Logo Kurumsal (Resmi) */
@@ -164,14 +198,25 @@ html.palette-k7au {
   --brand-primary: #8a2a43;
   --brand-secondary: #363d50;
   --brand-accent: #8a2a43;
+  --hero-gradient: linear-gradient(135deg, #363d50 0%, #682034 55%, #8a2a43 100%);
 }
 html.palette-k7au:not(.dark) {
-  --app-bg: #f6f7f9;
+  --brand-fg: #8a2a43;
+  --brand-soft-bg: rgba(138, 42, 67, 0.10);
+  --brand-soft-border: rgba(138, 42, 67, 0.25);
+  --brand-active-bg: #8a2a43;
+  --brand-active-text: #ffffff;
+  --app-bg: #fbf8f3;
   --app-card: #ffffff;
   --app-border: #e2e8f0;
   --app-header-bg: rgba(255, 255, 255, 0.95);
 }
 html.palette-k7au.dark {
+  --brand-fg: #ff577f;
+  --brand-soft-bg: rgba(138, 42, 67, 0.28);
+  --brand-soft-border: rgba(255, 87, 127, 0.36);
+  --brand-active-bg: #8a2a43;
+  --brand-active-text: #ffffff;
   --app-bg: #1a1f2b;
   --app-card: #262d3d;
   --app-border: rgba(255, 255, 255, 0.09);
@@ -183,18 +228,29 @@ html.palette-heritage {
   --brand-primary: #264653;
   --brand-secondary: #2a9d8f;
   --brand-accent: #e9c46a;
+  --hero-gradient: linear-gradient(135deg, #19313b 0%, #264653 55%, #236f67 100%);
 }
 html.palette-heritage:not(.dark) {
-  --app-bg: #f4f1ea;
-  --app-card: #fcfbf9;
+  --brand-fg: #264653;
+  --brand-soft-bg: rgba(38, 70, 83, 0.10);
+  --brand-soft-border: rgba(38, 70, 83, 0.25);
+  --brand-active-bg: #264653;
+  --brand-active-text: #ffffff;
+  --app-bg: #fbf8f3;
+  --app-card: #ffffff;
   --app-border: #e6e2d6;
-  --app-header-bg: rgba(252, 251, 249, 0.95);
+  --app-header-bg: rgba(255, 255, 255, 0.95);
 }
 html.palette-heritage.dark {
-  --app-bg: #1d3540;
-  --app-card: #264653;
-  --app-border: rgba(255, 255, 255, 0.1);
-  --app-header-bg: rgba(38, 70, 83, 0.95);
+  --brand-fg: #7ad3c8;
+  --brand-soft-bg: rgba(122, 211, 200, 0.14);
+  --brand-soft-border: rgba(122, 211, 200, 0.28);
+  --brand-active-bg: #2a9d8f;
+  --brand-active-text: #ffffff;
+  --app-bg: #172930;
+  --app-card: #203640;
+  --app-border: rgba(255, 255, 255, 0.09);
+  --app-header-bg: rgba(32, 54, 64, 0.95);
 }
 
 /* Palette 3: Gece Safiri (#1e3a8a & #3b82f6) */
@@ -202,37 +258,59 @@ html.palette-sapphire {
   --brand-primary: #1e3a8a;
   --brand-secondary: #0f172a;
   --brand-accent: #3b82f6;
+  --hero-gradient: linear-gradient(135deg, #0f172a 0%, #172b66 55%, #1e3a8a 100%);
 }
 html.palette-sapphire:not(.dark) {
+  --brand-fg: #1e3a8a;
+  --brand-soft-bg: rgba(30, 58, 138, 0.10);
+  --brand-soft-border: rgba(30, 58, 138, 0.25);
+  --brand-active-bg: #1e3a8a;
+  --brand-active-text: #ffffff;
   --app-bg: #f8fafc;
   --app-card: #ffffff;
   --app-border: #e2e8f0;
   --app-header-bg: rgba(255, 255, 255, 0.95);
 }
 html.palette-sapphire.dark {
-  --app-bg: #0b1329;
-  --app-card: #132247;
-  --app-border: rgba(255, 255, 255, 0.1);
-  --app-header-bg: rgba(19, 34, 71, 0.95);
+  --brand-fg: #7cb3ff;
+  --brand-soft-bg: rgba(124, 179, 255, 0.15);
+  --brand-soft-border: rgba(124, 179, 255, 0.28);
+  --brand-active-bg: #2563eb;
+  --brand-active-text: #ffffff;
+  --app-bg: #0b1222;
+  --app-card: #131d35;
+  --app-border: rgba(255, 255, 255, 0.09);
+  --app-header-bg: rgba(19, 29, 53, 0.95);
 }
 
-/* Palette 4: Güneş & Kehribar (#b45309 & #f59e0b) */
+/* Palette 4: Zümrüt & Zeytin Dalı (#1b4332 & #2d6a4f) */
 html.palette-amber {
-  --brand-primary: #b45309;
-  --brand-secondary: #1c1917;
-  --brand-accent: #f59e0b;
+  --brand-primary: #1b4332;
+  --brand-secondary: #081c15;
+  --brand-accent: #2d6a4f;
+  --hero-gradient: linear-gradient(135deg, #0b1f16 0%, #1b4332 55%, #245942 100%);
 }
 html.palette-amber:not(.dark) {
-  --app-bg: #fffdfa;
+  --brand-fg: #1b4332;
+  --brand-soft-bg: rgba(27, 67, 50, 0.10);
+  --brand-soft-border: rgba(27, 67, 50, 0.25);
+  --brand-active-bg: #1b4332;
+  --brand-active-text: #ffffff;
+  --app-bg: #f4f7f5;
   --app-card: #ffffff;
-  --app-border: #f3ede2;
+  --app-border: #e0e7e3;
   --app-header-bg: rgba(255, 255, 255, 0.95);
 }
 html.palette-amber.dark {
-  --app-bg: #1c1712;
-  --app-card: #29221a;
-  --app-border: rgba(255, 255, 255, 0.1);
-  --app-header-bg: rgba(41, 34, 26, 0.95);
+  --brand-fg: #74c69d;
+  --brand-soft-bg: rgba(116, 198, 157, 0.15);
+  --brand-soft-border: rgba(116, 198, 157, 0.28);
+  --brand-active-bg: #2d6a4f;
+  --brand-active-text: #ffffff;
+  --app-bg: #0b1612;
+  --app-card: #13231d;
+  --app-border: rgba(255, 255, 255, 0.09);
+  --app-header-bg: rgba(19, 35, 29, 0.95);
 }
 
 /* Palette 5: Modern Minimalist (#18181b & #71717a) */
@@ -240,17 +318,28 @@ html.palette-minimal {
   --brand-primary: #18181b;
   --brand-secondary: #27272a;
   --brand-accent: #71717a;
+  --hero-gradient: linear-gradient(135deg, #141417 0%, #222226 55%, #303036 100%);
 }
 html.palette-minimal:not(.dark) {
-  --app-bg: #f4f4f5;
+  --brand-fg: #18181b;
+  --brand-soft-bg: rgba(24, 24, 27, 0.08);
+  --brand-soft-border: rgba(24, 24, 27, 0.20);
+  --brand-active-bg: #18181b;
+  --brand-active-text: #ffffff;
+  --app-bg: #ffffff;
   --app-card: #ffffff;
   --app-border: #e4e4e7;
   --app-header-bg: rgba(255, 255, 255, 0.95);
 }
 html.palette-minimal.dark {
+  --brand-fg: #f4f4f5;
+  --brand-soft-bg: rgba(255, 255, 255, 0.12);
+  --brand-soft-border: rgba(255, 255, 255, 0.22);
+  --brand-active-bg: #f4f4f5;
+  --brand-active-text: #18181b;
   --app-bg: #09090b;
   --app-card: #18181b;
-  --app-border: rgba(255, 255, 255, 0.1);
+  --app-border: rgba(255, 255, 255, 0.09);
   --app-header-bg: rgba(24, 24, 27, 0.95);
 }
 

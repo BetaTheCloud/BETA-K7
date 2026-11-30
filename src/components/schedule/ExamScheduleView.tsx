@@ -20,7 +20,7 @@ import {
   Share2,
   Bell,
   BellOff
-} from 'lucide-react';
+} from '../icons/AdaptiveIcon';
 import { ExamItem, ExamType } from '../../types/schedule';
 import { generateIcsFile, downloadFile } from '../../lib/scheduleParser';
 import {
@@ -119,12 +119,34 @@ export default function ExamScheduleView({
     toast.success('Sınav takvimi (.ics) indirildi! Telefon takviminize aktarabilirsiniz.');
   };
 
+  const parseLocalExamDate = (dateStr: string): Date | null => {
+    if (!dateStr) return null;
+    const trimmed = dateStr.trim();
+    const isoMatch = trimmed.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+    if (isoMatch) {
+      return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+    }
+    const dmyMatch = trimmed.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
+    if (dmyMatch) {
+      return new Date(Number(dmyMatch[3]), Number(dmyMatch[2]) - 1, Number(dmyMatch[1]));
+    }
+    const fallback = new Date(trimmed);
+    return Number.isNaN(fallback.getTime()) ? null : fallback;
+  };
+
   // Helper for exam countdown badge
-  const getExamCountdownBadge = (dateStr: string, timeStr: string) => {
+  const getExamCountdownBadge = (dateStr: string, _timeStr: string) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const examDate = new Date(dateStr);
+    const examDate = parseLocalExamDate(dateStr);
+    if (!examDate) {
+      return (
+        <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-stone-100 dark:bg-white/10 text-stone-500">
+          {dateStr}
+        </span>
+      );
+    }
     examDate.setHours(0, 0, 0, 0);
 
     const diffDays = Math.round((examDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
@@ -202,7 +224,7 @@ export default function ExamScheduleView({
         </div>
 
         {/* Actions & Filters */}
-        <div className="flex items-center gap-2 self-end sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto max-w-full">
 
           <button
             onClick={() => onToggleOnlyEnrolled(!onlyEnrolled)}
@@ -228,8 +250,8 @@ export default function ExamScheduleView({
       </div>
 
       {/* Sub-Filter: Exam Type */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {['all', 'vize', 'final', 'butunleme'].map((type) => (
             <button
               key={type}
@@ -268,7 +290,12 @@ export default function ExamScheduleView({
               key={exam.id}
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              className="p-4 rounded-2xl bg-white dark:bg-[#1d3540] border border-stone-200 dark:border-white/10 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-rose-500/30 transition-all"
+              style={{
+                borderLeftWidth: '5px',
+                borderLeftColor: '#d97706',
+                backgroundImage: 'linear-gradient(120deg, rgba(217, 119, 6, 0.2) 0%, rgba(245, 158, 11, 0.07) 50%, transparent 100%)'
+              }}
+              className="p-4 rounded-2xl bg-[var(--app-card)] border border-stone-200/90 dark:border-white/12 hover:border-amber-500/45 shadow-xs hover:shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all"
             >
               <div className="flex-1 min-w-0">
                 {/* Badges row */}
@@ -282,11 +309,6 @@ export default function ExamScheduleView({
                   {exam.department && (
                     <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
                       {exam.department}
-                    </span>
-                  )}
-                  {exam.category && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20">
-                      {exam.category}
                     </span>
                   )}
                   {exam.courseCode && (
@@ -306,7 +328,7 @@ export default function ExamScheduleView({
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500 dark:text-stone-400 mt-1.5">
                   <span className="flex items-center gap-1 font-semibold text-stone-800 dark:text-stone-200">
                     <Calendar className="w-3.5 h-3.5 text-rose-500" />
-                    {new Date(exam.date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    {(parseLocalExamDate(exam.date)?.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })) || exam.date}
                   </span>
                   <span className="flex items-center gap-1 font-medium text-stone-700 dark:text-stone-300">
                     <Clock className="w-3.5 h-3.5" />

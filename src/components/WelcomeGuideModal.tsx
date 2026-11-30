@@ -10,7 +10,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
   Megaphone,
-  Newspaper,
   ChefHat,
   CalendarClock,
   GraduationCap,
@@ -20,9 +19,12 @@ import {
   SlidersHorizontal,
   ArrowRight,
   CheckCircle2,
-  Calendar,
-  Smartphone
-} from 'lucide-react';
+  CalendarDays,
+  UserCheck,
+  Calculator,
+  CloudSun,
+  Palette
+} from './icons/AdaptiveIcon';
 import K7Logo from './K7Logo';
 
 import { ABOUT_STORAGE_KEY } from './AboutModal';
@@ -89,67 +91,49 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
 
   const featureCards = [
     {
+      id: 'schedule',
+      category: 'academic',
+      title: 'Ders, Ödev/Proje, Sınav & Notlar',
+      badge: 'Derslerim',
+      icon: CalendarDays,
+      iconBg: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/20',
+      description: 'Haftalık ders çizelgenizi, derslere bağlı ödev/proje/sunum teslim tarihlerinizi, sınav takviminizi ve ders notlarınızı tek yerden yönetin. Programınızı şablon, PNG görsel, PDF veya .ics takvim olarak dışa aktarabilir ve otomatik hatırlatıcılar kurabilirsiniz.'
+    },
+    {
+      id: 'attendance',
+      category: 'academic',
+      title: '14 Haftalık Devamsızlık Takibi',
+      badge: 'Yoklama',
+      icon: UserCheck,
+      iconBg: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
+      description: 'Her ders için devamsızlık limiti belirleyin, 14 haftalık yoklama çizelgesinde katılımınızı işaretleyin ve risk durumunuzu anlık izleyin. Ana sayfadaki Günün Programı kartından tek dokunuşla yoklama girebilirsiniz.'
+    },
+    {
+      id: 'gpa',
+      category: 'academic',
+      title: 'Not & GNO Hesaplama Simülatörü',
+      badge: 'Ortalamam',
+      icon: Calculator,
+      iconBg: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/20',
+      description: 'K7AÜ harf notu skalasına göre vize-final hedef simülatörü ile finalde gereken puanı hesaplayın; derslerinizi programdan aktararak dönemlik ve genel ağırlıklı not ortalamanızı (GNO) anlık görün.'
+    },
+    {
       id: 'announcements',
       category: 'academic',
       title: 'Üniversite & Bölüm Duyuruları',
-      badge: 'Akademik & İdari',
+      badge: 'Birim Bazlı',
       icon: Megaphone,
       iconBg: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/20',
-      description: 'Rektörlük ve üniversite geneli duyuruların yanı sıra tüm fakülte, enstitü ve meslek yüksekokullarının güncel duyurularını tek ekrandan inceleyin.'
-    },
-    {
-      id: 'news',
-      category: 'academic',
-      title: 'Bölüm & Üniversite Haberleri',
-      badge: 'Güncel Akış',
-      icon: Newspaper,
-      iconBg: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/20',
-      description: 'Kampüsteki akademik gelişmeler, sempozyumlar, etkinlikler, duyurulan projeler ve birim bazlı haber akışlarını fotoğraflı detaylarıyla takip edin.'
+      description: 'Rektörlük duyuruları ile tüm fakülte, enstitü ve meslek yüksekokullarının güncel duyurularını ayrı sekmelerde inceleyin; duyuru içi afiş, tablo ve ekli PDF/dokümanları doğrudan açıp indirin.'
     },
     {
       id: 'calendar',
       category: 'academic',
-      title: 'Akademik Takvim & Sayaçlar',
+      title: 'Akademik Takvim & Özel Kaynak',
       badge: 'Sınav & Kayıt',
       icon: CalendarClock,
       iconBg: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/20',
-      description: 'Güz ve bahar yarıyılı başlangıç-bitiş tarihleri, vize-final takvimleri ve kayıt süreçleri. Etkinlikleri Google Calendar ve .ics olarak takviminize tek tıkla aktarın.'
-    },
-    {
-      id: 'menu',
-      category: 'campus',
-      title: 'Günlük Yemekhane Menüsü',
-      badge: 'Beslenme',
-      icon: ChefHat,
-      iconBg: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
-      description: 'Merkez ve Karataş yerleşkelerindeki öğle yemeği listeleri, kalori değerleri, vejetaryen seçenekler ve alerjen bilgilendirmeleri.'
-    },
-    {
-      id: 'schedule',
-      category: 'academic',
-      title: 'Kişisel Ders Programı',
-      badge: 'Öğrenci Özel',
-      icon: Calendar,
-      iconBg: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/20',
-      description: 'Kendi haftalık ders programınızı oluşturun, ders saatlerini ve derslikleri kaydedin; yaklaşan derslerinizi ana sayfadan anlık takip edin.'
-    },
-    {
-      id: 'directory',
-      category: 'campus',
-      title: 'Personel & Dahili Rehber',
-      badge: 'İletişim',
-      icon: Users,
-      iconBg: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/20',
-      description: 'Rektörlük, dekanlıklar, öğretim üyeleri ve daire başkanlıklarının dahili telefon numaralarına, e-posta adreslerine ve birim listesine anında ulaşın.'
-    },
-    {
-      id: 'campus',
-      category: 'campus',
-      title: 'Kampüs Hizmetleri & Yerleşkeler',
-      badge: 'Tesisler',
-      icon: Building2,
-      iconBg: 'bg-stone-500/15 text-stone-700 dark:text-stone-300 border-stone-500/20',
-      description: 'Merkez, Karataş ve Mercidabık yerleşkeleri, kütüphane çalışma saatleri, spor tesisleri, uygulama oteli, ulaşım ve öğrenci formları.'
+      description: 'Güz, bahar ve resmi tatil tarihlerini geri sayımlarla takip edin; isterseniz biriminize özel kilis.edu.tr takvim sayfasını bağlayın. Etkinlikleri Google Takvim, .ics veya PDF olarak dışa aktarın.'
     },
     {
       id: 'bologna',
@@ -158,25 +142,61 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
       badge: 'Müfredat',
       icon: Landmark,
       iconBg: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/20',
-      description: 'Tüm bölümlerin ders planları, AKTS kredi yükleri, ders kazanımları ve mezuniyet koşullarına doğrudan resmi sistem üzerinden erişin.'
+      description: 'Ön Lisans, Lisans, Yüksek Lisans ve Doktora düzeyinde tüm bölümlerin yarıyıl bazlı ders planlarına, AKTS kredilerine ve ders kazanımlarına erişin; tek dersi veya tüm yarıyılı tek tıkla Derslerim ile GNO Hesaplayıcıya aktarın ya da PDF olarak kaydedin.'
     },
     {
-      id: 'themes',
+      id: 'menu',
+      category: 'campus',
+      title: 'Yemekhane Menüsü & Kalori Takibi',
+      badge: 'Beslenme',
+      icon: ChefHat,
+      iconBg: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/20',
+      description: 'Tarih seçici ile günlük ve aylık yemek listelerini inceleyin; yediğiniz öğünleri işaretleyerek kişisel günlük kalori hedefinizi takip edin ve online yemek rezervasyon portalına hızlıca ulaşın.'
+    },
+    {
+      id: 'weather',
+      category: 'campus',
+      title: 'Kampüs Hava Durumu',
+      badge: 'MGM & Open-Meteo',
+      icon: CloudSun,
+      iconBg: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/20',
+      description: 'Kilis kampüsü için resmi MGM istasyonu ve Open-Meteo verileri arasında geçiş yaparak anlık sıcaklık, hissedilen, nem, rüzgar, yağış olasılığı ile saatlik ve çok günlük tahminleri görüntüleyin.'
+    },
+    {
+      id: 'directory',
+      category: 'campus',
+      title: 'Personel & Telefon Rehberi',
+      badge: 'İletişim',
+      icon: Users,
+      iconBg: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/20',
+      description: 'Rektörlük, dekanlıklar ve daire başkanlıklarının dahili telefon hatlarını santral rehberinde arayın; akademik ve idari personelin birim, unvan ve iletişim bilgilerine profil kartlarıyla ulaşın.'
+    },
+    {
+      id: 'campus',
+      category: 'campus',
+      title: 'Kampüs Hizmetleri & Haberler',
+      badge: 'Tesisler & Akış',
+      icon: Building2,
+      iconBg: 'bg-stone-500/15 text-stone-700 dark:text-stone-300 border-stone-500/20',
+      description: 'Üniversite ve bölüm haberlerinin yanı sıra kampüs etkinlikleri, şehir içi ulaşım hatları, matbu dilekçe ve formlar, kütüphane katalog araması, spor tesisleri, uygulama oteli ve yerleşke haritası tek merkezde.'
+    },
+    {
+      id: 'appearance',
       category: 'tools',
-      title: 'K7AÜ Logo Teması & Kişiselleştirme',
-      badge: 'Özelleştirme',
-      icon: SlidersHorizontal,
+      title: 'Tema, Yazı Tipi & İkon Paketi',
+      badge: 'Görünüm',
+      icon: Palette,
       iconBg: 'bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#d46682] border-[#8a2a43]/20',
-      description: 'K7AÜ kurumsal bordo ve lacivert renk teması, açık ve koyu mod desteği, ana sayfa widget sıralama ve yazı tipi boyutu ayarları.'
+      description: 'K7AÜ kurumsal bordo-füme başta olmak üzere 5 renk paleti, açık/koyu mod, 5 farklı yazı tipi ailesi ve 4 değiştirilebilir ikon paketi (Lucide, Material Symbols, Tabler, Heroicons) ile arayüzü kişiselleştirin.'
     },
     {
-      id: 'offline',
+      id: 'layout-tools',
       category: 'tools',
-      title: 'PWA & Çevrimdışı Çalışma',
-      badge: 'Hızlı & Güvenli',
-      icon: Smartphone,
+      title: 'Ana Sayfa Bölümleri & Kısayollar',
+      badge: 'Düzen',
+      icon: SlidersHorizontal,
       iconBg: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/20',
-      description: 'Uygulamayı telefonunuza veya bilgisayarınıza ana ekran ikonu olarak yükleyebilir, internetiniz zayıfken veya kesildiğinde bile verilerinizi görüntüleyebilirsiniz.'
+      description: 'Ana sayfadaki widget bölümlerini ve Hızlı Servisler kısayollarını istediğiniz sıraya dizin veya gizleyin; favori fakülte ve bölümünüzü sabitleyerek kendi duyuru ve haber akışınıza öncelik verin.'
     }
   ];
 
@@ -184,11 +204,13 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
     ? featureCards
     : featureCards.filter((card) => card.category === activeCategory);
 
+  if (typeof document === 'undefined') return null;
+
   return createPortal(
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3.5 sm:p-5 md:p-6 overflow-hidden pointer-events-auto overscroll-contain"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-hidden pointer-events-auto overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-labelledby="welcome-modal-title"
@@ -205,7 +227,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
             aria-hidden="true"
           />
 
-          {/* Symmetrical Modal Card */}
+          {/* Symmetrical Modal Card (Same dimensions as AboutModal) */}
           <motion.div
             key="welcome-modal-card"
             initial={{ opacity: 0, y: 16 }}
@@ -213,7 +235,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
             exit={{ opacity: 0, y: 10 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-2xl max-h-[86dvh] sm:max-h-[84vh] bg-[#fcfbf9] dark:bg-[#1f3844] border border-[#e6e2d6] dark:border-white/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col z-10 font-sans mx-auto modal-gpu-layer"
+            className="relative w-full max-w-lg max-h-[92vh] bg-[#fcfbf9] dark:bg-[#1f3844] border border-[#e6e2d6] dark:border-white/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col z-10 font-sans mx-auto modal-gpu-layer"
           >
             {/* Header: Symmetrical, Harmonious & Centered */}
             <div className="relative px-5 sm:px-7 pt-5 sm:pt-6 pb-4 sm:pb-5 bg-gradient-to-br from-[#363d50] to-[#8a2a43] text-white border-b border-white/10 shrink-0 text-center">
@@ -248,27 +270,27 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
                 </h2>
 
                 <p className="mt-1.5 text-xs sm:text-sm text-white/85 leading-relaxed max-w-xl mx-auto font-normal">
-                  Öğrencilerimiz ve personelimiz için geliştirilen akademik sistemler, fakülte duyuruları, ders ve sınav programı, Bologna bilgi paketi ve kampüs servisleri tek bir dijital platformda.
+                  Ders ve sınav programı, devamsızlık ile GNO takibi, fakülte duyuruları, Bologna müfredatı, yemekhane kalori sayacı ve tüm kampüs sistemleri tek platformda.
                 </p>
               </div>
 
               {/* Symmetrical Highlights Strip on Medium+ screens */}
-              <div className="hidden sm:grid grid-cols-4 gap-2 pt-3 mt-3.5 border-t border-white/10 text-[11px] font-medium text-white/90">
+              <div className="hidden sm:flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-3 mt-3.5 border-t border-white/10 text-[11px] font-medium text-white/90">
                 <div className="flex items-center justify-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Tek Tıkla Erişim</span>
+                  <span>Ders & Sınav Yönetimi</span>
                 </div>
                 <div className="flex items-center justify-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Çevrimdışı Çalışır</span>
+                  <span>Devamsızlık & GNO</span>
                 </div>
                 <div className="flex items-center justify-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>K7AÜ Kurumsal Tema</span>
+                  <span>Kampüs Servisleri</span>
                 </div>
                 <div className="flex items-center justify-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Ders Programı</span>
+                  <span>Tam Kişiselleştirme</span>
                 </div>
               </div>
             </div>
@@ -276,7 +298,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
             {/* Category Tabs Filter - Balanced & Centered */}
             <div className="px-4 sm:px-6 py-2.5 bg-stone-100/80 dark:bg-black/25 border-b border-[#e6e2d6] dark:border-white/5 flex items-center justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar shrink-0">
               {[
-                { id: 'all' as const, label: 'Tüm Özellikler' },
+                { id: 'all' as const, label: 'Tüm Sistemler' },
                 { id: 'academic' as const, label: 'Akademik & Dersler' },
                 { id: 'campus' as const, label: 'Kampüs & Yaşam' },
                 { id: 'tools' as const, label: 'Kişiselleştirme' }
@@ -335,7 +357,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
             <div className="px-4 sm:px-6 py-2.5 sm:py-3 bg-stone-50/90 dark:bg-[#1a2e38]/90 border-t border-[#e6e2d6] dark:border-white/10 flex items-center justify-between gap-3 shrink-0">
               <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-stone-400 dark:text-white/40">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                <span>Tekrar açmak için: Üst bardaki <span className="font-medium text-stone-600 dark:text-white/70">Rehber</span> butonu</span>
+                <span>Tekrar açmak için: <span className="font-medium text-stone-600 dark:text-white/70">Ayarlar → Rehber</span></span>
               </div>
 
               <button

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { CloudLightning, CheckCircle2, AlertCircle, RefreshCw, X, ChevronUp, ChevronDown, Wifi } from 'lucide-react';
+import { CloudLightning, CheckCircle2, AlertCircle, RefreshCw, X, ChevronUp, ChevronDown, Wifi } from './icons/AdaptiveIcon';
 import { subscribeServerStatus, ServerConnectionState } from '../config';
 
 export function ServerColdStartAlert() {

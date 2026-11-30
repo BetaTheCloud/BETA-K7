@@ -39,6 +39,8 @@ export interface CourseItem {
   instructor: string; // "Dr. Öğr. Üyesi Ahmet Yılmaz"
   branch?: string; // "A Şubesi" or "1. Öğretim"
   isEnrolled: boolean; // Has student selected this as their own course?
+  ects?: number; // AKTS kredisi (Bologna aktarımı ve GNO uyumu için)
+  localCredit?: string; // Yerel kredi bilgisi
   notes?: string;
   color?: string; // Hex or theme color key for calendar block
 }
@@ -141,4 +143,29 @@ export interface LetterGradeScale {
   maxScore: number;
   description: string;
 }
+
+export type AssignmentCategory = 'odev' | 'proje' | 'sunum' | 'rapor';
+
+export type AssignmentPriority = 'low' | 'medium' | 'high';
+
+export interface AssignmentItem {
+  id: string;
+  courseId?: string;
+  courseCode: string;
+  courseName: string;
+  grade: number; // 1..4 or 0 (Genel / Ortak)
+  gradeLabel: string;
+  title: string;
+  category: AssignmentCategory;
+  dueDate: string; // YYYY-MM-DD
+  dueTime?: string; // HH:MM (default "23:59")
+  priority: AssignmentPriority;
+  isCompleted: boolean;
+  completedAt?: number;
+  reminderEnabled: boolean;
+  notes?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 

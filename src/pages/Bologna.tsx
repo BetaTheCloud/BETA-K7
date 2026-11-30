@@ -15,12 +15,32 @@ import {
   Search,
   X,
   Layers,
-  Calendar
-} from 'lucide-react';
+  Calendar,
+  CalendarPlus,
+  Calculator,
+  Check,
+  Plus,
+  ArrowRight,
+  FileDown,
+  Loader2
+} from '../components/icons/AdaptiveIcon';
 import { cn } from '../lib/utils';
 import { getApiUrl, safeFetch } from '../config';
 import { getStoredWithTTL, setStoredWithTTL, CACHE_TTL } from '../mockData';
 import LoadingState from '../components/LoadingState';
+import { generateBolognaCurriculumPdf, generateBolognaCoursePdf } from '../lib/bolognaPdfExport';
+import { getStoredCourses, SCHEDULE_CHANGED_EVENT } from '../lib/scheduleStorage';
+import { getStoredGpaCourses, GPA_CHANGED_EVENT } from '../lib/gpaCalculator';
+import {
+  addBolognaCoursesToGpa,
+  buildCourseDraftFromBologna,
+  isBolognaCourseInSchedule,
+  isBolognaCourseInGpa,
+  semesterToScheduleGrade
+} from '../lib/bolognaBridge';
+import CourseFormModal from '../components/schedule/CourseFormModal';
+import type { CourseItem, GpaCourseItem } from '../types/schedule';
+import toast from 'react-hot-toast';
 
 const DEGREE_TYPES = [
   { id: 'myo', name: 'Ön Lisans', icon: 'Award', desc: '2 Yıllık Meslek Yüksekokulu Programları' },
@@ -228,6 +248,197 @@ export default function Bologna() {
   
   // State for collapsible semester accordions
   const [collapsedSemesters, setCollapsedSemesters] = useState<Record<number, boolean>>({});
+  const [exportingPdf, setExportingPdf] = useState(false);
+
+  // Live synced state for Bologna -> Derslerim & GNO bridge
+  const [scheduleCourses, setScheduleCourses] = useState<CourseItem[]>(() => getStoredCourses());
+  const [gpaCourses, setGpaCourses] = useState<GpaCourseItem[]>(() => getStoredGpaCourses());
+
+  // Pre-filled CourseFormModal queue for Bologna -> Ders Programı transfer
+  const [scheduleDraftQueue, setScheduleDraftQueue] = useState<BolognaCourse[]>([]);
+  const [scheduleQueueIndex, setScheduleQueueIndex] = useState(0);
+  const [scheduleQueueContextLabel, setScheduleQueueContextLabel] = useState<string | null>(null);
+  const [scheduleQueueAddedCount, setScheduleQueueAddedCount] = useState(0);
+  const [scheduleQueueLastGrade, setScheduleQueueLastGrade] = useState<number>(1);
+
+  const activeDraftBolognaCourse =
+    scheduleDraftQueue.length > 0 && scheduleQueueIndex < scheduleDraftQueue.length
+      ? scheduleDraftQueue[scheduleQueueIndex]
+      : null;
+
+  const activeDraftPrefill = useMemo(() => {
+    if (!activeDraftBolognaCourse) return null;
+    return buildCourseDraftFromBologna(activeDraftBolognaCourse, {
+      departmentName: activeDepartment?.name,
+      facultyName: activeFaculty?.name,
+      existingCourses: scheduleCourses,
+    });
+  }, [activeDraftBolognaCourse, activeDepartment?.name, activeFaculty?.name, scheduleCourses]);
+
+  useEffect(() => {
+    const syncSchedule = () => setScheduleCourses(getStoredCourses());
+    const syncGpa = () => setGpaCourses(getStoredGpaCourses());
+    window.addEventListener(SCHEDULE_CHANGED_EVENT, syncSchedule);
+    window.addEventListener(GPA_CHANGED_EVENT, syncGpa);
+    return () => {
+      window.removeEventListener(SCHEDULE_CHANGED_EVENT, syncSchedule);
+      window.removeEventListener(GPA_CHANGED_EVENT, syncGpa);
+    };
+  }, []);
+
+  const showBridgeToast = (message: string, ctaLabel: string, targetPath: string) => {
+    toast.custom(
+      (t) => (
+        <div
+          className={cn(
+            'pointer-events-auto flex items-center gap-3 rounded-2xl bg-[#fcfbf9] dark:bg-[#1d3540] border border-[#e6e2d6] dark:border-white/15 px-4 py-3 shadow-xl text-stone-900 dark:text-white max-w-md transition-all',
+            t.visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
+          )}
+        >
+          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+            <Check className="w-4 h-4" />
+          </div>
+          <p className="text-xs sm:text-sm font-semibold leading-snug flex-1">{message}</p>
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(t.id);
+              navigate(targetPath);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          >
+            <span>{ctaLabel}</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ),
+      { duration: 4500 }
+    );
+  };
+
+  const closeScheduleDraftModal = (addedOverride?: number, gradeOverride?: number) => {
+    const totalAdded = addedOverride ?? scheduleQueueAddedCount;
+    const targetGrade = gradeOverride ?? scheduleQueueLastGrade;
+    const contextLabel = scheduleQueueContextLabel;
+
+    setScheduleDraftQueue([]);
+    setScheduleQueueIndex(0);
+    setScheduleQueueContextLabel(null);
+    setScheduleQueueAddedCount(0);
+
+    if (totalAdded > 0) {
+      showBridgeToast(
+        `${contextLabel ? `${contextLabel}: ` : ''}${totalAdded} ders Derslerim programına eklendi.`,
+        "Derslerim'e Git",
+        `/schedule?grade=${targetGrade}`
+      );
+    }
+  };
+
+  const handleScheduleModalSaved = (savedCourse?: CourseItem) => {
+    const updatedCourses = getStoredCourses();
+    setScheduleCourses(updatedCourses);
+
+    const nextAdded = scheduleQueueAddedCount + 1;
+    const savedGrade = savedCourse?.grade ?? scheduleQueueLastGrade;
+    setScheduleQueueAddedCount(nextAdded);
+    setScheduleQueueLastGrade(savedGrade);
+
+    const isLastInQueue = scheduleQueueIndex + 1 >= scheduleDraftQueue.length;
+    if (isLastInQueue) {
+      if (scheduleDraftQueue.length === 1 && savedCourse) {
+        setScheduleDraftQueue([]);
+        setScheduleQueueIndex(0);
+        setScheduleQueueContextLabel(null);
+        setScheduleQueueAddedCount(0);
+        showBridgeToast(
+          `${savedCourse.courseCode ? `${savedCourse.courseCode} — ` : ''}${savedCourse.courseName} (${savedCourse.day} ${savedCourse.startTime}–${savedCourse.endTime}) Derslerim programına eklendi.`,
+          "Derslerim'e Git",
+          `/schedule?grade=${savedGrade}`
+        );
+      } else {
+        closeScheduleDraftModal(nextAdded, savedGrade);
+      }
+    } else {
+      setScheduleQueueIndex((idx) => idx + 1);
+    }
+  };
+
+  const handleScheduleModalSkip = () => {
+    const isLastInQueue = scheduleQueueIndex + 1 >= scheduleDraftQueue.length;
+    if (isLastInQueue) {
+      closeScheduleDraftModal();
+    } else {
+      setScheduleQueueIndex((idx) => idx + 1);
+    }
+  };
+
+  const handleTransferCourseToSchedule = (course: BolognaCourse) => {
+    if (isBolognaCourseInSchedule(course, scheduleCourses)) {
+      const targetGrade = semesterToScheduleGrade(course.semester);
+      navigate(`/schedule?grade=${targetGrade}`);
+      return;
+    }
+
+    setScheduleDraftQueue([course]);
+    setScheduleQueueIndex(0);
+    setScheduleQueueContextLabel(null);
+    setScheduleQueueAddedCount(0);
+    setScheduleQueueLastGrade(semesterToScheduleGrade(course.semester));
+  };
+
+  const handleTransferCourseToGpa = (course: BolognaCourse) => {
+    if (isBolognaCourseInGpa(course, gpaCourses)) {
+      navigate('/schedule?action=gpa&gpaTab=gpa');
+      return;
+    }
+
+    const res = addBolognaCoursesToGpa([course]);
+    if (res.addedCount > 0) {
+      setGpaCourses(getStoredGpaCourses());
+      showBridgeToast(
+        `${course.code ? `${course.code} — ` : ''}${course.name} (${res.totalCreditsAdded} AKTS) GNO Hesaplayıcıya aktarıldı.`,
+        "GNO'yu Aç",
+        '/schedule?action=gpa&gpaTab=gpa'
+      );
+    }
+  };
+
+  const handleTransferSemesterToSchedule = (semCourses: BolognaCourse[], semesterLabel: string) => {
+    if (!semCourses.length) return;
+    const targetGrade = semesterToScheduleGrade(semCourses[0].semester);
+    const pendingCourses = semCourses.filter((c) => !isBolognaCourseInSchedule(c, scheduleCourses));
+    if (pendingCourses.length === 0) {
+      navigate(`/schedule?grade=${targetGrade}`);
+      return;
+    }
+
+    setScheduleDraftQueue(pendingCourses);
+    setScheduleQueueIndex(0);
+    setScheduleQueueContextLabel(semesterLabel);
+    setScheduleQueueAddedCount(0);
+    setScheduleQueueLastGrade(targetGrade);
+  };
+
+  const handleTransferSemesterToGpa = (semCourses: BolognaCourse[], semesterLabel: string) => {
+    if (!semCourses.length) return;
+    const allPresent = semCourses.every((c) => isBolognaCourseInGpa(c, gpaCourses));
+    if (allPresent) {
+      navigate('/schedule?action=gpa&gpaTab=gpa');
+      return;
+    }
+
+    const res = addBolognaCoursesToGpa(semCourses);
+    if (res.addedCount > 0) {
+      setGpaCourses(getStoredGpaCourses());
+      const skipNote = res.skippedCount > 0 ? ` (${res.skippedCount} ders zaten mevcuttu)` : '';
+      showBridgeToast(
+        `${semesterLabel}: ${res.addedCount} ders (${res.totalCreditsAdded} AKTS) GNO Hesaplayıcıya aktarıldı${skipNote}.`,
+        "GNO'yu Aç",
+        '/schedule?action=gpa&gpaTab=gpa'
+      );
+    }
+  };
 
   // Faculties are loaded when a degree type is selected
   const loadFaculties = async (typeId: string) => {
@@ -285,6 +496,11 @@ export default function Bologna() {
   // Synchronize global header back button with Bologna depth hierarchy
   useEffect(() => {
     const handleHeaderBack = (e: Event) => {
+      if (activeDraftBolognaCourse) {
+        e.preventDefault();
+        closeScheduleDraftModal();
+        return;
+      }
       if (activeCourse || activeDepartment || activeFaculty || activeDegreeType) {
         e.preventDefault();
         handleBack();
@@ -292,7 +508,7 @@ export default function Bologna() {
     };
     window.addEventListener('k7_header_back', handleHeaderBack);
     return () => window.removeEventListener('k7_header_back', handleHeaderBack);
-  }, [activeCourse, activeDepartment, activeFaculty, activeDegreeType]);
+  }, [activeDraftBolognaCourse, activeCourse, activeDepartment, activeFaculty, activeDegreeType]);
 
   // Toggle semester accordion
   const toggleSemester = (sem: number) => {
@@ -311,6 +527,59 @@ export default function Bologna() {
       next[s] = collapsed;
     });
     setCollapsedSemesters(next);
+  };
+
+  const handleExportCurriculumPdf = async () => {
+    if (!activeDepartment) return;
+    const filteredList = groupedSemesters.flatMap((g) => g.courses);
+    const targetCourses = filteredList.length > 0 ? filteredList : activeDepartment.courses || [];
+    if (targetCourses.length === 0) {
+      toast.error('Bu bölüm için dışa aktarılacak ders planı bulunamadı.');
+      return;
+    }
+
+    setExportingPdf(true);
+    try {
+      const result = await generateBolognaCurriculumPdf({
+        degreeName: activeDegreeType?.name,
+        facultyName: activeFaculty?.name,
+        departmentName: activeDepartment.name,
+        courses: targetCourses,
+        searchFilter: searchQuery.trim() || undefined
+      });
+      if (result.success) {
+        toast.success(result.message);
+      } else {
+        toast.error(result.message);
+      }
+    } catch {
+      toast.error('Müfredat PDF dosyası oluşturulurken bir hata oluştu.');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleExportCoursePdf = async () => {
+    if (!activeCourse) return;
+    setExportingPdf(true);
+    try {
+      const result = await generateBolognaCoursePdf({
+        degreeName: activeDegreeType?.name,
+        facultyName: activeFaculty?.name,
+        departmentName: activeDepartment?.name,
+        course: activeCourse,
+        semesterTitle: getSemesterInfo(activeCourse.semester).title
+      });
+      if (result.success) {
+        toast.success(result.message);
+      } else {
+        toast.error(result.message);
+      }
+    } catch {
+      toast.error('Ders bilgi formu PDF dosyası oluşturulurken bir hata oluştu.');
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   // Group and filter courses by semester for active department
@@ -637,19 +906,22 @@ export default function Bologna() {
                         setLoading(true);
                         try {
                           const res = await safeFetch(getApiUrl(`/api/bologna/courses?sunit=${dep.sUnitId}`));
-                          if (res.ok) {
-                            const courseData = await res.json();
-                            if (Array.isArray(courseData) && courseData.length > 0) {
-                              setStoredWithTTL(courseCacheKey, courseData);
-                            }
-                            const newDep = { ...dep, courses: courseData };
-                            setActiveDepartment(newDep);
+                          if (!res.ok) {
+                            throw new Error(`HTTP ${res.status}`);
                           }
+                          const courseData = await res.json();
+                          if (Array.isArray(courseData) && courseData.length > 0) {
+                            setStoredWithTTL(courseCacheKey, courseData);
+                          }
+                          const newDep = { ...dep, courses: Array.isArray(courseData) ? courseData : [] };
+                          setActiveDepartment(newDep);
                         } catch (err) {
                           console.error(err);
+                          toast.error('Ders listesi sunucudan alınamadı.');
                           setActiveDepartment({ ...dep, courses: cachedCourses.data || [] });
+                        } finally {
+                          setLoading(false);
                         }
-                        setLoading(false);
                       } else if (!dep.courses) {
                         setActiveDepartment({ ...dep, courses: [] });
                       } else {
@@ -708,17 +980,49 @@ export default function Bologna() {
                   </h3>
                 </div>
 
-                {/* Quick Expand / Collapse All */}
-                <div className="flex items-center gap-2 self-start sm:self-auto">
+                {/* Quick Expand / Collapse All, Bridge Shortcuts & PDF Export */}
+                <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/schedule')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/15 text-stone-700 dark:text-stone-200 text-xs font-semibold transition-all border border-stone-200 dark:border-white/10 active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
+                    title="Derslerim programını aç"
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>Derslerim</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/schedule?action=gpa&gpaTab=gpa')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/15 text-stone-700 dark:text-stone-200 text-xs font-semibold transition-all border border-stone-200 dark:border-white/10 active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
+                    title="Not & GNO Hesaplayıcıyı aç"
+                  >
+                    <Calculator className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>GNO Hesapla</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportCurriculumPdf}
+                    disabled={exportingPdf || (activeDepartment.courses?.length || 0) === 0}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold transition-all shadow-xs active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
+                    title="Bölüm müfredatını PDF olarak indir veya paylaş"
+                  >
+                    {exportingPdf ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <FileDown className="w-3.5 h-3.5" />
+                    )}
+                    <span>{exportingPdf ? 'Hazırlanıyor...' : 'Müfredat PDF'}</span>
+                  </button>
                   <button
                     onClick={() => setAllSemesters(false)}
-                    className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/15 text-stone-700 dark:text-stone-300 text-xs font-semibold transition-all border border-stone-200 dark:border-white/10 active:scale-95 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/15 text-stone-700 dark:text-stone-300 text-xs font-semibold transition-all border border-stone-200 dark:border-white/10 active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     Tümünü Aç
                   </button>
                   <button
                     onClick={() => setAllSemesters(true)}
-                    className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/15 text-stone-700 dark:text-stone-300 text-xs font-semibold transition-all border border-stone-200 dark:border-white/10 active:scale-95 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/15 text-stone-700 dark:text-stone-300 text-xs font-semibold transition-all border border-stone-200 dark:border-white/10 active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     Tümünü Kapat
                   </button>
@@ -827,103 +1131,241 @@ export default function Bologna() {
                         </div>
                       </button>
 
-                      {/* Semester Courses Table */}
+                      {/* Semester Courses Table & Bridge Action Bar */}
                       <AnimatePresence initial={false}>
-                        {isExpanded && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.2 }}
-                            className="border-t border-[#e6e2d6] dark:border-white/10"
-                          >
-                            <div className="overflow-x-auto">
-                              <table className="w-full text-left border-collapse">
-                                <thead>
-                                  <tr className="bg-[#f4f1ea]/40 dark:bg-white/5 text-[11px] uppercase tracking-wider text-stone-500 dark:text-white/60 border-b border-[#e6e2d6] dark:border-white/10">
-                                    <th className="py-2.5 px-3 sm:px-4 font-bold">Kodu</th>
-                                    <th className="py-2.5 px-3 sm:px-4 font-bold">Ders Adı</th>
-                                    <th className="py-2.5 px-3 sm:px-4 font-bold text-center">Türü</th>
-                                    <th className="py-2.5 px-3 sm:px-4 font-bold text-center">Kredi</th>
-                                    <th className="py-2.5 px-3 sm:px-4 font-bold text-center">AKTS</th>
-                                    <th className="py-2.5 px-3 sm:px-4 font-bold text-center">Detay</th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {group.courses.map((course) => (
-                                    <tr
-                                      key={course.id}
-                                      onClick={async () => {
-                                        const detailKey = `k7_bologna_detail_${activeDepartment?.sUnitId}_${course.code}_${course.detailTarget}`;
-                                        const cached = getStoredWithTTL<any>(detailKey, CACHE_TTL.BOLOGNA, null);
-                                        if (cached.isFresh && cached.data) {
-                                          course.description = cached.data.description || course.description;
-                                          course.outcomes = cached.data.outcomes || [];
-                                          course.weeklyTopics = cached.data.weeklyTopics || [];
-                                          course.detailsLoaded = true;
-                                        } else if (!course.detailsLoaded && course.detailTarget && activeDepartment?.sUnitId) {
-                                          setLoading(true);
-                                          try {
-                                            const res = await safeFetch(
-                                              getApiUrl(
-                                                `/api/bologna/courseDetail?sunit=${activeDepartment.sUnitId}&target=${encodeURIComponent(
-                                                  course.detailTarget
-                                                )}`
-                                              )
-                                            );
-                                            if (res.ok) {
-                                              const details = await res.json();
-                                              course.description = details.description || course.description;
-                                              course.outcomes = details.outcomes || [];
-                                              course.weeklyTopics = details.weeklyTopics || [];
-                                              course.detailsLoaded = true;
-                                              setStoredWithTTL(detailKey, details);
-                                            }
-                                          } catch (err) {
-                                            console.error("Course detail fetch error", err);
-                                          }
-                                          setLoading(false);
-                                        }
-                                        setActiveCourse({ ...course });
-                                      }}
-                                      className="border-b border-stone-100 dark:border-white/5 hover:bg-amber-500/5 dark:hover:bg-white/5 cursor-pointer transition-colors group"
-                                    >
-                                      <td className="py-3 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-stone-700 dark:text-white/80 whitespace-nowrap">
-                                        {course.code}
-                                      </td>
-                                      <td className="py-3 px-3 sm:px-4 text-xs sm:text-sm font-bold text-stone-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
-                                        {course.name}
-                                      </td>
-                                      <td className="py-3 px-3 sm:px-4 text-xs text-center">
-                                        <span
-                                          className={cn(
-                                            "px-2 py-0.5 rounded text-[10px] sm:text-xs font-semibold uppercase tracking-wider",
-                                            course.type === 'Zorunlu'
-                                              ? "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20"
-                                              : "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400 border border-amber-200 dark:border-amber-500/20"
-                                          )}
-                                        >
-                                          {course.type}
-                                        </span>
-                                      </td>
-                                      <td className="py-3 px-3 sm:px-4 text-xs sm:text-sm font-medium text-center text-stone-600 dark:text-white/60">
-                                        {course.credit}
-                                      </td>
-                                      <td className="py-3 px-3 sm:px-4 text-xs sm:text-sm font-bold text-center text-amber-600 dark:text-amber-400">
-                                        {course.ects}
-                                      </td>
-                                      <td className="py-3 px-3 sm:px-4 text-center">
-                                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400 group-hover:underline">
-                                          İncele <ChevronRight className="w-3 h-3" />
-                                        </span>
-                                      </td>
+                        {isExpanded && (() => {
+                          const inScheduleCount = group.courses.filter((c) => isBolognaCourseInSchedule(c, scheduleCourses)).length;
+                          const inGpaCount = group.courses.filter((c) => isBolognaCourseInGpa(c, gpaCourses)).length;
+                          const allInSchedule = group.courses.length > 0 && inScheduleCount === group.courses.length;
+                          const allInGpa = group.courses.length > 0 && inGpaCount === group.courses.length;
+
+                          return (
+                            <motion.div
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: 'auto', opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.2 }}
+                              className="border-t border-[#e6e2d6] dark:border-white/10"
+                            >
+                              {/* Semester 1-Click Batch Transfer Bar */}
+                              <div className="px-4 py-3 bg-[#f7f4ee]/80 dark:bg-[#1f3743]/70 border-b border-[#e6e2d6] dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                <div className="flex items-center gap-2 text-xs text-stone-600 dark:text-white/70 font-medium tabular-nums flex-wrap">
+                                  <span>{group.info.shortLabel} toplu aktarım</span>
+                                  {inScheduleCount > 0 && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                                        {inScheduleCount}/{group.courses.length} Programda
+                                      </span>
+                                    </>
+                                  )}
+                                  {inGpaCount > 0 && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="text-amber-700 dark:text-amber-300 font-semibold">
+                                        {inGpaCount}/{group.courses.length} GNO&apos;da
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleTransferSemesterToSchedule(group.courses, group.info.shortLabel)}
+                                    className={cn(
+                                      'inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0',
+                                      allInSchedule
+                                        ? 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300 border border-emerald-600/30 hover:bg-emerald-600/25'
+                                        : 'bg-[#264653] hover:bg-[#1d3540] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white shadow-xs'
+                                    )}
+                                  >
+                                    {allInSchedule ? (
+                                      <>
+                                        <Check className="w-3.5 h-3.5" />
+                                        <span>Dönem Programda · Aç</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <CalendarPlus className="w-3.5 h-3.5" />
+                                        <span>Dönemi Derslerime Ekle</span>
+                                      </>
+                                    )}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleTransferSemesterToGpa(group.courses, group.info.shortLabel)}
+                                    className={cn(
+                                      'inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0',
+                                      allInGpa
+                                        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25'
+                                        : 'bg-amber-600 hover:bg-amber-700 text-white shadow-xs'
+                                    )}
+                                  >
+                                    {allInGpa ? (
+                                      <>
+                                        <Check className="w-3.5 h-3.5" />
+                                        <span>Dönem GNO&apos;da · Aç</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Calculator className="w-3.5 h-3.5" />
+                                        <span>Dönemi GNO&apos;ya Aktar</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="overflow-x-auto">
+                                <table className="w-full text-left border-collapse">
+                                  <thead>
+                                    <tr className="bg-[#f4f1ea]/40 dark:bg-white/5 text-[11px] uppercase tracking-wider text-stone-500 dark:text-white/60 border-b border-[#e6e2d6] dark:border-white/10">
+                                      <th className="py-2.5 px-3 sm:px-4 font-bold">Kodu</th>
+                                      <th className="py-2.5 px-3 sm:px-4 font-bold">Ders Adı</th>
+                                      <th className="py-2.5 px-3 sm:px-4 font-bold text-center">Türü</th>
+                                      <th className="py-2.5 px-3 sm:px-4 font-bold text-center">Kredi</th>
+                                      <th className="py-2.5 px-3 sm:px-4 font-bold text-center">AKTS</th>
+                                      <th className="py-2.5 px-3 sm:px-4 font-bold text-center">Hızlı Aktar</th>
+                                      <th className="py-2.5 px-3 sm:px-4 font-bold text-center">Detay</th>
                                     </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          </motion.div>
-                        )}
+                                  </thead>
+                                  <tbody>
+                                    {group.courses.map((course) => {
+                                      const inSchedule = isBolognaCourseInSchedule(course, scheduleCourses);
+                                      const inGpa = isBolognaCourseInGpa(course, gpaCourses);
+
+                                      return (
+                                        <tr
+                                          key={course.id}
+                                          onClick={async () => {
+                                            const detailKey = `k7_bologna_detail_${activeDepartment?.sUnitId}_${course.code}_${course.detailTarget}`;
+                                            const cached = getStoredWithTTL<any>(detailKey, CACHE_TTL.BOLOGNA, null);
+                                            if (cached.isFresh && cached.data) {
+                                              course.description = cached.data.description || course.description;
+                                              course.outcomes = cached.data.outcomes || [];
+                                              course.weeklyTopics = cached.data.weeklyTopics || [];
+                                              course.detailsLoaded = true;
+                                            } else if (!course.detailsLoaded && course.detailTarget && activeDepartment?.sUnitId) {
+                                              setLoading(true);
+                                              try {
+                                                const res = await safeFetch(
+                                                  getApiUrl(
+                                                    `/api/bologna/courseDetail?sunit=${activeDepartment.sUnitId}&target=${encodeURIComponent(
+                                                      course.detailTarget
+                                                    )}`
+                                                  )
+                                                );
+                                                if (res.ok) {
+                                                  const details = await res.json();
+                                                  course.description = details.description || course.description;
+                                                  course.outcomes = details.outcomes || [];
+                                                  course.weeklyTopics = details.weeklyTopics || [];
+                                                  course.detailsLoaded = true;
+                                                  setStoredWithTTL(detailKey, details);
+                                                }
+                                              } catch (err) {
+                                                console.error("Course detail fetch error", err);
+                                              }
+                                              setLoading(false);
+                                            }
+                                            setActiveCourse({ ...course });
+                                          }}
+                                          className="border-b border-stone-100 dark:border-white/5 hover:bg-amber-500/5 dark:hover:bg-white/5 cursor-pointer transition-colors group"
+                                        >
+                                          <td className="py-3 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-stone-700 dark:text-white/80 whitespace-nowrap tabular-nums">
+                                            {course.code}
+                                          </td>
+                                          <td className="py-3 px-3 sm:px-4 text-xs sm:text-sm font-bold text-stone-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+                                            {course.name}
+                                          </td>
+                                          <td className="py-3 px-3 sm:px-4 text-xs text-center whitespace-nowrap">
+                                            <span
+                                              className={cn(
+                                                "px-2 py-0.5 rounded text-[10px] sm:text-xs font-semibold uppercase tracking-wider",
+                                                course.type === 'Zorunlu'
+                                                  ? "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20"
+                                                  : "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400 border border-amber-200 dark:border-amber-500/20"
+                                              )}
+                                            >
+                                              {course.type}
+                                            </span>
+                                          </td>
+                                          <td className="py-3 px-3 sm:px-4 text-xs sm:text-sm font-medium text-center text-stone-600 dark:text-white/60 tabular-nums">
+                                            {course.credit}
+                                          </td>
+                                          <td className="py-3 px-3 sm:px-4 text-xs sm:text-sm font-bold text-center text-amber-600 dark:text-amber-400 tabular-nums">
+                                            {course.ects}
+                                          </td>
+                                          <td
+                                            className="py-2.5 px-3 sm:px-4 text-center whitespace-nowrap"
+                                            onClick={(e) => e.stopPropagation()}
+                                          >
+                                            <div className="inline-flex items-center gap-1.5">
+                                              <button
+                                                type="button"
+                                                onClick={() => handleTransferCourseToSchedule(course)}
+                                                title={inSchedule ? "Programda mevcut — Derslerim'de görüntüle" : 'Bu dersi Derslerim programına ekle'}
+                                                className={cn(
+                                                  'inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 border',
+                                                  inSchedule
+                                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
+                                                    : 'bg-stone-100 dark:bg-white/10 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-white/10 hover:bg-[#264653] hover:text-white hover:border-[#264653] dark:hover:bg-emerald-600 dark:hover:border-emerald-600'
+                                                )}
+                                              >
+                                                {inSchedule ? (
+                                                  <>
+                                                    <Check className="w-3 h-3" />
+                                                    <span>Programda</span>
+                                                  </>
+                                                ) : (
+                                                  <>
+                                                    <Plus className="w-3 h-3" />
+                                                    <span>Derslerim</span>
+                                                  </>
+                                                )}
+                                              </button>
+
+                                              <button
+                                                type="button"
+                                                onClick={() => handleTransferCourseToGpa(course)}
+                                                title={inGpa ? "GNO listesinde mevcut — GNO Hesaplayıcıyı aç" : 'Bu dersi gerçek AKTS kredisi ile GNO Hesaplayıcıya aktar'}
+                                                className={cn(
+                                                  'inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 border',
+                                                  inGpa
+                                                    ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/25'
+                                                    : 'bg-stone-100 dark:bg-white/10 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-white/10 hover:bg-amber-600 hover:text-white hover:border-amber-600'
+                                                )}
+                                              >
+                                                {inGpa ? (
+                                                  <>
+                                                    <Check className="w-3 h-3" />
+                                                    <span>GNO&apos;da</span>
+                                                  </>
+                                                ) : (
+                                                  <>
+                                                    <Calculator className="w-3 h-3" />
+                                                    <span>GNO</span>
+                                                  </>
+                                                )}
+                                              </button>
+                                            </div>
+                                          </td>
+                                          <td className="py-3 px-3 sm:px-4 text-center whitespace-nowrap">
+                                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400 group-hover:underline">
+                                              İncele <ChevronRight className="w-3 h-3" />
+                                            </span>
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </motion.div>
+                          );
+                        })()}
                       </AnimatePresence>
                     </div>
                   );
@@ -959,9 +1401,25 @@ export default function Bologna() {
                 </span>
               </div>
 
-              <span className="text-xs font-semibold text-stone-500 dark:text-white/60">
-                {getSemesterInfo(activeCourse.semester).title}
-              </span>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="text-xs font-semibold text-stone-500 dark:text-white/60">
+                  {getSemesterInfo(activeCourse.semester).title}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleExportCoursePdf}
+                  disabled={exportingPdf}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold transition-all shadow-xs active:scale-95 cursor-pointer"
+                  title="Ders bilgi formunu PDF olarak indir veya paylaş"
+                >
+                  {exportingPdf ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <FileDown className="w-3.5 h-3.5" />
+                  )}
+                  <span>{exportingPdf ? 'Hazırlanıyor...' : 'Ders PDF İndir'}</span>
+                </button>
+              </div>
             </div>
 
             <h3 className="text-2xl sm:text-3xl md:text-4xl font-display font-black text-stone-900 dark:text-white tracking-tight leading-tight">
@@ -974,7 +1432,7 @@ export default function Bologna() {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-white/50 mb-1">
                   AKTS Kredisi
                 </span>
-                <span className="text-2xl font-display font-extrabold text-amber-600 dark:text-amber-400">
+                <span className="text-2xl font-display font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
                   {activeCourse.ects}
                 </span>
               </div>
@@ -983,7 +1441,7 @@ export default function Bologna() {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-white/50 mb-1">
                   Yerel Kredi
                 </span>
-                <span className="text-2xl font-display font-extrabold text-stone-800 dark:text-white">
+                <span className="text-2xl font-display font-extrabold text-stone-800 dark:text-white tabular-nums">
                   {activeCourse.credit}
                 </span>
               </div>
@@ -1006,6 +1464,73 @@ export default function Bologna() {
                 </span>
               </div>
             </div>
+
+            {/* Bologna -> Derslerim & GNO 1-Click Bridge Bar */}
+            {(() => {
+              const courseInSchedule = isBolognaCourseInSchedule(activeCourse, scheduleCourses);
+              const courseInGpa = isBolognaCourseInGpa(activeCourse, gpaCourses);
+
+              return (
+                <div className="bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-sm">
+                  <div className="space-y-0.5">
+                    <h4 className="font-display font-bold text-sm sm:text-base text-stone-900 dark:text-white">
+                      Akademik Araçlara Tek Tıkla Aktar
+                    </h4>
+                    <p className="text-xs text-stone-500 dark:text-white/65">
+                      Ders kodu, adı ve {activeCourse.ects || activeCourse.credit || 3} AKTS kredisi ile doğrudan programına veya GNO listene ekle.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleTransferCourseToSchedule(activeCourse)}
+                      className={cn(
+                        'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0',
+                        courseInSchedule
+                          ? 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300 border border-emerald-600/30 hover:bg-emerald-600/25'
+                          : 'bg-[#264653] hover:bg-[#1d3540] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white shadow-sm'
+                      )}
+                    >
+                      {courseInSchedule ? (
+                        <>
+                          <Check className="w-4 h-4" />
+                          <span>Programda · Derslerim&apos;de Aç</span>
+                        </>
+                      ) : (
+                        <>
+                          <CalendarPlus className="w-4 h-4" />
+                          <span>Derslerime Ekle</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleTransferCourseToGpa(activeCourse)}
+                      className={cn(
+                        'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0',
+                        courseInGpa
+                          ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25'
+                          : 'bg-amber-600 hover:bg-amber-700 text-white shadow-sm'
+                      )}
+                    >
+                      {courseInGpa ? (
+                        <>
+                          <Check className="w-4 h-4" />
+                          <span>GNO&apos;da · Hesaplayıcıyı Aç</span>
+                        </>
+                      ) : (
+                        <>
+                          <Calculator className="w-4 h-4" />
+                          <span>GNO Hesaplayıcıya Aktar</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Course Description, Outcomes & Weekly Topics */}
             <div className="space-y-6 bg-[#fcfbf9] dark:bg-[#264653] p-5 sm:p-7 rounded-2xl border border-[#e6e2d6] dark:border-white/10 shadow-sm">
@@ -1079,6 +1604,32 @@ export default function Bologna() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Pre-filled Course Form Modal for Bologna -> Ders Programı Bridge */}
+      <CourseFormModal
+        isOpen={Boolean(activeDraftBolognaCourse)}
+        onClose={() => closeScheduleDraftModal()}
+        prefillCourse={activeDraftPrefill}
+        sourceLabel={
+          activeDraftBolognaCourse
+            ? `Bologna: ${activeDraftBolognaCourse.semester === 0 ? 'Hazırlık' : `${activeDraftBolognaCourse.semester}. Yarıyıl`} · Gün, saat, hoca ve dersliği girin`
+            : undefined
+        }
+        queueInfo={
+          scheduleDraftQueue.length > 1
+            ? {
+                current: scheduleQueueIndex + 1,
+                total: scheduleDraftQueue.length,
+                onSkip: handleScheduleModalSkip,
+              }
+            : undefined
+        }
+        switchActiveGradeOnSave
+        suppressDefaultToast
+        closeOnSave={false}
+        onSaved={handleScheduleModalSaved}
+        defaultGrade={scheduleQueueLastGrade}
+      />
     </motion.div>
   );
 }

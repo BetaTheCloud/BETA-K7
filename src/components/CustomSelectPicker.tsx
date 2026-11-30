@@ -7,7 +7,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronDown, Check, Search, X, Building2, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, Check, Search, X, Building2, SlidersHorizontal } from './icons/AdaptiveIcon';
 import { cn } from '../lib/utils';
 import { useModalScrollLock } from '../lib/scrollLock';
 

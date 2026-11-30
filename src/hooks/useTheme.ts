@@ -10,18 +10,29 @@ export type ThemeMode = 'light' | 'dark';
 export type ThemePalette = 'k7au' | 'heritage' | 'sapphire' | 'amber' | 'minimal';
 
 export interface ThemePaletteColors {
-  primary: string;       // Ana marka rengi
-  primaryHover: string;  // Vurgu hover
-  secondary: string;     // İkincil kurumsal renk
-  accent: string;        // Parlak vurgu
-  gradient: string;      // Kurumsal degrade
-  badgeBg: string;       // Rozet arka planı
-  badgeText: string;     // Rozet yazı rengi
-  ringColor: string;     // Seçim halkası rengi
-  darkBg: string;        // Koyu mod sayfa arka planı
-  darkCard: string;      // Koyu mod kart arka planı
-  lightBg: string;       // Açık mod sayfa arka planı
-  lightCard: string;     // Açık mod kart arka planı
+  primary: string;          // Ana marka rengi
+  primaryHover: string;     // Vurgu hover
+  secondary: string;        // İkincil kurumsal renk
+  accent: string;           // Parlak vurgu
+  gradient: string;         // Kurumsal degrade
+  heroGradient: string;     // Ana sayfa hero hava durumu kartı degrade arka planı
+  fgLight: string;          // Açık mod yüksek kontrastlı vurgu metin/ikon rengi
+  fgDark: string;           // Koyu mod yüksek kontrastlı vurgu metin/ikon rengi
+  softBgLight: string;      // Açık mod yumuşak ikon/rozet arka planı
+  softBgDark: string;       // Koyu mod yumuşak ikon/rozet arka planı
+  softBorderLight: string;  // Açık mod yumuşak kenarlık
+  softBorderDark: string;   // Koyu mod yumuşak kenarlık
+  activeBgLight: string;    // Açık mod aktif sekme/buton arka planı
+  activeBgDark: string;     // Koyu mod aktif sekme/buton arka planı
+  activeTextLight: string;  // Açık mod aktif sekme/buton metin rengi
+  activeTextDark: string;   // Koyu mod aktif sekme/buton metin rengi
+  badgeBg: string;          // Rozet arka planı
+  badgeText: string;        // Rozet yazı rengi
+  ringColor: string;        // Seçim halkası rengi
+  darkBg: string;           // Koyu mod sayfa arka planı
+  darkCard: string;         // Koyu mod kart arka planı
+  lightBg: string;          // Açık mod sayfa arka planı
+  lightCard: string;        // Açık mod kart arka planı
 }
 
 export interface ThemePaletteInfo {
@@ -47,7 +58,7 @@ export const THEME_PALETTES: ThemePaletteInfo[] = [
     primaryColor: '#8a2a43',
     secondaryColor: '#363d50',
     accentColor: '#8a2a43',
-    previewBgLight: '#f6f7f9',
+    previewBgLight: '#fbf8f3',
     previewBgDark: '#1e2330',
     colorSwatches: ['#8a2a43', '#363d50', '#a83856', '#262b39'],
     colors: {
@@ -56,12 +67,23 @@ export const THEME_PALETTES: ThemePaletteInfo[] = [
       secondary: '#363d50',
       accent: '#8a2a43',
       gradient: 'linear-gradient(135deg, #8a2a43 0%, #363d50 100%)',
+      heroGradient: 'linear-gradient(135deg, #363d50 0%, #682034 55%, #8a2a43 100%)',
+      fgLight: '#8a2a43',
+      fgDark: '#ff577f',
+      softBgLight: 'rgba(138, 42, 67, 0.10)',
+      softBgDark: 'rgba(138, 42, 67, 0.28)',
+      softBorderLight: 'rgba(138, 42, 67, 0.25)',
+      softBorderDark: 'rgba(255, 87, 127, 0.36)',
+      activeBgLight: '#8a2a43',
+      activeBgDark: '#8a2a43',
+      activeTextLight: '#ffffff',
+      activeTextDark: '#ffffff',
       badgeBg: 'rgba(138, 42, 67, 0.15)',
       badgeText: '#8a2a43',
       ringColor: 'rgba(138, 42, 67, 0.35)',
       darkBg: '#1a1f2b',
       darkCard: '#262d3d',
-      lightBg: '#f6f7f9',
+      lightBg: '#fbf8f3',
       lightCard: '#ffffff'
     }
   },
@@ -73,21 +95,32 @@ export const THEME_PALETTES: ThemePaletteInfo[] = [
     primaryColor: '#264653',
     secondaryColor: '#2a9d8f',
     accentColor: '#e9c46a',
-    previewBgLight: '#fcfbf9',
+    previewBgLight: '#fbf8f3',
     previewBgDark: '#172930',
-    colorSwatches: ['#264653', '#2a9d8f', '#e9c46a', '#f4a261'],
+    colorSwatches: ['#264653', '#2a9d8f', '#e9c46a', '#52b788'],
     colors: {
       primary: '#264653',
       primaryHover: '#1d3540',
       secondary: '#2a9d8f',
       accent: '#e9c46a',
       gradient: 'linear-gradient(135deg, #264653 0%, #2a9d8f 100%)',
+      heroGradient: 'linear-gradient(135deg, #19313b 0%, #264653 55%, #236f67 100%)',
+      fgLight: '#264653',
+      fgDark: '#7ad3c8',
+      softBgLight: 'rgba(38, 70, 83, 0.10)',
+      softBgDark: 'rgba(122, 211, 200, 0.14)',
+      softBorderLight: 'rgba(38, 70, 83, 0.25)',
+      softBorderDark: 'rgba(122, 211, 200, 0.28)',
+      activeBgLight: '#264653',
+      activeBgDark: '#2a9d8f',
+      activeTextLight: '#ffffff',
+      activeTextDark: '#ffffff',
       badgeBg: 'rgba(42, 157, 143, 0.15)',
       badgeText: '#2a9d8f',
       ringColor: 'rgba(38, 70, 83, 0.35)',
       darkBg: '#172930',
       darkCard: '#203640',
-      lightBg: '#fcfbf9',
+      lightBg: '#fbf8f3',
       lightCard: '#ffffff'
     }
   },
@@ -108,6 +141,17 @@ export const THEME_PALETTES: ThemePaletteInfo[] = [
       secondary: '#0f172a',
       accent: '#3b82f6',
       gradient: 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)',
+      heroGradient: 'linear-gradient(135deg, #0f172a 0%, #172b66 55%, #1e3a8a 100%)',
+      fgLight: '#1e3a8a',
+      fgDark: '#7cb3ff',
+      softBgLight: 'rgba(30, 58, 138, 0.10)',
+      softBgDark: 'rgba(124, 179, 255, 0.15)',
+      softBorderLight: 'rgba(30, 58, 138, 0.25)',
+      softBorderDark: 'rgba(124, 179, 255, 0.28)',
+      activeBgLight: '#1e3a8a',
+      activeBgDark: '#2563eb',
+      activeTextLight: '#ffffff',
+      activeTextDark: '#ffffff',
       badgeBg: 'rgba(59, 130, 246, 0.15)',
       badgeText: '#2563eb',
       ringColor: 'rgba(30, 58, 138, 0.35)',
@@ -119,27 +163,38 @@ export const THEME_PALETTES: ThemePaletteInfo[] = [
   },
   {
     id: 'amber',
-    name: 'Güneş & Kehribar',
-    tagline: 'Sıcak Mezopotamya Güneşi, Bal Sarısı & Canlı Enerji',
-    badge: 'Dinamik',
-    primaryColor: '#b45309',
-    secondaryColor: '#1c1917',
-    accentColor: '#f59e0b',
-    previewBgLight: '#fffdfa',
-    previewBgDark: '#17130e',
-    colorSwatches: ['#b45309', '#f59e0b', '#78350f', '#fde68a'],
+    name: 'Zümrüt & Zeytin Dalı',
+    tagline: 'Kilis\'in Kadim Zeytin Bahçeleri, Doğal Zümrüt & Huzurlu Kampüs',
+    badge: 'Doğal & Asil',
+    primaryColor: '#1b4332',
+    secondaryColor: '#081c15',
+    accentColor: '#2d6a4f',
+    previewBgLight: '#f4f7f5',
+    previewBgDark: '#0b1612',
+    colorSwatches: ['#1b4332', '#2d6a4f', '#081c15', '#74c69d'],
     colors: {
-      primary: '#b45309',
-      primaryHover: '#92400e',
-      secondary: '#1c1917',
-      accent: '#f59e0b',
-      gradient: 'linear-gradient(135deg, #b45309 0%, #f59e0b 100%)',
-      badgeBg: 'rgba(245, 158, 11, 0.15)',
-      badgeText: '#b45309',
-      ringColor: 'rgba(180, 83, 9, 0.35)',
-      darkBg: '#17130e',
-      darkCard: '#241d15',
-      lightBg: '#fffdfa',
+      primary: '#1b4332',
+      primaryHover: '#143628',
+      secondary: '#081c15',
+      accent: '#2d6a4f',
+      gradient: 'linear-gradient(135deg, #1b4332 0%, #2d6a4f 100%)',
+      heroGradient: 'linear-gradient(135deg, #0b1f16 0%, #1b4332 55%, #245942 100%)',
+      fgLight: '#1b4332',
+      fgDark: '#74c69d',
+      softBgLight: 'rgba(27, 67, 50, 0.10)',
+      softBgDark: 'rgba(116, 198, 157, 0.15)',
+      softBorderLight: 'rgba(27, 67, 50, 0.25)',
+      softBorderDark: 'rgba(116, 198, 157, 0.28)',
+      activeBgLight: '#1b4332',
+      activeBgDark: '#2d6a4f',
+      activeTextLight: '#ffffff',
+      activeTextDark: '#ffffff',
+      badgeBg: 'rgba(45, 106, 79, 0.15)',
+      badgeText: '#1b4332',
+      ringColor: 'rgba(27, 67, 50, 0.35)',
+      darkBg: '#0b1612',
+      darkCard: '#13231d',
+      lightBg: '#f4f7f5',
       lightCard: '#ffffff'
     }
   },
@@ -160,6 +215,17 @@ export const THEME_PALETTES: ThemePaletteInfo[] = [
       secondary: '#27272a',
       accent: '#71717a',
       gradient: 'linear-gradient(135deg, #18181b 0%, #3f3f46 100%)',
+      heroGradient: 'linear-gradient(135deg, #141417 0%, #222226 55%, #303036 100%)',
+      fgLight: '#18181b',
+      fgDark: '#f4f4f5',
+      softBgLight: 'rgba(24, 24, 27, 0.08)',
+      softBgDark: 'rgba(255, 255, 255, 0.12)',
+      softBorderLight: 'rgba(24, 24, 27, 0.20)',
+      softBorderDark: 'rgba(255, 255, 255, 0.22)',
+      activeBgLight: '#18181b',
+      activeBgDark: '#f4f4f5',
+      activeTextLight: '#ffffff',
+      activeTextDark: '#18181b',
       badgeBg: 'rgba(113, 113, 122, 0.15)',
       badgeText: '#3f3f46',
       ringColor: 'rgba(24, 24, 27, 0.35)',
@@ -177,16 +243,24 @@ export const THEME_CHANGED_EVENT = 'k7_theme_changed';
 
 function getInitialMode(): ThemeMode {
   if (typeof window === 'undefined') return 'dark';
-  const saved = localStorage.getItem(THEME_MODE_STORAGE_KEY) || localStorage.getItem('theme');
-  if (saved === 'light' || saved === 'dark') return saved;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  try {
+    const saved = localStorage.getItem(THEME_MODE_STORAGE_KEY) || localStorage.getItem('theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {}
+  try {
+    return window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light';
+  } catch {
+    return 'dark';
+  }
 }
 
 function getInitialPalette(): ThemePalette {
-  if (typeof window === 'undefined') return 'heritage';
-  const saved = localStorage.getItem(THEME_PALETTE_STORAGE_KEY) as ThemePalette;
-  if (THEME_PALETTES.some((p) => p.id === saved)) return saved;
-  return 'heritage'; // Varsayılan Klasik Kampüs
+  if (typeof window === 'undefined') return 'k7au';
+  try {
+    const saved = localStorage.getItem(THEME_PALETTE_STORAGE_KEY) as ThemePalette;
+    if (THEME_PALETTES.some((p) => p.id === saved)) return saved;
+  } catch {}
+  return 'k7au'; // Varsayılan Resmi K7AÜ Bordo & Füme
 }
 
 export function applyThemeToDocument(mode: ThemeMode, palette: ThemePalette) {
@@ -206,16 +280,23 @@ export function applyThemeToDocument(mode: ThemeMode, palette: ThemePalette) {
 
   // Inject CSS Custom Properties for live styling
   const pInfo = THEME_PALETTES.find((p) => p.id === palette) || THEME_PALETTES[0];
+  const isDark = mode === 'dark';
+
   root.style.setProperty('--brand-primary', pInfo.colors.primary);
   root.style.setProperty('--brand-primary-hover', pInfo.colors.primaryHover);
   root.style.setProperty('--brand-secondary', pInfo.colors.secondary);
   root.style.setProperty('--brand-accent', pInfo.colors.accent);
   root.style.setProperty('--brand-gradient', pInfo.colors.gradient);
+  root.style.setProperty('--hero-gradient', pInfo.colors.heroGradient);
+  root.style.setProperty('--brand-fg', isDark ? pInfo.colors.fgDark : pInfo.colors.fgLight);
+  root.style.setProperty('--brand-soft-bg', isDark ? pInfo.colors.softBgDark : pInfo.colors.softBgLight);
+  root.style.setProperty('--brand-soft-border', isDark ? pInfo.colors.softBorderDark : pInfo.colors.softBorderLight);
+  root.style.setProperty('--brand-active-bg', isDark ? pInfo.colors.activeBgDark : pInfo.colors.activeBgLight);
+  root.style.setProperty('--brand-active-text', isDark ? pInfo.colors.activeTextDark : pInfo.colors.activeTextLight);
   root.style.setProperty('--brand-badge-bg', pInfo.colors.badgeBg);
   root.style.setProperty('--brand-badge-text', pInfo.colors.badgeText);
   root.style.setProperty('--brand-ring', pInfo.colors.ringColor);
 
-  const isDark = mode === 'dark';
   const surfaceBg = isDark ? pInfo.colors.darkBg : pInfo.colors.lightBg;
   const cardBg = isDark ? pInfo.colors.darkCard : pInfo.colors.lightCard;
   const borderColor = isDark ? 'rgba(255, 255, 255, 0.09)' : '#e2e8f0';
@@ -235,9 +316,11 @@ export function useTheme() {
   // Apply to DOM & persist
   useEffect(() => {
     applyThemeToDocument(theme, palette);
-    localStorage.setItem(THEME_MODE_STORAGE_KEY, theme);
-    localStorage.setItem('theme', theme);
-    localStorage.setItem(THEME_PALETTE_STORAGE_KEY, palette);
+    try {
+      localStorage.setItem(THEME_MODE_STORAGE_KEY, theme);
+      localStorage.setItem('theme', theme);
+      localStorage.setItem(THEME_PALETTE_STORAGE_KEY, palette);
+    } catch {}
 
     window.dispatchEvent(
       new CustomEvent(THEME_CHANGED_EVENT, {

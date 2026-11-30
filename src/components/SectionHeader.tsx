@@ -5,9 +5,9 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from './icons/AdaptiveIcon';
 
-export type SectionHeaderTheme = 'amber' | 'emerald' | 'rose' | 'purple' | 'blue' | 'sky' | 'brand';
+export type SectionHeaderTheme = 'amber' | 'emerald' | 'rose' | 'purple' | 'blue' | 'sky' | 'brand' | 'slate' | 'neutral';
 
 export interface SectionHeaderAction {
   label: string;
@@ -33,7 +33,7 @@ export interface SectionHeaderProps {
 
 export default function SectionHeader({
   icon: Icon,
-  theme = 'amber',
+  theme = 'brand',
   title,
   subtitle,
   badge,
@@ -64,16 +64,26 @@ export default function SectionHeader({
           iconBg: 'bg-sky-500/15 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 border border-sky-500/25',
           actionHover: 'hover:text-sky-600 dark:hover:text-sky-400'
         };
-      case 'brand':
+      case 'neutral':
         return {
-          iconBg: 'bg-[var(--brand-primary)]/15 text-[var(--brand-primary)] border border-[var(--brand-primary)]/25',
-          actionHover: 'hover:text-[var(--brand-primary)]'
+          iconBg: 'bg-stone-100 dark:bg-white/10 text-stone-700 dark:text-stone-200 border border-stone-200/80 dark:border-white/15',
+          actionHover: 'hover:text-[var(--brand-fg)]'
+        };
+      case 'slate':
+        return {
+          iconBg: 'bg-[#264653]/15 dark:bg-white/10 text-[#264653] dark:text-[#8ecae6] border border-[#264653]/25 dark:border-white/15',
+          actionHover: 'hover:text-[#264653] dark:hover:text-[#8ecae6]'
         };
       case 'amber':
-      default:
         return {
           iconBg: 'bg-amber-500/15 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/25',
           actionHover: 'hover:text-amber-600 dark:hover:text-amber-400'
+        };
+      case 'brand':
+      default:
+        return {
+          iconBg: 'bg-[var(--brand-soft-bg)] text-[var(--brand-fg)] border border-[var(--brand-soft-border)]',
+          actionHover: 'hover:text-[var(--brand-fg)]'
         };
     }
   };
@@ -84,8 +94,8 @@ export default function SectionHeader({
     const ActionIcon = act.icon || (isPrimary ? ChevronRight : undefined);
 
     const baseClasses = isPrimary
-      ? 'px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/20 text-stone-700 dark:text-white/90 hover:text-stone-950 dark:hover:text-white text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer'
-      : 'px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20 text-xs font-bold transition-all inline-flex items-center gap-1 active:scale-95 cursor-pointer';
+      ? `px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/20 text-stone-700 dark:text-white/90 ${themeStyle.actionHover} text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer`
+      : 'px-2.5 py-1.5 rounded-xl bg-stone-100/90 dark:bg-white/8 hover:bg-[var(--brand-soft-bg)] text-stone-700 dark:text-white/85 hover:text-[var(--brand-fg)] border border-stone-200/80 dark:border-white/15 hover:border-[var(--brand-soft-border)] text-xs font-semibold transition-all inline-flex items-center gap-1 active:scale-95 cursor-pointer';
 
     if (act.href) {
       return (
@@ -121,12 +131,14 @@ export default function SectionHeader({
             </h3>
             {badge && (
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
                   badge.variant === 'emerald'
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                     : badge.variant === 'rose'
-                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30'
-                    : 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30'
+                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                    : badge.variant === 'amber'
+                    ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
+                    : 'bg-[var(--brand-soft-bg)] text-[var(--brand-fg)] border-[var(--brand-soft-border)]'
                 }`}
               >
                 {badge.text}

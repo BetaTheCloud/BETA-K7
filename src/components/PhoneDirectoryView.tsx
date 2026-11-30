@@ -32,10 +32,11 @@ import {
   Building,
   School,
   FileCheck
-} from 'lucide-react';
+} from './icons/AdaptiveIcon';
 import toast from 'react-hot-toast';
 import { DirectoryUnit, DirectorySection, DirectoryContact } from '../types';
-import { getPhoneDirectory, syncPhoneDirectoryUnit, FALLBACK_PHONE_DIRECTORY, CACHE_TTL } from '../mockData';
+import { getPhoneDirectory, syncPhoneDirectoryUnit, CACHE_TTL } from '../mockData';
+import { PHONE_DIRECTORY_DATA } from '../data/phoneDirectoryData';
 import { cn } from '../lib/utils';
 import { openExternalUrl } from '../lib/openExternal';
 import CustomSelectPicker, { SelectOption } from './CustomSelectPicker';
@@ -58,7 +59,7 @@ const CATEGORY_TABS: CategoryTab[] = [
 ];
 
 export default function PhoneDirectoryView() {
-  const [units, setUnits] = useState<DirectoryUnit[]>(FALLBACK_PHONE_DIRECTORY);
+  const [units, setUnits] = useState<DirectoryUnit[]>(PHONE_DIRECTORY_DATA);
   const [selectedCategory, setSelectedCategory] = useState<UnitCategory>('all');
   const [selectedUnitId, setSelectedUnitId] = useState<string>(''); // Kullanıcı seçene kadar varsayılan olarak boş gelir
   const [expandedSectionIds, setExpandedSectionIds] = useState<Set<string>>(new Set());
@@ -390,11 +391,11 @@ export default function PhoneDirectoryView() {
 
                     <div className="text-[11px] text-stone-500 dark:text-white/60 space-y-0.5 pt-1 border-t border-stone-100 dark:border-white/5">
                       <p className="font-medium text-stone-700 dark:text-stone-300 truncate">
-                        🏛 {contact.unitName}
+                        {contact.unitName}
                       </p>
                       {contact.sectionName && contact.sectionName !== contact.unitName && (
                         <p className="truncate text-stone-500 dark:text-white/50">
-                          📂 {contact.sectionName}
+                          {contact.sectionName}
                         </p>
                       )}
                     </div>
@@ -405,7 +406,7 @@ export default function PhoneDirectoryView() {
                     {contact.phone && (
                       <a
                         href={`tel:${contact.phone.replace(/[^0-9+]/g, '')}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium transition-colors text-[11px]"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#8a2a43] hover:bg-[#722237] text-white font-medium transition-colors text-[11px]"
                       >
                         <Phone className="w-3 h-3 fill-current" />
                         <span>Ara ({contact.phone})</span>
@@ -578,7 +579,7 @@ export default function PhoneDirectoryView() {
                       type="button"
                       onClick={handleSyncUnit}
                       disabled={isSyncing}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-all cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#8a2a43]/10 dark:bg-[#8a2a43]/25 text-[#8a2a43] dark:text-[#ff577f] border border-[#8a2a43]/20 dark:border-[#8a2a43]/35 text-xs font-semibold hover:bg-[#8a2a43]/15 dark:hover:bg-[#8a2a43]/30 transition-all cursor-pointer disabled:opacity-50"
                       title="Resmi web sitesinden canlı doğrula"
                     >
                       <RefreshCw className={cn('w-3.5 h-3.5', isSyncing && 'animate-spin')} />
@@ -744,7 +745,7 @@ export default function PhoneDirectoryView() {
                                     {contact.phone && (
                                       <a
                                         href={`tel:${contact.phone.replace(/[^0-9+]/g, '')}`}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-colors text-[11px] active:scale-95 shadow-2xs"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#8a2a43] hover:bg-[#722237] text-white font-semibold transition-colors text-[11px] active:scale-95 shadow-2xs"
                                         title="Telefonu ara"
                                       >
                                         <Phone className="w-3 h-3 fill-current" />

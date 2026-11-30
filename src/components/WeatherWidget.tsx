@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { motion } from 'motion/react';
 import { 
   Cloud, 
@@ -18,9 +18,26 @@ import {
   ShieldCheck,
   RefreshCw,
   Info
-} from 'lucide-react';
-import WeatherDetailModal, { DetailedWeatherInfo, HourlyForecastItem } from './WeatherDetailModal';
+} from './icons/AdaptiveIcon';
+import type { DetailedWeatherInfo, HourlyForecastItem } from './WeatherDetailModal';
+import CampusWeatherDiorama from './weather/CampusWeatherDiorama';
 import { getApiUrl } from '../config';
+
+const WeatherDetailModal = lazy(() => import('./WeatherDetailModal'));
+
+function getIstanbulTimeStr(): string {
+  try {
+    return new Intl.DateTimeFormat('tr-TR', {
+      timeZone: 'Europe/Istanbul',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date());
+  } catch {
+    const tr = new Date(Date.now() + 3 * 3600 * 1000);
+    return `${String(tr.getUTCHours()).padStart(2, '0')}:${String(tr.getUTCMinutes()).padStart(2, '0')}`;
+  }
+}
 
 const WEATHER_CACHE_KEY = 'k7_cached_weather_v2';
 const WEATHER_DETAILED_CACHE_KEY = 'k7_cached_weather_detailed_v2';
@@ -54,9 +71,17 @@ interface WeatherData {
 
 interface WeatherWidgetProps {
   onWeatherChange?: (code: number, isDay: number) => void;
+  variant?: 'compact' | 'hero';
 }
 
-export default function WeatherWidget({ onWeatherChange }: WeatherWidgetProps) {
+export default function WeatherWidget({ onWeatherChange, variant = 'compact' }: WeatherWidgetProps) {
+  const [liveTimeStr, setLiveTimeStr] = useState<string>(() => getIstanbulTimeStr());
+
+  useEffect(() => {
+    const tick = () => setLiveTimeStr(getIstanbulTimeStr());
+    const id = setInterval(tick, 60000);
+    return () => clearInterval(id);
+  }, []);
   const [provider, setProvider] = useState<WeatherProvider>(() => {
     if (typeof window === 'undefined') return 'mgm';
     try {
@@ -590,90 +615,116 @@ export default function WeatherWidget({ onWeatherChange }: WeatherWidgetProps) {
 
   const theme = getWeatherTheme(weather.weathercode, weather.is_day);
   const Icon = theme.Icon;
+  const providerDisplay =
+    isRefreshing || isProviderSwitching
+      ? 'Tazeleniyor...'
+      : provider === 'mgm'
+        ? 'MGM Kilis'
+        : 'Open-Meteo';
 
   return (
     <>
-      <motion.button 
-        type="button"
-        onClick={() => setIsModalOpen(true)}
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
-        aria-label="Detaylı 1-2-4-6-8 saatlik hava durumu tahminini aç"
-        title="Detaylı hava durumu tahmini ve saatlik veriler için dokunun"
-        className="group relative flex items-center w-full sm:w-auto gap-3.5 bg-white/[0.08] hover:bg-white/[0.14] transition-all backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 hover:border-amber-400/40 shadow-lg overflow-hidden text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400/50"
-      >
-        {/* Dynamic ambient background glow */}
-        <div className={`absolute -inset-1 rounded-2xl ${theme.glowAura} blur-xl opacity-60 pointer-events-none transition-all group-hover:opacity-100`}></div>
+      {variant === 'hero' ? (
+        <CampusWeatherDiorama
+          variant="hero"
+          paused={isModalOpen}
+          weatherCode={weather.weathercode}
+          isDay={weather.is_day}
+          windSpeed={weather.windSpeed}
+          windDirection={detailedWeather?.windDirection ?? 245}
+          rainChance={weather.rainChance}
+          temperature={weather.temperature}
+          humidity={weather.humidity}
+          timeStr={liveTimeStr}
+          sunrise={detailedWeather?.sunrise}
+          sunset={detailedWeather?.sunset}
+          activeLabel="Şu An"
+          conditionLabel={weather.conditionText || theme.text}
+          onOpenDetails={() => setIsModalOpen(true)}
+        />
+      ) : (
+        <motion.button 
+          type="button"
+          onClick={() => setIsModalOpen(true)}
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          aria-label="Detaylı 1-2-4-6-8 saatlik hava durumu tahminini aç"
+          title="Detaylı hava durumu tahmini ve saatlik veriler için dokunun"
+          className="group relative flex items-center w-full sm:w-auto gap-3.5 bg-white/[0.08] hover:bg-white/[0.14] transition-all backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 hover:border-amber-400/40 shadow-lg overflow-hidden text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400/50"
+        >
+          {/* Dynamic ambient background glow */}
+          <div className={`absolute -inset-1 rounded-2xl ${theme.glowAura} blur-xl opacity-60 pointer-events-none transition-all group-hover:opacity-100`}></div>
 
-        {/* Animated Weather Icon Badge */}
-        <div className="relative shrink-0">
-          <motion.div 
-            animate={{ y: [0, -2, 0] }}
-            transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }}
-            className={`relative w-11 h-11 rounded-2xl ${theme.bgColor} flex items-center justify-center border shadow-inner`}
-          >
-            <Icon className={`w-6 h-6 ${theme.color}`} strokeWidth={1.75} />
-          </motion.div>
-        </div>
-        
-        {/* Weather Metrics & Text */}
-        <div className="flex flex-col justify-center min-w-0 z-10 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl font-bold font-display tracking-tight text-white leading-none drop-shadow-sm">
-              {Math.round(weather.temperature)}°
-            </span>
-            <span className={`text-xs font-semibold px-2 py-0.5 rounded-md border ${theme.badge} truncate tracking-wide`}>
-              {weather.conditionText || theme.text}
-            </span>
-            <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded border border-emerald-500/30" title="Seçili Hava Durumu Kaynağı">
-              <span className={`w-1.5 h-1.5 rounded-full ${isRefreshing || isProviderSwitching ? 'bg-amber-400 animate-ping' : (provider === 'mgm' ? 'bg-emerald-400 animate-pulse' : 'bg-sky-400 animate-pulse')}`} />
-              {isRefreshing || isProviderSwitching ? 'Tazeleniyor...' : (provider === 'mgm' ? 'MGM Kilis' : 'Open-Meteo')}
-            </span>
-            <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300 bg-amber-400/10 px-1.5 py-0.5 rounded border border-amber-400/20">
-              <Clock className="w-2.5 h-2.5" />
-              Saatlik Tahmin
-            </span>
+          {/* Animated Weather Icon Badge */}
+          <div className="relative shrink-0">
+            <motion.div 
+              animate={{ y: [0, -2, 0] }}
+              transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }}
+              className={`relative w-11 h-11 rounded-2xl ${theme.bgColor} flex items-center justify-center border shadow-inner`}
+            >
+              <Icon className={`w-6 h-6 ${theme.color}`} strokeWidth={1.75} />
+            </motion.div>
           </div>
           
-          {/* Environmental Indicators */}
-          <div className="flex items-center gap-2 mt-1.5 text-[11px] font-medium text-white/85 flex-wrap">
-            <div className="flex items-center gap-1 bg-white/10 px-1.5 py-0.5 rounded-md border border-white/10" title={`Anlık Yağış İhtimali: %${weather.rainChance} (Günün En Yüksek Beklentisi: %${weather.rainChanceMax})`}>
-              <Umbrella className="w-3.5 h-3.5 text-sky-300" strokeWidth={1.75} />
-              <span className="font-bold text-sky-200">Yağış %{weather.rainChance}</span>
+          {/* Weather Metrics & Text */}
+          <div className="flex flex-col justify-center min-w-0 z-10 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="text-2xl font-bold font-display tracking-tight text-white leading-none drop-shadow-sm">
+                {Math.round(weather.temperature)}°
+              </span>
+              <span className={`text-xs font-semibold px-2 py-0.5 rounded-md border ${theme.badge} truncate tracking-wide`}>
+                {weather.conditionText || theme.text}
+              </span>
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-semibold text-sky-200 bg-sky-500/15 px-2 py-0.5 rounded-md border border-sky-400/20" title="Hava Durumu Kaynağı">
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isRefreshing || isProviderSwitching ? 'bg-amber-400' : 'bg-sky-400'}`} />
+                <span>{providerDisplay}</span>
+              </span>
             </div>
-            <div className="flex items-center gap-1 bg-white/5 px-1.5 py-0.5 rounded-md border border-white/5" title={`Bağıl Nem (Havadaki Nem Oranı): %${weather.humidity}`}>
-              <Droplets className="w-3.5 h-3.5 text-blue-300" strokeWidth={1.75} />
-              <span>Nem %{weather.humidity}</span>
-            </div>
-            <div className="hidden xs:flex items-center gap-1 bg-white/5 px-1.5 py-0.5 rounded-md border border-white/5" title={`Rüzgar Hızı: ${Math.round(weather.windSpeed)} km/s`}>
-              <Wind className="w-3.5 h-3.5 text-stone-300" strokeWidth={1.75} />
-              <span>{Math.round(weather.windSpeed)} km/s</span>
+            
+            {/* Environmental Indicators */}
+            <div className="flex items-center gap-2 mt-1.5 text-[11px] font-medium text-white/85 flex-wrap">
+              <div className="flex items-center gap-1 bg-white/10 px-1.5 py-0.5 rounded-md border border-white/10" title={`Anlık Yağış İhtimali: %${weather.rainChance} (Günün En Yüksek Beklentisi: %${weather.rainChanceMax})`}>
+                <Umbrella className="w-3.5 h-3.5 text-sky-300" strokeWidth={1.75} />
+                <span className="font-bold text-sky-200">Yağış %{weather.rainChance}</span>
+              </div>
+              <div className="flex items-center gap-1 bg-white/5 px-1.5 py-0.5 rounded-md border border-white/5" title={`Bağıl Nem (Havadaki Nem Oranı): %${weather.humidity}`}>
+                <Droplets className="w-3.5 h-3.5 text-blue-300" strokeWidth={1.75} />
+                <span>Nem %{weather.humidity}</span>
+              </div>
+              <div className="hidden xs:flex items-center gap-1 bg-white/5 px-1.5 py-0.5 rounded-md border border-white/5" title={`Rüzgar Hızı: ${Math.round(weather.windSpeed)} km/s`}>
+                <Wind className="w-3.5 h-3.5 text-stone-300" strokeWidth={1.75} />
+                <span>{Math.round(weather.windSpeed)} km/s</span>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Detail Action Hint - Minimalist Info Icon */}
-        <div 
-          className="shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-white/[0.08] group-hover:bg-amber-400/20 border border-white/15 group-hover:border-amber-400/40 text-white/60 group-hover:text-amber-200 transition-all z-10 shadow-sm"
-          title="Detaylı saatlik tahmin, kaynak seçimi ve hava durumu bilgisi"
-        >
-          <Info className="w-4 h-4 transition-transform group-hover:scale-110" strokeWidth={2} />
-        </div>
-      </motion.button>
+          {/* Detail Action Hint - Minimalist Info Icon */}
+          <div 
+            className="shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-white/[0.08] group-hover:bg-amber-400/20 border border-white/15 group-hover:border-amber-400/40 text-white/60 group-hover:text-amber-200 transition-all z-10 shadow-sm"
+            title="Detaylı saatlik tahmin, kaynak seçimi ve hava durumu bilgisi"
+          >
+            <Info className="w-4 h-4 transition-transform group-hover:scale-110" strokeWidth={2} />
+          </div>
+        </motion.button>
+      )}
 
       {/* Comprehensive Weather Detail Modal with Dual Source Switching (MGM & Open-Meteo) */}
-      <WeatherDetailModal 
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        weather={detailedWeather}
-        onRefresh={() => fetchWeather(true)}
-        isRefreshing={isRefreshing}
-        provider={provider}
-        onProviderChange={handleProviderChange}
-        isProviderSwitching={isProviderSwitching}
-      />
+      {isModalOpen && (
+        <Suspense fallback={null}>
+          <WeatherDetailModal 
+            isOpen={isModalOpen}
+            onClose={() => setIsModalOpen(false)}
+            weather={detailedWeather}
+            onRefresh={() => fetchWeather(true)}
+            isRefreshing={isRefreshing}
+            provider={provider}
+            onProviderChange={handleProviderChange}
+            isProviderSwitching={isProviderSwitching}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

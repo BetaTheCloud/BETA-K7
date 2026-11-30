@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
-import { X, Check, Calendar } from 'lucide-react';
+import { X, Check, Calendar } from '../icons/AdaptiveIcon';
 import { ExamItem, ExamType } from '../../types/schedule';
 import { upsertExam } from '../../lib/scheduleStorage';
 import { generateUniqueId } from '../../lib/scheduleParser';
@@ -30,7 +30,6 @@ export default function ExamFormModal({
 }: ExamFormModalProps) {
   const [grade, setGrade] = useState<number>(initialExam?.grade ?? defaultGrade ?? 1);
   const [department, setDepartment] = useState<string>(initialExam?.department ?? '');
-  const [category, setCategory] = useState<string>(initialExam?.category ?? 'Zorunlu');
   const [examType, setExamType] = useState<ExamType>(initialExam?.examType ?? 'vize');
   const [date, setDate] = useState<string>(initialExam?.date ?? new Date().toISOString().split('T')[0]);
   const [startTime, setStartTime] = useState<string>(initialExam?.startTime ?? '10:00');
@@ -53,7 +52,6 @@ export default function ExamFormModal({
     if (initialExam) {
       setGrade(initialExam.grade ?? defaultGrade ?? 1);
       setDepartment(initialExam.department ?? '');
-      setCategory(initialExam.category ?? 'Zorunlu');
       setExamType(initialExam.examType ?? 'vize');
       setDate(initialExam.date ?? new Date().toISOString().split('T')[0]);
       setStartTime(initialExam.startTime ?? initialExam.time ?? '10:00');
@@ -67,7 +65,6 @@ export default function ExamFormModal({
     } else {
       setGrade(defaultGrade ?? 1);
       setDepartment('');
-      setCategory('Zorunlu');
       setExamType('vize');
       setDate(new Date().toISOString().split('T')[0]);
       setStartTime('10:00');
@@ -95,7 +92,6 @@ export default function ExamFormModal({
       grade,
       gradeLabel: grade === 0 ? 'Genel' : `${grade}. Sınıf`,
       department: department.trim(),
-      category: category.trim(),
       examType,
       date,
       startTime,
@@ -115,16 +111,23 @@ export default function ExamFormModal({
     onClose();
   };
 
+  const inputClass =
+    'w-full p-2.5 rounded-xl border border-stone-200 dark:border-white/15 bg-white dark:bg-[var(--app-card)] text-stone-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40 [color-scheme:light] dark:[color-scheme:dark]';
+
   const modalContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-950/80 backdrop-blur-[2px]">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-950/80 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-        className="modal-gpu-layer w-full max-w-md bg-white dark:bg-[#1d3540] rounded-2xl shadow-2xl border border-stone-200 dark:border-white/10 overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+        className="modal-gpu-layer w-full max-w-md max-h-[90vh] flex flex-col bg-[#fcfbf9] dark:bg-[#264653] rounded-2xl shadow-2xl border border-stone-200 dark:border-white/12 overflow-hidden"
       >
-        <div className="px-5 py-4 border-b border-stone-200 dark:border-white/10 flex items-center justify-between bg-stone-50/80 dark:bg-white/[0.03]">
+        <div className="px-5 py-4 border-b border-stone-200 dark:border-white/12 flex items-center justify-between bg-stone-50/80 dark:bg-white/[0.03] shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
               <Calendar className="w-5 h-5" />
@@ -133,19 +136,23 @@ export default function ExamFormModal({
               {initialExam ? 'Sınavı Düzenle' : 'Yeni Sınav Ekle'}
             </h2>
           </div>
-          <button onClick={onClose} className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-white rounded-lg">
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-white rounded-lg cursor-pointer"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs overflow-y-auto">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-stone-600 dark:text-stone-300 font-medium mb-1">Sınıf</label>
               <select
                 value={grade}
                 onChange={(e) => setGrade(Number(e.target.value))}
-                className="w-full p-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white"
+                className={inputClass}
               >
                 <option value={1}>1. Sınıf</option>
                 <option value={2}>2. Sınıf</option>
@@ -159,7 +166,7 @@ export default function ExamFormModal({
               <select
                 value={examType}
                 onChange={(e) => setExamType(e.target.value as ExamType)}
-                className="w-full p-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white uppercase font-semibold"
+                className={`${inputClass} uppercase font-semibold`}
               >
                 <option value="vize">Vize (Ara Sınav)</option>
                 <option value="final">Final (Yarıyıl Sonu)</option>
@@ -178,7 +185,7 @@ export default function ExamFormModal({
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full p-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white"
+                className={`${inputClass} tabular-nums`}
               />
             </div>
             <div>
@@ -187,7 +194,7 @@ export default function ExamFormModal({
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full p-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white"
+                className={`${inputClass} tabular-nums`}
               />
             </div>
             <div>
@@ -196,7 +203,7 @@ export default function ExamFormModal({
                 type="time"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full p-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white"
+                className={`${inputClass} tabular-nums`}
               />
             </div>
           </div>
@@ -209,7 +216,7 @@ export default function ExamFormModal({
                 placeholder="BLG201"
                 value={courseCode}
                 onChange={(e) => setCourseCode(e.target.value)}
-                className="w-full p-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white uppercase font-mono"
+                className={`${inputClass} uppercase font-mono`}
               />
             </div>
             <div className="col-span-2">
@@ -220,7 +227,7 @@ export default function ExamFormModal({
                 required
                 value={courseName}
                 onChange={(e) => setCourseName(e.target.value)}
-                className="w-full p-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white"
+                className={inputClass}
               />
             </div>
           </div>
@@ -233,7 +240,7 @@ export default function ExamFormModal({
                 placeholder="D-203, Amfi 1"
                 value={classroom}
                 onChange={(e) => setClassroom(e.target.value)}
-                className="w-full p-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white"
+                className={inputClass}
               />
             </div>
             <div>
@@ -243,36 +250,20 @@ export default function ExamFormModal({
                 placeholder="Arş. Gör. Esra Aydın"
                 value={supervisor}
                 onChange={(e) => setSupervisor(e.target.value)}
-                className="w-full p-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white"
+                className={inputClass}
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-stone-600 dark:text-stone-300 font-medium mb-1">Bölüm / Program</label>
-              <input
-                type="text"
-                placeholder="Örn: Bilgisayar Müh."
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                className="w-full p-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-stone-600 dark:text-stone-300 font-medium mb-1">Sınav Kategorisi</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full p-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white"
-              >
-                <option value="Zorunlu">Zorunlu</option>
-                <option value="Seçmeli">Seçmeli</option>
-                <option value="Laboratuvar">Laboratuvar</option>
-                <option value="Uygulama">Uygulama</option>
-                <option value="Ortak">Ortak / Üniversite</option>
-              </select>
-            </div>
+          <div>
+            <label className="block text-stone-600 dark:text-stone-300 font-medium mb-1">Bölüm / Program</label>
+            <input
+              type="text"
+              placeholder="Örn: Bilgisayar Müh."
+              value={department}
+              onChange={(e) => setDepartment(e.target.value)}
+              className={inputClass}
+            />
           </div>
 
           <div>
@@ -282,7 +273,7 @@ export default function ExamFormModal({
               placeholder="Hesap makinesi serbesttir, formül kağıdı verilecek"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full p-2 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white"
+              className={inputClass}
             />
           </div>
 
@@ -290,13 +281,13 @@ export default function ExamFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-stone-600 dark:text-stone-300 hover:text-stone-900 font-medium"
+              className="px-4 py-2 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white font-medium cursor-pointer"
             >
               İptal
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-semibold flex items-center gap-1.5"
+              className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Check className="w-4 h-4" />
               Kaydet

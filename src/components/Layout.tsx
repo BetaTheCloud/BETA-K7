@@ -1,16 +1,16 @@
 import { Outlet, NavLink, useLocation, Link } from 'react-router-dom';
 import Header from './Header';
 import BottomNav from './BottomNav';
-import { Compass, Megaphone, Newspaper, ChefHat, Landmark, CalendarClock, LayoutGrid, Users, HelpCircle, GraduationCap } from 'lucide-react';
+import { Compass, Megaphone, Newspaper, ChefHat, Landmark, CalendarClock, LayoutGrid, Users, HelpCircle, GraduationCap } from './icons/AdaptiveIcon';
 import { cn } from '../lib/utils';
 import ThemedToaster from './ThemedToaster';
 import { useEffect } from 'react';
 import { OfflineIndicator } from './OfflineIndicator';
 import { ServerColdStartAlert } from './ServerColdStartAlert';
 import K7Logo from './K7Logo';
+import { openExternalUrl } from '../lib/openExternal';
 import WelcomeGuideModal from './WelcomeGuideModal';
 import AboutModal from './AboutModal';
-import { openExternalUrl } from '../lib/openExternal';
 
 export default function Layout() {
   const { pathname, search } = useLocation();
@@ -71,7 +71,7 @@ export default function Layout() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#f4f1ea] dark:bg-[#1d3540] text-stone-800 dark:text-white/90 font-sans flex flex-col md:flex-row">
+    <div className="min-h-screen bg-[#f4f1ea] dark:bg-[#1d3540] text-stone-800 dark:text-white/90 font-sans flex flex-col md:flex-row overflow-x-clip">
       <ThemedToaster />
       <OfflineIndicator />
       <ServerColdStartAlert />
@@ -93,17 +93,18 @@ export default function Layout() {
             </div>
           </Link>
         </div>
-        <nav className="flex-1 px-4 py-8 space-y-2">
+        <nav className="flex-1 px-4 py-8 space-y-2 overflow-y-auto">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
+              end={item.to === '/'}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-medium tracking-wide text-sm',
+                  'flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-medium tracking-wide text-sm border',
                   isActive
-                    ? 'bg-[#8a2a43]/10 text-[#8a2a43] dark:bg-[#8a2a43]/25 dark:text-white font-bold'
-                    : 'text-stone-500 hover:bg-stone-100 dark:text-white/60 dark:hover:bg-white/5 dark:hover:text-stone-200'
+                    ? 'bg-[var(--brand-soft-bg)] text-[var(--brand-fg)] border-[var(--brand-soft-border)] font-bold shadow-2xs'
+                    : 'border-transparent text-stone-500 hover:bg-stone-100 dark:text-white/60 dark:hover:bg-white/5 dark:hover:text-stone-200'
                 )
               }
             >
@@ -119,20 +120,20 @@ export default function Layout() {
             className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-white/5 dark:hover:bg-white/10 text-stone-700 dark:text-white/80 text-xs font-semibold transition-all cursor-pointer border border-stone-200/60 dark:border-white/10"
           >
             <div className="flex items-center gap-2">
-              <HelpCircle className="w-4 h-4 text-amber-500" />
+              <HelpCircle className="w-4 h-4 text-[var(--brand-fg)]" />
               <span>Karşılama & Rehber</span>
             </div>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--brand-soft-bg)] text-[var(--brand-fg)] border border-[var(--brand-soft-border)] font-bold">
               Tur
             </span>
           </button>
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col md:ml-64 relative min-h-screen">
+      <div className="flex-1 min-w-0 flex flex-col md:ml-64 relative min-h-screen">
         <Header />
         
-        <main className="flex-1 px-4 py-5 pb-24 md:pb-8 max-w-4xl mx-auto w-full">
+        <main className="flex-1 min-w-0 px-4 py-5 pb-24 md:pb-8 max-w-4xl mx-auto w-full">
           <Outlet />
         </main>
         

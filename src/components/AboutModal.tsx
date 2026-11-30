@@ -15,7 +15,7 @@ import {
   ArrowRight,
   HeartHandshake,
   CheckCircle2
-} from 'lucide-react';
+} from './icons/AdaptiveIcon';
 import { cn } from '../lib/utils';
 import { useModalScrollLock } from '../lib/scrollLock';
 
@@ -168,11 +168,20 @@ export default function AboutModal({ forceOpen = false, onClose, onProceed }: Ab
   };
 
   const handleDismiss = () => {
+    let shouldOpenGuide = false;
     try {
       localStorage.setItem(ABOUT_STORAGE_KEY, 'true');
+      if (!onClose && !localStorage.getItem('k7_welcome_guide_seen_v1')) {
+        shouldOpenGuide = true;
+      }
     } catch {}
     setIsOpen(false);
     if (onClose) onClose();
+    if (shouldOpenGuide) {
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('k7_open_welcome_guide'));
+      }, 220);
+    }
   };
 
   if (typeof document === 'undefined') return null;

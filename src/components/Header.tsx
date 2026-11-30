@@ -3,20 +3,39 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { SunMoon, Settings, ArrowLeft, HelpCircle } from 'lucide-react';
+import { SunMoon, Settings, ArrowLeft, HelpCircle } from './icons/AdaptiveIcon';
 import { useTheme } from '../hooks/useTheme';
 import { PWAInstallButton } from './PWAInstallButton';
-import AppSettingsModal from './AppSettingsModal';
 import SyncStatusBadge from './SyncStatusBadge';
 import K7Logo from './K7Logo';
+
+import type { SettingsInitialTab } from './AppSettingsModal';
+
+const AppSettingsModal = lazy(() => import('./AppSettingsModal'));
+
+const VALID_SETTINGS_TABS = new Set<SettingsInitialTab>([
+  'root',
+  'theme',
+  'appearance',
+  'quick_services',
+  'widgets',
+  'home_layout',
+  'font',
+  'icons',
+  'notifications',
+  'storage',
+  'server',
+  'guide',
+  'about',
+]);
 
 export default function Header() {
   const { theme, toggleTheme } = useTheme();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsInitialTab, setSettingsInitialTab] = useState<'theme' | 'quick_services' | 'widgets' | 'font' | 'server'>('theme');
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsInitialTab>('root');
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -41,16 +60,9 @@ export default function Header() {
 
   useEffect(() => {
     const handleOpenSettingsEvent = (e: any) => {
-      const requested = e?.detail?.tab;
-      const tab = requested === 'server' 
-        ? 'server' 
-        : requested === 'font' 
-          ? 'font' 
-          : requested === 'widgets' 
-            ? 'widgets' 
-            : requested === 'quick_services'
-              ? 'quick_services'
-              : 'theme';
+      const requested = e?.detail?.tab as SettingsInitialTab | undefined;
+      const tab: SettingsInitialTab =
+        requested && VALID_SETTINGS_TABS.has(requested) ? requested : 'root';
       setSettingsInitialTab(tab);
       setIsSettingsOpen(true);
     };
@@ -73,7 +85,7 @@ export default function Header() {
               className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/15 text-stone-800 dark:text-white text-xs font-bold transition-all border border-stone-200 dark:border-white/10 shadow-sm active:scale-95 cursor-pointer"
               aria-label="Geri Dön"
             >
-              <ArrowLeft className="w-4 h-4 text-rose-600 dark:text-amber-400" />
+              <ArrowLeft className="w-4 h-4 text-[var(--brand-fg)]" />
               <span className="hidden sm:inline">Geri</span>
             </button>
           )}
@@ -101,7 +113,7 @@ export default function Header() {
               window.dispatchEvent(new CustomEvent('k7_open_about_modal'));
             }}
             title="Hakkımda & Geliştirici Beyanı"
-            className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-stone-100 dark:bg-white/5 text-stone-600 dark:text-white/70 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-stone-200 dark:hover:bg-white/10 transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer shrink-0 flex items-center justify-center p-0.5"
+            className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-stone-100 dark:bg-white/5 text-stone-600 dark:text-white/70 hover:text-[var(--brand-fg)] hover:bg-stone-200 dark:hover:bg-white/10 transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer shrink-0 flex items-center justify-center p-0.5"
             aria-label="Hakkımda"
           >
             <img
@@ -119,14 +131,14 @@ export default function Header() {
             />
           </button>
 
-          {/* App Settings: Customizable Widgets & Password-Protected Server Config */}
+          {/* App Settings */}
           <button
             onClick={() => {
-              setSettingsInitialTab('quick_services');
+              setSettingsInitialTab('root');
               setIsSettingsOpen(true);
             }}
-            title="Uygulama Ayarları (Kısayollar, Widget'lar & Sunucu)"
-            className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-stone-100 dark:bg-white/5 text-stone-600 dark:text-white/70 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-stone-200 dark:hover:bg-white/10 transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer shrink-0 flex items-center justify-center"
+            title="Uygulama Ayarları"
+            className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-stone-100 dark:bg-white/5 text-stone-600 dark:text-white/70 hover:text-[var(--brand-fg)] hover:bg-stone-200 dark:hover:bg-white/10 transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer shrink-0 flex items-center justify-center"
             aria-label="Ayarlar"
           >
             <Settings className="w-5 h-5 sm:w-5.5 sm:h-5.5" strokeWidth={1.6} />
@@ -148,7 +160,7 @@ export default function Header() {
               transition={{ type: 'spring', stiffness: 280, damping: 18 }}
               className="shrink-0"
             >
-              <SunMoon className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-amber-600 dark:text-amber-300" strokeWidth={1.8} />
+              <SunMoon className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-amber-600 dark:text-amber-400" strokeWidth={1.8} />
             </motion.div>
             <span className="hidden sm:inline text-[11px] font-bold text-stone-700 dark:text-stone-200">
               {theme === 'dark' ? 'Koyu' : 'Açık'}
@@ -159,11 +171,15 @@ export default function Header() {
       </div>
 
       {/* App Settings Modal (Widget Management & Protected Server/API) */}
-      <AppSettingsModal 
-        isOpen={isSettingsOpen} 
-        onClose={() => setIsSettingsOpen(false)}
-        initialTab={settingsInitialTab}
-      />
+      {isSettingsOpen && (
+        <Suspense fallback={null}>
+          <AppSettingsModal 
+            isOpen={isSettingsOpen} 
+            onClose={() => setIsSettingsOpen(false)}
+            initialTab={settingsInitialTab}
+          />
+        </Suspense>
+      )}
     </header>
   );
 }

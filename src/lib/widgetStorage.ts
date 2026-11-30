@@ -97,7 +97,7 @@ export const DEFAULT_WIDGET_CONFIGS: WidgetConfig[] = [
     id: 'academic_highlight',
     title: 'Akademik Takvim Özeti',
     shortDesc: 'Yaklaşan sınavlar, vize-final haftaları ve tatil günleri',
-    iconName: 'GraduationCap',
+    iconName: 'CalendarClock',
     category: 'akademik',
     visible: true,
     order: 7,
@@ -143,7 +143,7 @@ export function getHomeWidgetConfigs(): WidgetConfig[] {
     DEFAULT_WIDGET_CONFIGS.forEach((d) => defaultMap.set(d.id, d));
 
     // If items have explicit numeric order, sort by it; otherwise retain array sequence
-    const sortedParsed = [...parsed];
+    const sortedParsed = parsed.filter((p): p is Partial<WidgetConfig> => Boolean(p && typeof p === 'object'));
     const hasOrderFields = sortedParsed.some((p) => typeof p.order === 'number');
     if (hasOrderFields) {
       sortedParsed.sort((a, b) => {
@@ -158,7 +158,7 @@ export function getHomeWidgetConfigs(): WidgetConfig[] {
 
     // Reconstruct list in the exact saved sequence with full metadata
     for (const item of sortedParsed) {
-      if (!item.id || !defaultMap.has(item.id as WidgetId)) continue;
+      if (!item || typeof item !== 'object' || !item.id || !defaultMap.has(item.id as WidgetId)) continue;
       const widgetId = item.id as WidgetId;
       if (seenIds.has(widgetId)) continue;
       seenIds.add(widgetId);

@@ -12,6 +12,7 @@ import {
   saveStoredExams,
   batchImportItems
 } from './scheduleStorage';
+import { getCurrentAcademicYear } from './utils';
 
 export interface ScheduleTemplateMetadata {
   title: string;
@@ -74,7 +75,7 @@ export function createScheduleExportPackage(options: {
       department,
       grade: options.grade ?? 0,
       gradeLabel: options.grade ? `${options.grade}. Sınıf` : 'Tüm Sınıflar / Ortak',
-      academicYear: '2025-2026',
+      academicYear: getCurrentAcademicYear(),
       description: options.description?.trim() || '',
       author: options.author?.trim() || 'K7AÜ Öğrencisi'
     },

@@ -4,13 +4,12 @@
  * Kilis 7 Aralık Üniversitesi - 14 Haftalık İnteraktif Devamsızlık Takip Modalı
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
   UserCheck,
-  UserX,
   RotateCcw,
   AlertTriangle,
   CheckCircle2,
@@ -20,9 +19,14 @@ import {
   Minus,
   Check,
   SlidersHorizontal,
-  ChevronRight
-} from 'lucide-react';
-import { CourseItem, AttendanceRecord, WeekAttendanceStatus } from '../../types/schedule';
+  ChevronDown,
+  ChevronUp,
+  Search,
+  Calendar,
+  ArrowUpDown,
+  ChevronsUpDown
+} from '../icons/AdaptiveIcon';
+import { CourseItem, AttendanceRecord, WeekAttendanceStatus, DayOfWeek } from '../../types/schedule';
 import {
   getAllAttendanceRecords,
   getCourseAttendance,
@@ -34,6 +38,7 @@ import {
   getAttendanceHealthStatus,
   ATTENDANCE_CHANGED_EVENT
 } from '../../lib/attendanceStorage';
+import { getCurrentDayOfWeek } from '../../lib/scheduleStorage';
 import { useModalScrollLock } from '../../lib/scrollLock';
 import toast from 'react-hot-toast';
 
@@ -41,19 +46,67 @@ interface AttendanceTrackerModalProps {
   isOpen: boolean;
   onClose: () => void;
   courses: CourseItem[];
+  activeGrade?: number;
+  initialCourseId?: string | null;
+}
+
+type GradeFilter = 'all' | number;
+type StatusFilter = 'all' | 'today' | 'safe' | 'warning' | 'danger';
+type SortMode = 'day' | 'risk' | 'name';
+
+const DAY_ORDER: Record<DayOfWeek, number> = {
+  Pazartesi: 0,
+  Salı: 1,
+  Çarşamba: 2,
+  Perşembe: 3,
+  Cuma: 4,
+  Cumartesi: 5,
+  Pazar: 6
+};
+
+function getGradeLabel(grade: number): string {
+  return grade === 0 ? 'Ortak' : `${grade}. Sınıf`;
 }
 
 export default function AttendanceTrackerModal({
   isOpen,
   onClose,
-  courses
+  courses,
+  activeGrade,
+  initialCourseId = null
 }: AttendanceTrackerModalProps) {
   const [records, setRecords] = useState<Record<string, AttendanceRecord>>({});
   const [editingLimitCourseId, setEditingLimitCourseId] = useState<string | null>(null);
+  const [confirmResetCourseId, setConfirmResetCourseId] = useState<string | null>(null);
+
+  // Filters, search, sort & accordion state
+  const [gradeFilter, setGradeFilter] = useState<GradeFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortMode, setSortMode] = useState<SortMode>('day');
+  const [expandedCourseIds, setExpandedCourseIds] = useState<Set<string>>(new Set());
+
+  const currentDayName = useMemo(() => getCurrentDayOfWeek(), []);
 
   useModalScrollLock(isOpen);
 
-  // Sync state with storage and events
+  const enrolledCourses = useMemo(
+    () => courses.filter((c) => c.isEnrolled),
+    [courses]
+  );
+
+  // Available grades sorted: 1, 2, 3, 4, then 0 (Ortak)
+  const availableGrades = useMemo(() => {
+    const gradeSet = new Set<number>();
+    enrolledCourses.forEach((c) => gradeSet.add(c.grade ?? 0));
+    return Array.from(gradeSet).sort((a, b) => {
+      if (a === 0) return 1;
+      if (b === 0) return -1;
+      return a - b;
+    });
+  }, [enrolledCourses]);
+
+  // Sync storage records
   useEffect(() => {
     const refresh = () => {
       setRecords(getAllAttendanceRecords());
@@ -63,22 +116,150 @@ export default function AttendanceTrackerModal({
     return () => window.removeEventListener(ATTENDANCE_CHANGED_EVENT, refresh);
   }, [isOpen]);
 
+  // Smart initialization whenever modal opens
+  useEffect(() => {
+    if (!isOpen) return;
+
+    setSearchQuery('');
+    setStatusFilter('all');
+    setEditingLimitCourseId(null);
+    setConfirmResetCourseId(null);
+
+    if (initialCourseId) {
+      const targetCourse = enrolledCourses.find((c) => c.id === initialCourseId);
+      if (targetCourse) {
+        setGradeFilter(targetCourse.grade ?? 0);
+        setExpandedCourseIds(new Set([initialCourseId]));
+        return;
+      }
+    }
+
+    // Default to activeGrade from Derslerim if it has enrolled courses, else 'all'
+    let initialGrade: GradeFilter = 'all';
+    if (
+      activeGrade !== undefined &&
+      enrolledCourses.some((c) => c.grade === activeGrade)
+    ) {
+      initialGrade = activeGrade;
+    }
+    setGradeFilter(initialGrade);
+
+    const initialScoped =
+      initialGrade === 'all'
+        ? enrolledCourses
+        : enrolledCourses.filter((c) => c.grade === initialGrade);
+
+    if (initialScoped.length > 0 && initialScoped.length <= 2) {
+      setExpandedCourseIds(new Set(initialScoped.map((c) => c.id)));
+    } else {
+      setExpandedCourseIds(new Set());
+    }
+  }, [isOpen, initialCourseId, activeGrade, enrolledCourses]);
+
+  // Courses scoped to the selected grade tab (used for ribbon counters)
+  const gradeScopedCourses = useMemo(() => {
+    if (gradeFilter === 'all') return enrolledCourses;
+    return enrolledCourses.filter((c) => (c.grade ?? 0) === gradeFilter);
+  }, [enrolledCourses, gradeFilter]);
+
+  // Health & today counters for the active grade scope
+  const stats = useMemo(() => {
+    let safeCount = 0;
+    let warningCount = 0;
+    let dangerCount = 0;
+    let todayCount = 0;
+
+    gradeScopedCourses.forEach((c) => {
+      const rec = records[c.id] || getCourseAttendance(c.id, c.courseName, c);
+      const health = getAttendanceHealthStatus(rec);
+      if (health.status === 'safe') safeCount++;
+      else if (health.status === 'warning') warningCount++;
+      else dangerCount++;
+
+      if (c.day === currentDayName) todayCount++;
+    });
+
+    return { safeCount, warningCount, dangerCount, todayCount };
+  }, [gradeScopedCourses, records, currentDayName]);
+
+  // Filtered & sorted final list
+  const filteredCourses = useMemo(() => {
+    const q = searchQuery.trim().toLocaleLowerCase('tr-TR');
+
+    const list = gradeScopedCourses.filter((c) => {
+      if (q) {
+        const hay = `${c.courseName} ${c.courseCode || ''} ${c.instructor || ''} ${c.classroom || ''}`.toLocaleLowerCase('tr-TR');
+        if (!hay.includes(q)) return false;
+      }
+
+      if (statusFilter === 'today') {
+        return c.day === currentDayName;
+      }
+
+      if (statusFilter !== 'all') {
+        const rec = records[c.id] || getCourseAttendance(c.id, c.courseName, c);
+        const health = getAttendanceHealthStatus(rec);
+        if (health.status !== statusFilter) return false;
+      }
+
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortMode === 'risk') {
+        const recA = records[a.id] || getCourseAttendance(a.id, a.courseName, a);
+        const recB = records[b.id] || getCourseAttendance(b.id, b.courseName, b);
+        const healthA = getAttendanceHealthStatus(recA);
+        const healthB = getAttendanceHealthStatus(recB);
+        const rank = { danger: 0, warning: 1, safe: 2 };
+        const diff = rank[healthA.status] - rank[healthB.status];
+        if (diff !== 0) return diff;
+        return recB.absenceCount - recA.absenceCount;
+      }
+
+      if (sortMode === 'name') {
+        return a.courseName.localeCompare(b.courseName, 'tr-TR');
+      }
+
+      // Default: 'day' (Chronological Mon-Sun, then startTime)
+      const dayDiff = (DAY_ORDER[a.day] ?? 99) - (DAY_ORDER[b.day] ?? 99);
+      if (dayDiff !== 0) return dayDiff;
+      return (a.startTime || '').localeCompare(b.startTime || '');
+    });
+  }, [gradeScopedCourses, searchQuery, statusFilter, sortMode, records, currentDayName]);
+
   if (!isOpen || typeof document === 'undefined') return null;
 
-  const enrolledCourses = courses.filter((c) => c.isEnrolled);
+  const toggleCourseExpanded = (courseId: string) => {
+    setExpandedCourseIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(courseId)) next.delete(courseId);
+      else next.add(courseId);
+      return next;
+    });
+  };
 
-  // Overall Health Stats
-  let safeCount = 0;
-  let warningCount = 0;
-  let dangerCount = 0;
+  const allVisibleExpanded =
+    filteredCourses.length > 0 && filteredCourses.every((c) => expandedCourseIds.has(c.id));
 
-  enrolledCourses.forEach((c) => {
-    const rec = records[c.id] || getCourseAttendance(c.id, c.courseName, c);
-    const health = getAttendanceHealthStatus(rec);
-    if (health.status === 'safe') safeCount++;
-    else if (health.status === 'warning') warningCount++;
-    else dangerCount++;
-  });
+  const handleToggleExpandAll = () => {
+    if (allVisibleExpanded) {
+      setExpandedCourseIds(new Set());
+    } else {
+      setExpandedCourseIds(new Set(filteredCourses.map((c) => c.id)));
+    }
+  };
+
+  const cycleSortMode = () => {
+    setSortMode((prev) => {
+      if (prev === 'day') return 'risk';
+      if (prev === 'risk') return 'name';
+      return 'day';
+    });
+  };
+
+  const sortLabel =
+    sortMode === 'day' ? 'Gün Sırası' : sortMode === 'risk' ? 'Riske Göre' : 'A–Z';
 
   const handleToggleWeek = (course: CourseItem, weekNum: number) => {
     const updated = toggleWeekAttendance(course.id, weekNum, course);
@@ -106,7 +287,9 @@ export default function AttendanceTrackerModal({
     if (health.status === 'danger') {
       toast.error(`"${course.courseName}" devamsızlık sınırı aşıldı!`);
     } else {
-      toast.success(`+1 devamsızlık eklendi (${updated.absenceCount}/${updated.maxAllowedAbsenceWeeks} Hafta)`);
+      toast.success(
+        `+1 devamsızlık eklendi (${updated.absenceCount}/${updated.maxAllowedAbsenceWeeks} Hafta)`
+      );
     }
   };
 
@@ -115,22 +298,25 @@ export default function AttendanceTrackerModal({
     toast.success('Son devamsızlık kaydı geri alındı.');
   };
 
-  const handleResetCourse = (courseId: string, courseName: string) => {
-    if (window.confirm(`"${courseName}" dersinin tüm 14 haftalık devamsızlık kayıtları sıfırlansın mı?`)) {
-      resetCourseAttendance(courseId);
-      toast.success(`"${courseName}" devamsızlıkları sıfırlandı.`);
-    }
+  const handleConfirmReset = (courseId: string, courseName: string) => {
+    resetCourseAttendance(courseId);
+    setConfirmResetCourseId(null);
+    toast.success(`"${courseName}" devamsızlıkları sıfırlandı.`);
   };
 
   const handleSetLimit = (courseId: string, limit: number, isExempt: boolean = false) => {
     updateCourseAttendanceLimit(courseId, limit, isExempt);
     setEditingLimitCourseId(null);
-    toast.success(isExempt ? 'Ders devamsızlıktan muaf tutuldu.' : `Devamsızlık sınırı ${limit} hafta olarak ayarlandı.`);
+    toast.success(
+      isExempt
+        ? 'Ders devamsızlıktan muaf tutuldu.'
+        : `Devamsızlık sınırı ${limit} hafta olarak ayarlandı.`
+    );
   };
 
   return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 overflow-hidden">
+      <div className="fixed inset-0 z-[120] flex items-center justify-center p-2.5 sm:p-5 overflow-hidden">
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -150,17 +336,17 @@ export default function AttendanceTrackerModal({
           className="relative z-10 w-full max-w-2xl max-h-[92vh] bg-[#fcfbf9] dark:bg-[#1d3540] rounded-3xl shadow-2xl border border-stone-200 dark:border-white/10 flex flex-col overflow-hidden text-stone-900 dark:text-white modal-gpu-layer"
         >
           {/* Header */}
-          <div className="px-5 py-4 border-b border-stone-200/80 dark:border-white/10 flex items-center justify-between bg-stone-50/70 dark:bg-white/5 shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-teal-500/15 text-teal-700 dark:text-teal-400 flex items-center justify-center shrink-0">
+          <div className="px-4 sm:px-5 py-3.5 border-b border-stone-200/80 dark:border-white/10 flex items-center justify-between bg-stone-50/70 dark:bg-white/5 shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-2xl bg-teal-500/15 text-teal-700 dark:text-teal-400 flex items-center justify-center shrink-0">
                 <UserCheck className="w-5 h-5" />
               </div>
-              <div>
-                <h3 className="text-base sm:text-lg font-display font-extrabold tracking-tight leading-none text-stone-900 dark:text-white">
+              <div className="min-w-0">
+                <h3 className="text-base sm:text-lg font-display font-extrabold tracking-tight leading-none text-stone-900 dark:text-white truncate">
                   Devamsızlık Takipçisi
                 </h3>
-                <p className="text-[11px] sm:text-xs text-stone-500 dark:text-white/60 mt-0.5">
-                  14 Haftalık İnteraktif Dönem Şeridi • K7AÜ Yönetmeliği
+                <p className="text-[11px] sm:text-xs text-stone-500 dark:text-white/60 mt-0.5 truncate">
+                  14 Haftalık Dönem • Sınıf & Ders Bazlı Hızlı Takip
                 </p>
               </div>
             </div>
@@ -168,258 +354,562 @@ export default function AttendanceTrackerModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              className="p-2 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              aria-label="Kapat"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          {/* Quick Health Summary Ribbon */}
-          <div className="px-5 py-2.5 bg-stone-100/90 dark:bg-white/5 border-b border-stone-200/70 dark:border-white/10 flex items-center justify-between gap-2 text-xs shrink-0">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
-                <span className="font-semibold text-stone-700 dark:text-stone-300">
-                  {safeCount} Güvende
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
-                <span className="font-semibold text-stone-700 dark:text-stone-300">
-                  {warningCount} Kritik
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
-                <span className="font-semibold text-stone-700 dark:text-stone-300">
-                  {dangerCount} Sınırda / Aşıldı
-                </span>
-              </div>
-            </div>
+          {/* Controls Area: Grade Tabs + Search + Sort + Clickable Status Filters */}
+          {enrolledCourses.length > 0 && (
+            <div className="px-4 sm:px-5 py-3 bg-stone-100/75 dark:bg-white/[0.04] border-b border-stone-200/70 dark:border-white/10 space-y-2.5 shrink-0 min-w-0">
+              {/* 1. Grade / Class Tabs */}
+              {availableGrades.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setGradeFilter('all')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition-all cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                      gradeFilter === 'all'
+                        ? 'bg-[#8a2a43] text-white border-[#8a2a43] shadow-2xs'
+                        : 'bg-white dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    <span>Tümü</span>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.2 rounded-md ${
+                        gradeFilter === 'all'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-stone-100 dark:bg-white/10 text-stone-500 dark:text-stone-300'
+                      }`}
+                    >
+                      {enrolledCourses.length}
+                    </span>
+                  </button>
 
-            {/* Quick Legend */}
-            <div className="hidden sm:flex items-center gap-2 text-[10px] text-stone-500 dark:text-stone-400">
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-rose-500" /> Devamsız
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" /> Katıldım
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-stone-300 dark:bg-stone-600" /> İşlenmedi
-              </span>
+                  {availableGrades.map((g) => {
+                    const count = enrolledCourses.filter((c) => (c.grade ?? 0) === g).length;
+                    const isActive = gradeFilter === g;
+                    return (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => setGradeFilter(g)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition-all cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                          isActive
+                            ? 'bg-[#8a2a43] text-white border-[#8a2a43] shadow-2xs'
+                            : 'bg-white dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-white/10'
+                        }`}
+                      >
+                        <span>{getGradeLabel(g)}</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-md ${
+                            isActive
+                              ? 'bg-white/20 text-white'
+                              : 'bg-stone-100 dark:bg-white/10 text-stone-500 dark:text-stone-300'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* 2. Search Input + Sort & Expand-All Actions */}
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Ders adı, kodu veya hoca ara..."
+                    className="w-full pl-8 pr-8 py-1.5 sm:py-2 rounded-xl bg-white dark:bg-[#152730] border border-stone-200 dark:border-white/10 text-xs text-stone-900 dark:text-white placeholder:text-stone-400 focus:outline-none focus:border-amber-500 transition-colors"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 dark:hover:text-white cursor-pointer"
+                      aria-label="Aramayı temizle"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={cycleSortMode}
+                  className="px-2.5 py-1.5 sm:py-2 rounded-xl bg-white dark:bg-[#152730] border border-stone-200 dark:border-white/10 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-white/10 transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  title="Sıralamayı değiştir"
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  <span className="hidden xs:inline sm:inline">{sortLabel}</span>
+                </button>
+
+                {filteredCourses.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleToggleExpandAll}
+                    className="px-2.5 py-1.5 sm:py-2 rounded-xl bg-white dark:bg-[#152730] border border-stone-200 dark:border-white/10 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-white/10 transition-colors flex items-center gap-1 shrink-0 cursor-pointer"
+                    title={allVisibleExpanded ? 'Tüm kartları daralt' : 'Tüm haftalık şeritleri aç'}
+                  >
+                    <ChevronsUpDown className="w-3.5 h-3.5 text-stone-500 dark:text-stone-300" />
+                    <span className="hidden sm:inline">
+                      {allVisibleExpanded ? 'Daralt' : 'Tümünü Aç'}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {/* 3. Interactive Status & Today Quick Filter Pills */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('all')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                    statusFilter === 'all'
+                      ? 'bg-stone-800 dark:bg-white text-white dark:text-stone-900 border-stone-800 dark:border-white'
+                      : 'bg-white/80 dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-white/10'
+                  }`}
+                >
+                  Tümü ({gradeScopedCourses.length})
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStatusFilter((prev) => (prev === 'today' ? 'all' : 'today'))
+                  }
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all whitespace-nowrap cursor-pointer shrink-0 flex items-center gap-1 ${
+                    statusFilter === 'today'
+                      ? 'bg-amber-600 text-white border-amber-600'
+                      : 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20'
+                  }`}
+                >
+                  <Calendar className="w-3 h-3" />
+                  <span>
+                    Bugün · {currentDayName} ({stats.todayCount})
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStatusFilter((prev) => (prev === 'danger' ? 'all' : 'danger'))
+                  }
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all whitespace-nowrap cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                    statusFilter === 'danger'
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-white/80 dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300 hover:bg-white dark:hover:bg-white/10'
+                  }`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      statusFilter === 'danger' ? 'bg-white' : 'bg-rose-500'
+                    }`}
+                  />
+                  <span>Sınırda ({stats.dangerCount})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStatusFilter((prev) => (prev === 'warning' ? 'all' : 'warning'))
+                  }
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all whitespace-nowrap cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                    statusFilter === 'warning'
+                      ? 'bg-amber-500 text-stone-950 border-amber-500'
+                      : 'bg-white/80 dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300 hover:bg-white dark:hover:bg-white/10'
+                  }`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      statusFilter === 'warning' ? 'bg-stone-950' : 'bg-amber-500'
+                    }`}
+                  />
+                  <span>Kritik ({stats.warningCount})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStatusFilter((prev) => (prev === 'safe' ? 'all' : 'safe'))
+                  }
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all whitespace-nowrap cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                    statusFilter === 'safe'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-white/80 dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300 hover:bg-white dark:hover:bg-white/10'
+                  }`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      statusFilter === 'safe' ? 'bg-white' : 'bg-emerald-500'
+                    }`}
+                  />
+                  <span>Güvende ({stats.safeCount})</span>
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Modal Body: Course Cards */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 custom-scrollbar">
+          <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 space-y-2.5 custom-scrollbar">
             {enrolledCourses.length === 0 ? (
               <div className="py-12 text-center text-stone-400 space-y-2">
                 <Info className="w-8 h-8 mx-auto text-stone-400" />
                 <p className="font-semibold text-stone-600 dark:text-stone-300">
                   Henüz kayıtlı dersiniz bulunmuyor.
                 </p>
-                <p className="text-xs">
+                <p className="text-xs max-w-sm mx-auto">
                   Ders Programı sayfasındaki derslerinizin yanındaki yıldız (★) simgesine basarak devamsızlık takibini başlatabilirsiniz.
                 </p>
               </div>
+            ) : filteredCourses.length === 0 ? (
+              <div className="py-10 text-center text-stone-500 dark:text-stone-400 space-y-3">
+                <Search className="w-8 h-8 mx-auto text-stone-300 dark:text-white/20" />
+                <div>
+                  <p className="font-semibold text-sm text-stone-700 dark:text-stone-200">
+                    Bu filtreye uygun ders bulunamadı.
+                  </p>
+                  <p className="text-xs mt-1">
+                    {statusFilter === 'today'
+                      ? `${currentDayName} günü için seçili sınıfta kayıtlı ders görünmüyor.`
+                      : 'Arama metnini veya aktif filtreleri temizleyerek tüm dersleri görebilirsiniz.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setStatusFilter('all');
+                    setGradeFilter('all');
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-stone-200/80 dark:bg-white/10 text-stone-800 dark:text-white text-xs font-bold hover:bg-stone-300 dark:hover:bg-white/15 transition-colors cursor-pointer"
+                >
+                  Filtreleri Sıfırla
+                </button>
+              </div>
             ) : (
-              enrolledCourses.map((course) => {
-                const record = records[course.id] || getCourseAttendance(course.id, course.courseName, course);
+              filteredCourses.map((course) => {
+                const record =
+                  records[course.id] || getCourseAttendance(course.id, course.courseName, course);
                 const health = getAttendanceHealthStatus(record);
                 const weekStatuses = record.weekStatuses || {};
+                const isExpanded = expandedCourseIds.has(course.id);
                 const isEditingLimit = editingLimitCourseId === course.id;
+                const isConfirmingReset = confirmResetCourseId === course.id;
+                const isTodayCourse = course.day === currentDayName;
+
+                const ratioPct = record.isExempt
+                  ? 0
+                  : Math.min(
+                      100,
+                      Math.round(
+                        (record.absenceCount / Math.max(1, record.maxAllowedAbsenceWeeks)) * 100
+                      )
+                    );
+
+                const barColor =
+                  health.status === 'danger'
+                    ? 'bg-rose-500'
+                    : health.status === 'warning'
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-500';
 
                 return (
                   <div
                     key={course.id}
-                    className="p-4 rounded-2xl bg-white dark:bg-white/5 border border-stone-200/80 dark:border-white/10 shadow-xs space-y-3 transition-all hover:border-stone-300 dark:hover:border-white/20"
+                    className={`rounded-2xl bg-white dark:bg-white/5 border shadow-xs transition-all overflow-hidden ${
+                      isExpanded
+                        ? 'border-stone-300 dark:border-white/20 shadow-sm'
+                        : 'border-stone-200/80 dark:border-white/10 hover:border-stone-300 dark:hover:border-white/20'
+                    }`}
                     style={{
                       borderLeftWidth: '5px',
                       borderLeftColor: course.color || '#0284c7'
                     }}
                   >
-                    {/* Top Row: Course Info, Health Status & Limit Adjust */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                          {course.courseCode && (
-                            <span className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">
-                              {course.courseCode}
+                    {/* Compact Always-Visible Header Row */}
+                    <div className="p-3 sm:p-3.5 space-y-2">
+                      <div className="flex items-start justify-between gap-2.5">
+                        {/* Clickable Title & Meta Area -> Expands/Collapses 14 Weeks */}
+                        <button
+                          type="button"
+                          onClick={() => toggleCourseExpanded(course.id)}
+                          className="min-w-0 flex-1 text-left cursor-pointer group focus:outline-none"
+                        >
+                          <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-stone-300">
+                              {course.gradeLabel || getGradeLabel(course.grade ?? 0)}
                             </span>
-                          )}
-                          <span className="text-xs text-stone-500 dark:text-stone-400">
-                            {course.day} {course.startTime ? `• ${course.startTime}` : ''}
+
+                            {course.courseCode && (
+                              <span className="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">
+                                {course.courseCode}
+                              </span>
+                            )}
+
+                            <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                              {course.day} {course.startTime ? `• ${course.startTime}` : ''}
+                            </span>
+
+                            {isTodayCourse && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25">
+                                Bugün
+                              </span>
+                            )}
+                          </div>
+
+                          <h4 className="font-bold text-sm text-stone-900 dark:text-white leading-snug break-words group-hover:text-[#8a2a43] dark:group-hover:text-amber-300 transition-colors">
+                            {course.courseName}
+                          </h4>
+                        </button>
+
+                        {/* Health Badge */}
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border shrink-0 ${health.badgeClass}`}
+                        >
+                          {health.status === 'safe' && <CheckCircle2 className="w-3 h-3 shrink-0" />}
+                          {health.status === 'warning' && <AlertTriangle className="w-3 h-3 shrink-0" />}
+                          {health.status === 'danger' && <ShieldAlert className="w-3 h-3 shrink-0" />}
+                          <span>{health.label}</span>
+                        </span>
+                      </div>
+
+                      {/* Slim Progress Bar + Quick Actions Row */}
+                      <div className="flex items-center justify-between gap-3 pt-1">
+                        {/* Slim Progress Bar */}
+                        <div className="flex-1 min-w-0 flex items-center gap-2">
+                          <div className="flex-1 h-1.5 rounded-full bg-stone-100 dark:bg-white/10 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+                              style={{ width: `${ratioPct}%` }}
+                            />
+                          </div>
+                          <span className="text-[11px] font-mono font-bold text-stone-600 dark:text-stone-300 shrink-0">
+                            {record.isExempt
+                              ? 'Muaf'
+                              : `${record.absenceCount}/${record.maxAllowedAbsenceWeeks}`}
                           </span>
                         </div>
 
-                        <h4 className="font-bold text-sm sm:text-base text-stone-900 dark:text-white leading-snug break-words">
-                          {course.courseName}
-                        </h4>
-                      </div>
+                        {/* Quick Stepper (- / +) & 14-Week Expand Toggle */}
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleQuickRemove(course.id)}
+                            disabled={record.absenceCount === 0}
+                            className="p-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 dark:bg-white/10 dark:hover:bg-white/15 text-stone-700 dark:text-stone-200 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer"
+                            title="1 Devamsızlık Azalt"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
 
-                      {/* Health Badge & Settings */}
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 ${health.badgeClass}`}
-                        >
-                          {health.status === 'safe' && <CheckCircle2 className="w-3.5 h-3.5" />}
-                          {health.status === 'warning' && <AlertTriangle className="w-3.5 h-3.5" />}
-                          {health.status === 'danger' && <ShieldAlert className="w-3.5 h-3.5" />}
-                          <span>{health.label}</span>
-                        </span>
+                          <button
+                            type="button"
+                            onClick={() => handleQuickAdd(course)}
+                            className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/25 transition-all cursor-pointer active:scale-95"
+                            title="1 Devamsızlık Ekle"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
 
-                        <button
-                          type="button"
-                          onClick={() => setEditingLimitCourseId(isEditingLimit ? null : course.id)}
-                          className="p-1.5 rounded-lg border border-stone-200 dark:border-white/10 hover:bg-stone-100 dark:hover:bg-white/10 text-stone-400 hover:text-stone-700 dark:hover:text-white transition-colors cursor-pointer"
-                          title="Devamsızlık sınırını ayarla"
-                        >
-                          <SlidersHorizontal className="w-3.5 h-3.5" />
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleCourseExpanded(course.id)}
+                            className={`ml-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer flex items-center gap-1 ${
+                              isExpanded
+                                ? 'bg-[#8a2a43] text-white border-[#8a2a43]'
+                                : 'bg-stone-50 dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/10'
+                            }`}
+                            title={isExpanded ? 'Haftalık detayı gizle' : '14 haftalık şeridi aç'}
+                          >
+                            <span>14 Hafta</span>
+                            {isExpanded ? (
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
                       </div>
                     </div>
 
-                    {/* Custom Limit Editor Popover (Inline) */}
-                    {isEditingLimit && (
-                      <div className="p-3 rounded-xl bg-stone-50 dark:bg-white/[0.04] border border-stone-200/80 dark:border-white/10 space-y-2">
-                        <div className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
-                          Devamsızlık Hakkı Belirle:
+                    {/* Expanded 14-Week Interactive Strip & Settings */}
+                    {isExpanded && (
+                      <div className="px-3 sm:px-3.5 pb-3.5 pt-2.5 border-t border-stone-100 dark:border-white/10 bg-stone-50/60 dark:bg-black/15 space-y-3">
+                        {/* The 14-Week Interactive Strip */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 flex-wrap gap-1">
+                            <span className="font-medium">
+                              14 Haftalık Dönem Akışı (Dokunarak Değiştir):
+                            </span>
+                            <span className="text-[10px]">
+                              🔴 Devamsız • 🟢 Katıldım • ⚪ Boş
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-7 sm:grid-cols-14 gap-1.5">
+                            {Array.from({ length: record.totalWeeks || 14 }, (_, i) => i + 1).map(
+                              (weekNum) => {
+                                const status: WeekAttendanceStatus =
+                                  weekStatuses[weekNum] || 'unmarked';
+                                const isMidtermWeek = weekNum === 8;
+
+                                return (
+                                  <button
+                                    key={weekNum}
+                                    type="button"
+                                    onClick={() => handleToggleWeek(course, weekNum)}
+                                    className={`h-9 rounded-xl text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center relative active:scale-90 select-none shadow-2xs ${
+                                      status === 'absent'
+                                        ? 'bg-rose-500 text-white border border-rose-600 shadow-rose-500/20'
+                                        : status === 'present'
+                                        ? 'bg-emerald-500 text-white border border-emerald-600 shadow-emerald-500/20'
+                                        : 'bg-white dark:bg-white/10 text-stone-600 dark:text-stone-300 border border-stone-200/80 dark:border-white/10 hover:bg-stone-100 dark:hover:bg-white/15'
+                                    }`}
+                                    title={`${weekNum}. Hafta: ${
+                                      status === 'absent'
+                                        ? 'Devamsız (Dokunarak Katıldı Yap)'
+                                        : status === 'present'
+                                        ? 'Katıldım (Dokunarak Sıfırla)'
+                                        : 'Boş (Dokunarak Devamsız Yap)'
+                                    }`}
+                                  >
+                                    <span className="text-[10px] leading-none opacity-80">
+                                      H{weekNum}
+                                    </span>
+                                    <div className="mt-0.5">
+                                      {status === 'absent' && <X className="w-3.5 h-3.5 stroke-[3]" />}
+                                      {status === 'present' && (
+                                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                      )}
+                                      {status === 'unmarked' && (
+                                        <span className="w-1.5 h-1.5 rounded-full bg-stone-400/40 dark:bg-white/30 block" />
+                                      )}
+                                    </div>
+
+                                    {isMidtermWeek && (
+                                      <span
+                                        className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-[#1d3540]"
+                                        title="Vize Haftası"
+                                      />
+                                    )}
+                                  </button>
+                                );
+                              }
+                            )}
+                          </div>
                         </div>
-                        <div className="flex items-center flex-wrap gap-1.5">
-                          {[2, 3, 4, 5].map((weeks) => (
+
+                        {/* Limit Editor Popover (Inline) */}
+                        {isEditingLimit && (
+                          <div className="p-3 rounded-xl bg-white dark:bg-white/[0.04] border border-stone-200/80 dark:border-white/10 space-y-2">
+                            <div className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                              Devamsızlık Hakkı Belirle:
+                            </div>
+                            <div className="flex items-center flex-wrap gap-1.5">
+                              {[2, 3, 4, 5].map((weeks) => (
+                                <button
+                                  key={weeks}
+                                  type="button"
+                                  onClick={() => handleSetLimit(course.id, weeks, false)}
+                                  className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                                    !record.isExempt && record.maxAllowedAbsenceWeeks === weeks
+                                      ? 'bg-[#8a2a43] text-white border-[#8a2a43]'
+                                      : 'bg-stone-50 dark:bg-white/10 border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300 hover:bg-stone-100'
+                                  }`}
+                                >
+                                  {weeks} Hafta {weeks === 4 && '(Standart %30)'}
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() => handleSetLimit(course.id, 99, true)}
+                                className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                                  record.isExempt
+                                    ? 'bg-blue-600 text-white border-blue-600'
+                                    : 'bg-stone-50 dark:bg-white/10 border-stone-200 dark:border-white/10 text-blue-700 dark:text-blue-300 hover:bg-blue-50'
+                                }`}
+                              >
+                                Devamsızlık Şartsız (Muaf)
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Expanded Card Bottom Toolbar */}
+                        <div className="flex items-center justify-between flex-wrap gap-2 pt-1 text-xs">
+                          <div className="text-stone-600 dark:text-stone-300">
+                            Yapılan:{' '}
+                            <strong className="text-stone-900 dark:text-white font-bold">
+                              {record.absenceCount}
+                            </strong>{' '}
+                            / {record.isExempt ? 'Muaf' : `${record.maxAllowedAbsenceWeeks} Hafta`}
+                            {!record.isExempt && (
+                              <span className="ml-1 text-stone-400">
+                                ({Math.max(0, record.maxAllowedAbsenceWeeks - record.absenceCount)}{' '}
+                                Hak Kaldı)
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
                             <button
-                              key={weeks}
                               type="button"
-                              onClick={() => handleSetLimit(course.id, weeks, false)}
-                              className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                                !record.isExempt && record.maxAllowedAbsenceWeeks === weeks
-                                  ? 'bg-[#8a2a43] text-white border-[#8a2a43]'
-                                  : 'bg-white dark:bg-white/10 border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300 hover:bg-stone-100'
+                              onClick={() =>
+                                setEditingLimitCourseId(isEditingLimit ? null : course.id)
+                              }
+                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                                isEditingLimit
+                                  ? 'bg-[#8a2a43]/10 border-[#8a2a43]/40 text-[#8a2a43] dark:text-rose-300'
+                                  : 'bg-white dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/10'
                               }`}
                             >
-                              {weeks} Hafta {weeks === 4 && '(Standart %30)'}
+                              <SlidersHorizontal className="w-3 h-3" />
+                              <span>Sınır Ayarla</span>
                             </button>
-                          ))}
-                          <button
-                            type="button"
-                            onClick={() => handleSetLimit(course.id, 99, true)}
-                            className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                              record.isExempt
-                                ? 'bg-blue-600 text-white border-blue-600'
-                                : 'bg-white dark:bg-white/10 border-stone-200 dark:border-white/10 text-blue-700 dark:text-blue-300 hover:bg-blue-50'
-                            }`}
-                          >
-                            Devamsızlık Şartsız (Muaf)
-                          </button>
+
+                            {(record.absenceCount > 0 || record.presentCount > 0) &&
+                              (!isConfirmingReset ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmResetCourseId(course.id)}
+                                  className="px-2.5 py-1 rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-[11px] font-semibold text-stone-500 hover:text-rose-600 dark:text-stone-300 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors flex items-center gap-1 cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                  <span>Sıfırla</span>
+                                </button>
+                              ) : (
+                                <div className="flex items-center gap-1 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2 py-0.5">
+                                  <span className="text-[10px] font-bold text-rose-700 dark:text-rose-300">
+                                    Sıfırlansın mı?
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleConfirmReset(course.id, course.courseName)}
+                                    className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                                  >
+                                    Evet
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmResetCourseId(null)}
+                                    className="px-1.5 py-0.5 rounded bg-stone-200 dark:bg-white/10 text-stone-700 dark:text-stone-200 text-[10px] font-semibold cursor-pointer"
+                                  >
+                                    Vazgeç
+                                  </button>
+                                </div>
+                              ))}
+                          </div>
                         </div>
                       </div>
                     )}
-
-                    {/* The 14-Week Interactive Strip */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                        <span className="font-medium">
-                          14 Haftalık Dönem Akışı (Dokunarak Değiştir):
-                        </span>
-                        <span className="text-[10px]">
-                          🔴 Devamsız • 🟢 Katıldım • ⚪ Boş
-                        </span>
-                      </div>
-
-                      {/* Horizontal 14 Week Buttons Strip */}
-                      <div className="grid grid-cols-7 sm:grid-cols-14 gap-1.5">
-                        {Array.from({ length: record.totalWeeks || 14 }, (_, i) => i + 1).map((weekNum) => {
-                          const status: WeekAttendanceStatus = weekStatuses[weekNum] || 'unmarked';
-                          const isMidtermWeek = weekNum === 8;
-
-                          return (
-                            <button
-                              key={weekNum}
-                              type="button"
-                              onClick={() => handleToggleWeek(course, weekNum)}
-                              className={`h-9 rounded-xl text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center relative active:scale-90 select-none shadow-2xs ${
-                                status === 'absent'
-                                  ? 'bg-rose-500 text-white border border-rose-600 shadow-rose-500/20'
-                                  : status === 'present'
-                                  ? 'bg-emerald-500 text-white border border-emerald-600 shadow-emerald-500/20'
-                                  : 'bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-stone-300 border border-stone-200/80 dark:border-white/10 hover:bg-stone-200 dark:hover:bg-white/15'
-                              }`}
-                              title={`${weekNum}. Hafta: ${
-                                status === 'absent'
-                                  ? 'Devamsız (Dokunarak Katıldı Yap)'
-                                  : status === 'present'
-                                  ? 'Katıldım (Dokunarak Sıfırla)'
-                                  : 'Boş (Dokunarak Devamsız Yap)'
-                              }`}
-                            >
-                              <span className="text-[10px] leading-none opacity-80">H{weekNum}</span>
-                              <div className="mt-0.5">
-                                {status === 'absent' && <X className="w-3.5 h-3.5 stroke-[3]" />}
-                                {status === 'present' && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                                {status === 'unmarked' && (
-                                  <span className="w-1.5 h-1.5 rounded-full bg-stone-400/40 dark:bg-white/30 block" />
-                                )}
-                              </div>
-
-                              {isMidtermWeek && (
-                                <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-[#1d3540]" title="Vize Haftası" />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Bottom Status & Quick Stepper Controls */}
-                    <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-stone-100 dark:border-white/5">
-                      <div className="text-xs text-stone-600 dark:text-stone-300">
-                        Yapılan Devamsızlık: <strong className="text-stone-900 dark:text-white font-bold">{record.absenceCount}</strong> / {record.isExempt ? 'Muaf' : `${record.maxAllowedAbsenceWeeks} Hafta`}
-                        {!record.isExempt && (
-                          <span className="ml-1 text-stone-400">
-                            ({Math.max(0, record.maxAllowedAbsenceWeeks - record.absenceCount)} Hak Kaldı)
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Stepper Buttons & Reset */}
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleQuickRemove(course.id)}
-                          disabled={record.absenceCount === 0}
-                          className="p-1.5 px-2 rounded-lg bg-stone-100 hover:bg-stone-200 dark:bg-white/10 dark:hover:bg-white/15 text-stone-700 dark:text-stone-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer flex items-center gap-1 text-xs font-bold"
-                          title="1 Devamsızlık Azalt"
-                        >
-                          <Minus className="w-3 h-3" />
-                        </button>
-
-                        <span className="px-2 py-1 rounded-md bg-stone-50 dark:bg-white/5 border border-stone-200 dark:border-white/10 text-xs font-mono font-bold text-stone-800 dark:text-stone-200">
-                          {record.absenceCount} / {record.maxAllowedAbsenceWeeks}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() => handleQuickAdd(course)}
-                          className="p-1.5 px-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/30 transition-all cursor-pointer flex items-center gap-1 text-xs font-bold active:scale-95"
-                          title="1 Devamsızlık Ekle"
-                        >
-                          <Plus className="w-3 h-3" />
-                        </button>
-
-                        {/* Reset button */}
-                        {record.absenceCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => handleResetCourse(course.id, course.courseName)}
-                            className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-stone-100 dark:hover:bg-white/10 transition-colors ml-1 cursor-pointer"
-                            title="Bu dersin tüm haftalarını sıfırla"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
                   </div>
                 );
               })
@@ -427,15 +917,15 @@ export default function AttendanceTrackerModal({
           </div>
 
           {/* Footer */}
-          <div className="p-4 sm:p-5 border-t border-stone-200/80 dark:border-white/10 bg-stone-50/70 dark:bg-white/5 flex items-center justify-between text-xs text-stone-500 dark:text-stone-400 shrink-0">
-            <span className="text-[11px] max-w-sm truncate">
+          <div className="px-4 sm:px-5 py-3.5 border-t border-stone-200/80 dark:border-white/10 bg-stone-50/70 dark:bg-white/5 flex items-center justify-between gap-3 text-xs text-stone-500 dark:text-stone-400 shrink-0">
+            <span className="text-[11px] leading-snug">
               K7AÜ Yönetmeliği: Mazeretsiz devamsızlık teorik derslerde %30'u aşamaz.
             </span>
 
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2 bg-[#8a2a43] hover:bg-[#722237] text-white rounded-xl font-bold transition-all active:scale-95 cursor-pointer ml-auto shrink-0"
+              className="px-5 py-2 bg-[#8a2a43] hover:bg-[#722237] text-white rounded-xl font-bold transition-all active:scale-95 cursor-pointer shrink-0"
             >
               Tamam
             </button>

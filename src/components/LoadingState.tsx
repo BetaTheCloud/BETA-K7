@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { CloudLightning } from 'lucide-react';
+import { CloudLightning } from './icons/AdaptiveIcon';
 
 interface LoadingStateProps {
   message?: string;

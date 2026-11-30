@@ -131,6 +131,80 @@ const TURKISH_MONTHS: Record<string, number> = {
   aralik: 11, aralık: 11, ara: 11,
 };
 
+const TURKISH_MONTH_DISPLAY_NAMES = [
+  'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+  'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
+];
+
+/**
+ * Formats a Date into a clean Turkish date string (e.g. "14 Kasım 2026").
+ */
+export function formatTurkishDate(date: Date = new Date()): string {
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = TURKISH_MONTH_DISPLAY_NAMES[date.getMonth()] || 'Ocak';
+  return `${day} ${month} ${date.getFullYear()}`;
+}
+
+/**
+ * Formats a Date relative to today in DD.MM.YYYY format.
+ */
+export function formatDotDateOffset(daysOffset: number = 0, baseDate: Date = new Date()): string {
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + daysOffset);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}.${mm}.${d.getFullYear()}`;
+}
+
+/**
+ * Formats a Date relative to today in YYYY-MM-DD ISO date format.
+ */
+export function formatIsoDateOffset(daysOffset: number = 0, baseDate: Date = new Date()): string {
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + daysOffset);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+/**
+ * Formats a Date relative to today in Turkish month format (e.g. "14 Kasım 2026").
+ */
+export function formatTurkishDateOffset(daysOffset: number = 0, baseDate: Date = new Date()): string {
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + daysOffset);
+  return formatTurkishDate(d);
+}
+
+/**
+ * Returns the starting calendar year of the active academic year.
+ * From August (month 7) onward, the new academic year begins (e.g. Nov 2026 -> 2026).
+ * From January to July, it belongs to the academic year that started the previous autumn (e.g. Mar 2027 -> 2026).
+ */
+export function getAcademicYearStartYear(now: Date = new Date()): number {
+  return now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+}
+
+/**
+ * Returns the active academic year label (e.g. "2026-2027").
+ */
+export function getCurrentAcademicYear(now: Date = new Date()): string {
+  const start = getAcademicYearStartYear(now);
+  return `${start}-${start + 1}`;
+}
+
+/**
+ * Infers the most accurate year for a scraped feed date that omits the year (e.g. "07 Ekim", "28 Aralık").
+ * If assuming the current calendar year places the date more than 30 days in the future,
+ * it belongs to the previous calendar year (common right after New Year's Day).
+ */
+export function inferYearForYearlessFeedDate(monthIndex: number, day: number, now: Date = new Date()): number {
+  const currentYear = now.getFullYear();
+  const candidate = new Date(currentYear, monthIndex, day, 12, 0).getTime();
+  const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+  if (candidate - now.getTime() > thirtyDaysMs) {
+    return currentYear - 1;
+  }
+  return currentYear;
+}
+
 /**
  * Robust date parser converting any date string (DD.MM.YYYY, YYYY-MM-DD, ISO, "30 Eylül 2026", "07 Ekim")
  * into a comparable epoch millisecond timestamp.
@@ -192,7 +266,7 @@ export function parseDateToTimestamp(dateStr?: string | null): number {
     return new Date(year, month, day, hour, min).getTime();
   }
 
-  // 5. Format with Turkish month WITHOUT year: "07 Ekim", "6 Ekim", "27 Eylül" -> defaults to 2026
+  // 5. Format with Turkish month WITHOUT year: "07 Ekim", "6 Ekim", "27 Eylül"
   const trNoYear = str.match(/^(\d{1,2})\s+([a-zA-ZçğıöşüÇĞİÖŞÜ]+)/i);
   if (trNoYear) {
     const day = parseInt(trNoYear[1], 10);
@@ -206,7 +280,7 @@ export function parseDateToTimestamp(dateStr?: string | null): number {
       .replace(/ç/g, 'c');
     const month = TURKISH_MONTHS[cleanMonth] ?? TURKISH_MONTHS[rawMonth];
     if (month !== undefined) {
-      const year = 2026;
+      const year = inferYearForYearlessFeedDate(month, day);
       return new Date(year, month, day, 12, 0).getTime();
     }
   }
@@ -282,20 +356,35 @@ export function cleanFeedTitle(rawTitle?: string | null): string {
 /**
  * Normalizes date string:
  * - If date was empty or 'Güncel' but title had a date, extracts it
- * - Appends year '2026' if date was '07 Ekim'
+ * - Falls back to today's real date instead of a hardcoded literal
+ * - Appends inferred current year if date was yearless (e.g. '07 Ekim')
  */
 export function normalizeFeedDate(rawDate?: string | null, title?: string | null): string {
   let date = (rawDate || '').trim();
-  if ((!date || date.toLowerCase() === 'güncel') && title) {
+  if ((!date || date.toLowerCase() === 'güncel' || date.toLowerCase() === 'guncel') && title) {
     const dMatch = title.match(/(\d{1,2}[./-]\d{1,2}[./-]\d{4})/);
     if (dMatch) date = dMatch[1];
   }
-  if (!date || date.toLowerCase() === 'güncel') {
-    date = '07 Ekim 2026';
+  if (!date || date.toLowerCase() === 'güncel' || date.toLowerCase() === 'guncel') {
+    date = formatTurkishDate(new Date());
   }
-  // Append 2026 if missing year: e.g. '07 Ekim' -> '07 Ekim 2026'
-  if (date.match(/^\d{1,2}\s+[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/)) {
-    date = `${date} 2026`;
+  // Append inferred year if missing year: e.g. '07 Ekim' -> '07 Ekim <year>'
+  const yearlessMatch = date.match(/^(\d{1,2})\s+([a-zA-ZçğıöşüÇĞİÖŞÜ]+)$/);
+  if (yearlessMatch) {
+    const day = parseInt(yearlessMatch[1], 10);
+    const rawMonth = yearlessMatch[2].toLowerCase();
+    const cleanMonth = rawMonth
+      .replace(/ı/g, 'i')
+      .replace(/ş/g, 's')
+      .replace(/ğ/g, 'g')
+      .replace(/ü/g, 'u')
+      .replace(/ö/g, 'o')
+      .replace(/ç/g, 'c');
+    const month = TURKISH_MONTHS[cleanMonth] ?? TURKISH_MONTHS[rawMonth];
+    const inferredYear = month !== undefined
+      ? inferYearForYearlessFeedDate(month, day)
+      : new Date().getFullYear();
+    date = `${date} ${inferredYear}`;
   }
   return date;
 }

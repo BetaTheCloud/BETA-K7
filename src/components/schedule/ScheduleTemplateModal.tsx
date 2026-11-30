@@ -23,7 +23,7 @@ import {
   CheckCircle2,
   FileCode,
   Smartphone
-} from 'lucide-react';
+} from '../icons/AdaptiveIcon';
 import toast from 'react-hot-toast';
 import { useModalScrollLock } from '../../lib/scrollLock';
 import { CourseItem, ExamItem } from '../../types/schedule';
@@ -227,7 +227,7 @@ export default function ScheduleTemplateModal({
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200/80 dark:border-white/10 bg-white/70 dark:bg-black/20 shrink-0">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shadow-xs">
+              <div className="w-10 h-10 rounded-2xl bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#ff577f] flex items-center justify-center shadow-xs">
                 <Share2 className="w-5 h-5" />
               </div>
               <div>
@@ -345,7 +345,7 @@ export default function ScheduleTemplateModal({
                       <select
                         value={exportGrade}
                         onChange={(e) => setExportGrade(Number(e.target.value))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-stone-900/50 text-xs sm:text-sm text-stone-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/30"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1a2c36] text-xs sm:text-sm text-stone-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 [color-scheme:light] dark:[color-scheme:dark]"
                       >
                         <option value={1}>1. Sınıf</option>
                         <option value={2}>2. Sınıf</option>
@@ -565,7 +565,7 @@ export default function ScheduleTemplateModal({
                       <button
                         type="button"
                         onClick={handleApplyPackage}
-                        className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md active:scale-98 transition-all cursor-pointer"
+                        className="w-full py-3 rounded-xl bg-[#8a2a43] hover:bg-[#722237] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md active:scale-98 transition-all cursor-pointer"
                       >
                         <Check className="w-4 h-4 stroke-[3]" />
                         <span>Şablonu Programa Uygula ve Kaydet</span>

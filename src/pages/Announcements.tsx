@@ -7,36 +7,38 @@ import {
   getCachedOrFallback,
   getStoredWithTTL,
   CACHE_TTL,
-  FALLBACK_ANNOUNCEMENTS,
-  FALLBACK_DEPARTMENT_ANNOUNCEMENTS
+  FALLBACK_ANNOUNCEMENTS
 } from '../mockData';
 import { Announcement, DepartmentAnnouncementItem, StaffUnitCategory } from '../types';
 import {
   ACADEMIC_UNITS_WITH_DEPARTMENTS,
+  FALLBACK_DEPARTMENT_ANNOUNCEMENTS,
   DepartmentGroup,
   getFacultyAnnouncementUrl,
   getDepartmentAnnouncementUrl
 } from '../data/departmentNewsData';
 import {
-  Search,
   ArrowLeft,
   ExternalLink,
+  School,
+  Layers,
+  Copy,
+  Globe,
+  Filter,
+  Paperclip
+} from '../components/icons/AdaptiveIcon';
+import {
+  Search,
   ChevronDown,
   Megaphone,
   Building2,
   GraduationCap,
   BookOpen,
-  School,
-  Layers,
-  Copy,
   Check,
-  Globe,
-  Filter,
   X,
   Calendar,
-  ChevronRight,
-  Paperclip
-} from 'lucide-react';
+  ChevronRight
+} from '../components/icons/AdaptiveIcon';
 import { cn, parseDateToTimestamp, cleanDuplicateTitle, ensureSafeUrl } from '../lib/utils';
 import { openExternalUrl } from '../lib/openExternal';
 import DetailModal, { DetailModalItem } from '../components/DetailModal';
@@ -661,15 +663,17 @@ export default function Announcements() {
                                   className="p-4 bg-white/70 dark:bg-white/5 border border-stone-200/70 dark:border-white/10 rounded-xl hover:shadow-md transition-all flex flex-col justify-between"
                                 >
                                   <div>
-                                    <div className="flex items-center gap-2 mb-2 flex-wrap">
-                                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] sm:text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                                    <div className="flex items-center gap-2 mb-2 text-xs text-stone-500 dark:text-white/60">
+                                      <span className="font-bold text-[#8a2a43] dark:text-[#ff577f]">
                                         {annItem.category || category}
                                       </span>
                                       {annItem.date && !annItem.date.includes('T') && (
-                                        <span className="text-[10px] sm:text-[11px] font-semibold text-stone-400 dark:text-white/50 flex items-center gap-1">
-                                          <Calendar className="w-3 h-3" />
-                                          {annItem.date}
-                                        </span>
+                                        <>
+                                          <span aria-hidden="true" className="opacity-40">·</span>
+                                          <span className="tabular-nums font-normal text-stone-400 dark:text-white/50">
+                                            {annItem.date}
+                                          </span>
+                                        </>
                                       )}
                                     </div>
 
@@ -989,15 +993,17 @@ export default function Announcements() {
                       )}
 
                       {/* Header tags: Department & Date */}
-                      <div className="flex items-center gap-2 mb-2 flex-wrap">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] sm:text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                      <div className="flex items-center gap-2 mb-2 text-xs text-stone-500 dark:text-white/60">
+                        <span className="font-bold text-[#8a2a43] dark:text-[#ff577f]">
                           {item.departmentName || activeDepartment?.name || activeFacultyGroup.shortName}
                         </span>
                         {item.date && (
-                          <span className="text-[10px] sm:text-[11px] font-semibold text-stone-400 dark:text-white/50 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
-                            {item.date}
-                          </span>
+                          <>
+                            <span aria-hidden="true" className="opacity-40">·</span>
+                            <span className="tabular-nums font-normal text-stone-400 dark:text-white/50">
+                              {item.date}
+                            </span>
+                          </>
                         )}
                         {(item.title.toLowerCase().includes('program') ||
                           item.title.toLowerCase().includes('vize') ||
@@ -1006,10 +1012,13 @@ export default function Announcements() {
                           item.title.toLowerCase().includes('çizelge') ||
                           item.title.toLowerCase().includes('liste') ||
                           (item as any).attachments?.length > 0) && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">
-                            <Paperclip className="w-3 h-3" />
-                            <span>Ekli Belge</span>
-                          </span>
+                          <>
+                            <span aria-hidden="true" className="opacity-40">·</span>
+                            <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-300">
+                              <Paperclip className="w-3 h-3" />
+                              Ek Belge
+                            </span>
+                          </>
                         )}
                       </div>
 

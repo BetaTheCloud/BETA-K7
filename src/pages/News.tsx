@@ -9,23 +9,25 @@ import {
   DepartmentGroup
 } from '../data/departmentNewsData';
 import {
-  Search,
   ArrowLeft,
   ExternalLink,
+  Filter,
+  School,
+  Layers,
+  Copy,
+  Globe
+} from '../components/icons/AdaptiveIcon';
+import {
+  Search,
   ChevronDown,
   Newspaper,
-  Filter,
   X,
   Calendar,
   Building2,
   GraduationCap,
   BookOpen,
-  School,
-  Layers,
-  Copy,
-  Globe,
   ChevronRight
-} from 'lucide-react';
+} from '../components/icons/AdaptiveIcon';
 import { cn, parseDateToTimestamp, cleanDuplicateTitle } from '../lib/utils';
 import { openExternalUrl } from '../lib/openExternal';
 import DetailModal, { DetailModalItem } from '../components/DetailModal';
@@ -631,15 +633,17 @@ export default function News() {
                                   className="p-4 bg-white/70 dark:bg-white/5 border border-stone-200/70 dark:border-white/10 rounded-xl hover:shadow-md transition-all flex flex-col justify-between"
                                 >
                                   <div>
-                                    <div className="flex items-center gap-2 mb-2 flex-wrap">
-                                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] sm:text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                                    <div className="flex items-center gap-2 mb-2 text-xs text-stone-500 dark:text-white/60">
+                                      <span className="font-bold text-amber-800 dark:text-amber-300">
                                         {newsItem.category || category}
                                       </span>
                                       {newsItem.date && !newsItem.date.includes('T') && (
-                                        <span className="text-[10px] sm:text-[11px] font-semibold text-stone-400 dark:text-white/50 flex items-center gap-1">
-                                          <Calendar className="w-3 h-3" />
-                                          {newsItem.date}
-                                        </span>
+                                        <>
+                                          <span aria-hidden="true" className="opacity-40">·</span>
+                                          <span className="tabular-nums font-normal text-stone-400 dark:text-white/50">
+                                            {newsItem.date}
+                                          </span>
+                                        </>
                                       )}
                                     </div>
 
@@ -962,15 +966,17 @@ export default function News() {
                           )}
 
                           {/* Header tags: Department & Date */}
-                          <div className="flex items-center gap-2 mb-2 flex-wrap">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] sm:text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                          <div className="flex items-center gap-2 mb-2 text-xs text-stone-500 dark:text-white/60">
+                            <span className="font-bold text-amber-800 dark:text-amber-300">
                               {item.departmentName || activeDepartment?.name || activeFacultyGroup.shortName}
                             </span>
                             {item.date && (
-                              <span className="text-[10px] sm:text-[11px] font-semibold text-stone-400 dark:text-white/50 flex items-center gap-1">
-                                <Calendar className="w-3 h-3" />
-                                {item.date}
-                              </span>
+                              <>
+                                <span aria-hidden="true" className="opacity-40">·</span>
+                                <span className="tabular-nums font-normal text-stone-400 dark:text-white/50">
+                                  {item.date}
+                                </span>
+                              </>
                             )}
                           </div>
 

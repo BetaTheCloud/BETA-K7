@@ -200,41 +200,55 @@ export function saveStoredGpaCourses(courses: GpaCourseItem[]): void {
  */
 export function syncGpaCoursesFromSchedule(scheduleCourses: CourseItem[]): GpaCourseItem[] {
   const existing = getStoredGpaCourses();
-  const existingMap = new Map<string, GpaCourseItem>();
+  const normalizeCode = (val?: string) => (val || '').trim().toLocaleUpperCase('tr').replace(/\s+/g, '');
+
+  const existingById = new Map<string, GpaCourseItem>();
+  const existingByCode = new Map<string, GpaCourseItem>();
   existing.forEach((c) => {
-    if (c.courseId) existingMap.set(c.courseId, c);
-    else existingMap.set(c.id, c);
+    if (c.courseId) existingById.set(c.courseId, c);
+    existingById.set(c.id, c);
+    const normCode = normalizeCode(c.courseCode);
+    if (normCode) existingByCode.set(normCode, c);
   });
 
   const enrolled = scheduleCourses.filter((c) => c.isEnrolled);
-  
-  // Deduplicate by courseCode or courseName
+
+  // Deduplicate by normalized courseCode or courseName
   const uniqueEnrolled: CourseItem[] = [];
-  const seenCodes = new Set<string>();
+  const seenKeys = new Set<string>();
 
   for (const c of enrolled) {
-    const key = c.courseCode || c.courseName;
-    if (!seenCodes.has(key)) {
-      seenCodes.add(key);
+    const key = normalizeCode(c.courseCode) || c.courseName.trim().toLocaleLowerCase('tr');
+    if (key && !seenKeys.has(key)) {
+      seenKeys.add(key);
       uniqueEnrolled.push(c);
     }
   }
 
+  const matchedExistingIds = new Set<string>();
+
   const updated: GpaCourseItem[] = uniqueEnrolled.map((sc) => {
-    const prev = existingMap.get(sc.id) || existingMap.get(sc.courseCode);
+    const normCode = normalizeCode(sc.courseCode);
+    const prev = existingById.get(sc.id) || (normCode ? existingByCode.get(normCode) : undefined);
+    const resolvedCredits = typeof sc.ects === 'number' && sc.ects > 0 ? sc.ects : undefined;
+
     if (prev) {
+      matchedExistingIds.add(prev.id);
       return {
         ...prev,
+        courseId: sc.id,
         courseName: sc.courseName,
-        courseCode: sc.courseCode
+        courseCode: sc.courseCode || prev.courseCode,
+        credits: resolvedCredits ?? prev.credits
       };
     }
+
     return {
       id: `gpa-${sc.id}`,
       courseId: sc.id,
       courseCode: sc.courseCode || 'DERS',
       courseName: sc.courseName,
-      credits: 4, // default 4 AKTS
+      credits: resolvedCredits ?? 4,
       vize: null,
       vizeWeight: 40,
       final: null,
@@ -242,8 +256,8 @@ export function syncGpaCoursesFromSchedule(scheduleCourses: CourseItem[]): GpaCo
     };
   });
 
-  // Preserve any manually added custom courses
-  const customCourses = existing.filter((c) => c.isCustom);
+  // Preserve custom / Bologna-added courses that weren't already merged above
+  const customCourses = existing.filter((c) => c.isCustom && !matchedExistingIds.has(c.id));
   const combined = [...updated, ...customCourses];
 
   saveStoredGpaCourses(combined);

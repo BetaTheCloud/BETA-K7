@@ -23,7 +23,6 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
-  Sparkles,
   FileCheck,
   Layers,
   CheckSquare,
@@ -33,7 +32,7 @@ import {
   FileSpreadsheet,
   ExternalLink,
   X
-} from 'lucide-react';
+} from '../icons/AdaptiveIcon';
 import { CourseItem, CourseNoteItem } from '../../types/schedule';
 import {
   deleteCourseNote,
@@ -334,9 +333,9 @@ export default function CourseNotesView({
           </div>
 
           {/* Quick Metrics */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0 max-w-full">
             <div className="px-3.5 py-2 rounded-xl bg-white/80 dark:bg-black/20 border border-stone-200 dark:border-white/10 text-center min-w-[76px]">
-              <div className="text-base sm:text-lg font-extrabold text-[#8a2a43] dark:text-[#f4a261]">
+              <div className="text-base sm:text-lg font-extrabold text-[#8a2a43] dark:text-[#ff577f]">
                 {notes.length}
               </div>
               <div className="text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase">
@@ -414,7 +413,7 @@ export default function CourseNotesView({
               onClick={() => setViewMode('grouped')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 viewMode === 'grouped'
-                  ? 'bg-white dark:bg-[#264653] text-[#8a2a43] dark:text-[#f4a261] shadow-xs'
+                  ? 'bg-white dark:bg-[#264653] text-[#8a2a43] dark:text-[#ff577f] shadow-xs'
                   : 'text-stone-600 dark:text-stone-400 hover:text-stone-900'
               }`}
             >
@@ -426,7 +425,7 @@ export default function CourseNotesView({
               onClick={() => setViewMode('stream')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 viewMode === 'stream'
-                  ? 'bg-white dark:bg-[#264653] text-[#8a2a43] dark:text-[#f4a261] shadow-xs'
+                  ? 'bg-white dark:bg-[#264653] text-[#8a2a43] dark:text-[#ff577f] shadow-xs'
                   : 'text-stone-600 dark:text-stone-400 hover:text-stone-900'
               }`}
             >
@@ -455,7 +454,7 @@ export default function CourseNotesView({
 
             {selectedNoteIds.size > 0 && (
               <div className="flex items-center gap-2 bg-[#8a2a43]/10 dark:bg-[#8a2a43]/30 px-3 py-1.5 rounded-xl border border-[#8a2a43]/20">
-                <span className="font-bold text-[#8a2a43] dark:text-[#f4a261]">
+                <span className="font-bold text-[#8a2a43] dark:text-[#ff577f]">
                   {selectedNoteIds.size} not seçildi
                 </span>
                 <button
@@ -533,7 +532,7 @@ export default function CourseNotesView({
                           {group.gradeLabel}
                         </span>
                         {group.courseCode && (
-                          <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#f4a261] border border-[#8a2a43]/20">
+                          <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#ff577f] border border-[#8a2a43]/20">
                             {group.courseCode}
                           </span>
                         )}
@@ -549,7 +548,7 @@ export default function CourseNotesView({
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600 dark:text-stone-300">
                         {group.instructor && (
                           <span className="flex items-center gap-1">
-                            <User className="w-3.5 h-3.5 text-[#8a2a43] dark:text-[#f4a261]" />
+                            <User className="w-3.5 h-3.5 text-[#8a2a43] dark:text-[#ff577f]" />
                             {group.instructor}
                           </span>
                         )}
@@ -563,15 +562,15 @@ export default function CourseNotesView({
                     </div>
 
                     {/* Group Action Buttons: Merged PDF */}
-                    <div className="flex items-center gap-2 shrink-0 pt-2 md:pt-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2 md:pt-0 max-w-full">
                       <button
                         type="button"
                         onClick={() => handleExportGroupMergedPdf(group)}
                         disabled={isGroupExporting}
-                        className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#8a2a43] hover:bg-[#722237] text-white text-xs font-bold shadow-sm shadow-[#8a2a43]/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                        className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#8a2a43] hover:bg-[#722237] text-white text-xs font-bold shadow-sm shadow-[#8a2a43]/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50 text-left"
                         title="Bu ders ve sınıftaki tüm notları tek kurumsal PDF şablonunda birleştirerek dışa aktar"
                       >
-                        <Printer className="w-4 h-4 text-white" />
+                        <Printer className="w-4 h-4 text-white shrink-0" />
                         <span>
                           {isGroupExporting
                             ? 'PDF Hazırlanıyor...'
@@ -607,7 +606,7 @@ export default function CourseNotesView({
                               {/* Top Bar inside note */}
                               <div className="flex items-start justify-between gap-2">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="w-6 h-6 rounded-lg bg-[#8a2a43]/10 text-[#8a2a43] dark:text-[#f4a261] font-bold text-xs flex items-center justify-center">
+                                  <span className="w-6 h-6 rounded-lg bg-[#8a2a43]/10 text-[#8a2a43] dark:text-[#ff577f] font-bold text-xs flex items-center justify-center">
                                     {index + 1}
                                   </span>
                                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25">
@@ -646,7 +645,7 @@ export default function CourseNotesView({
 
                               <h4
                                 onClick={() => setActiveReadingNote(note)}
-                                className="font-display font-bold text-sm sm:text-base text-stone-900 dark:text-white line-clamp-1 cursor-pointer hover:text-[#8a2a43] dark:hover:text-[#f4a261] transition-colors"
+                                className="font-display font-bold text-sm sm:text-base text-stone-900 dark:text-white line-clamp-1 cursor-pointer hover:text-[#8a2a43] dark:hover:text-[#ff577f] transition-colors"
                               >
                                 {note.title || 'Ders Notu'}
                               </h4>
@@ -688,7 +687,7 @@ export default function CourseNotesView({
                                   className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 dark:bg-white/10 dark:hover:bg-white/15 text-stone-700 dark:text-stone-300 font-bold text-[11px] transition-colors cursor-pointer disabled:opacity-50"
                                   title="Sadece bu tekil notu PDF olarak kaydet"
                                 >
-                                  <Printer className="w-3 h-3 text-[#8a2a43] dark:text-[#f4a261]" />
+                                  <Printer className="w-3 h-3 text-[#8a2a43] dark:text-[#ff577f]" />
                                   <span>{isExporting === note.id ? '...' : 'Tek Not PDF'}</span>
                                 </button>
 
@@ -784,7 +783,7 @@ export default function CourseNotesView({
                         </button>
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#f4a261]">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#ff577f]">
                               {note.courseCode || 'DERS'}
                             </span>
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25">
@@ -859,7 +858,7 @@ export default function CourseNotesView({
                         className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 dark:bg-white/10 dark:hover:bg-white/15 text-stone-700 dark:text-stone-300 font-bold text-[11px] transition-colors cursor-pointer disabled:opacity-50"
                         title="Bu tekil notu PDF olarak kaydet"
                       >
-                        <Printer className="w-3 h-3 text-[#8a2a43] dark:text-[#f4a261]" />
+                        <Printer className="w-3 h-3 text-[#8a2a43] dark:text-[#ff577f]" />
                         <span>PDF</span>
                       </button>
 
@@ -896,7 +895,7 @@ export default function CourseNotesView({
               {/* Modal Top Bar */}
               <div className="p-4 sm:p-5 border-b border-[#e6e2d6] dark:border-white/10 bg-[#f4f1ea] dark:bg-[#264653]/60 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#f4a261] flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-xl bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#ff577f] flex items-center justify-center">
                     <FileText className="w-5 h-5" />
                   </div>
                   <div>

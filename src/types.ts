@@ -183,7 +183,16 @@ export interface CampusBuilding {
   id: string;
   name: string;
   campus: 'Merkez Kampüs' | 'Karataş Kampüsü' | 'Mercidabık Kampüsü';
-  type: 'Fakülte' | 'Yüksekokul' | 'Sosyal / İdari' | 'Spor & Sağlık';
+  type:
+    | 'Fakülte'
+    | 'Yüksekokul'
+    | 'Yemekhane'
+    | 'Kafe'
+    | 'Kütüphane'
+    | 'Spor & Sağlık'
+    | 'İbadethane'
+    | 'Sosyal / İdari'
+    | 'Durak';
   description: string;
   mapsUrl: string;
   coordinates: { lat: number; lng: number };

@@ -18,7 +18,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
   GraduationCap,
-} from 'lucide-react';
+} from '../icons/AdaptiveIcon';
 import toast from 'react-hot-toast';
 import {
   parsePlainText,
@@ -330,7 +330,7 @@ export default function ScheduleImportModal({ isOpen, onClose, onSuccess }: Sche
                     <select
                       value={pasteDefaultGrade}
                       onChange={(e) => setPasteDefaultGrade(Number(e.target.value))}
-                      className="text-xs p-1.5 rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-white/5 text-stone-800 dark:text-white font-semibold"
+                      className="text-xs p-1.5 rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#152730] text-stone-800 dark:text-white font-semibold [color-scheme:light] dark:[color-scheme:dark]"
                     >
                       <option value={0}>Otomatik / Bologna Kodu</option>
                       <option value={1}>1. Sınıf</option>

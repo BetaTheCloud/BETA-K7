@@ -3,17 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import * as mammoth from 'mammoth';
-import * as XLSX from 'xlsx';
-import * as pdfjsLib from 'pdfjs-dist';
 import { CourseItem, ExamItem, ParsedDocumentResult, DetectedGradeSummary, DayOfWeek, ExamType } from '../types/schedule';
-
-// Configure PDF.js worker fallback for browser Vite environment
-if (typeof window !== 'undefined' && pdfjsLib.GlobalWorkerOptions) {
-  if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version || '4.10.38'}/pdf.worker.min.mjs`;
-  }
-}
 
 const PALETTE = [
   '#0284c7', // Sky
@@ -671,6 +661,7 @@ export function extractCoursesFromCellText(
  * 6. Parallel courses in the same time cell
  */
 export async function parseWordFile(file: File, forcedGrade?: number): Promise<ParsedDocumentResult> {
+  const mammoth = await import('mammoth');
   const arrayBuffer = await file.arrayBuffer();
   const htmlResult = await mammoth.convertToHtml({ arrayBuffer });
   const html = htmlResult.value;
@@ -807,6 +798,7 @@ export async function parseWordFile(file: File, forcedGrade?: number): Promise<P
  * - Bologna code-level inference
  */
 export async function parseExcelFile(file: File, forcedGrade?: number): Promise<ParsedDocumentResult> {
+  const XLSX = await import('xlsx');
   const arrayBuffer = await file.arrayBuffer();
   const workbook = XLSX.read(arrayBuffer, { type: 'array' });
 
@@ -922,6 +914,10 @@ export async function parseExcelFile(file: File, forcedGrade?: number): Promise<
  * - Bologna course code inference
  */
 export async function parsePdfFile(file: File, forcedGrade?: number): Promise<ParsedDocumentResult> {
+  const pdfjsLib = await import('pdfjs-dist');
+  if (typeof window !== 'undefined' && pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version || '4.10.38'}/pdf.worker.min.mjs`;
+  }
   const arrayBuffer = await file.arrayBuffer();
   const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
   const pdfDoc = await loadingTask.promise;

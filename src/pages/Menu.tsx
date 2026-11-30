@@ -4,30 +4,41 @@ import { motion, AnimatePresence } from 'motion/react';
 import { getMenu, getCachedOrFallback, FALLBACK_MENU } from '../mockData';
 import { MenuItem } from '../types';
 import {
+  ArrowLeft,
+  Flame,
+  Info,
+  CreditCard,
+  ExternalLink,
+  Minus,
+  Activity,
+  Wallet,
+  HelpCircle
+} from '../components/icons/AdaptiveIcon';
+import {
   CalendarDays,
   ChefHat,
   Utensils,
-  ArrowLeft,
   Calendar as CalendarIcon,
-  Flame,
-  Info,
   CheckCircle2,
   X,
-  CreditCard,
-  ExternalLink,
   Plus,
-  Minus,
   RotateCcw,
   Check,
-  Activity,
-  Wallet,
-  HelpCircle,
   Clock,
-  ShieldCheck
-} from 'lucide-react';
+  ShieldCheck,
+  Bell,
+  BellOff
+} from '../components/icons/AdaptiveIcon';
 import { cn } from '../lib/utils';
 import LoadingState from '../components/LoadingState';
 import { useTheme } from '../hooks/useTheme';
+import MealNotificationModal from '../components/menu/MealNotificationModal';
+import {
+  getMealNotificationConfig,
+  MEAL_NOTIFICATION_CONFIG_CHANGED_EVENT,
+  syncMealNotifications,
+  type MealNotificationConfig
+} from '../lib/mealNotificationService';
 
 const TURKISH_MONTHS: Record<string, number> = {
   ocak: 0,
@@ -79,6 +90,18 @@ export default function Menu() {
 
   // Portal & Reservation Info Modal
   const [showPortalModal, setShowPortalModal] = useState(false);
+
+  // Daily Meal Notification Modal & Config
+  const [showMealNotifModal, setShowMealNotifModal] = useState(false);
+  const [mealNotifConfig, setMealNotifConfig] = useState<MealNotificationConfig>(() =>
+    getMealNotificationConfig()
+  );
+
+  useEffect(() => {
+    const onConfigChange = () => setMealNotifConfig(getMealNotificationConfig());
+    window.addEventListener(MEAL_NOTIFICATION_CONFIG_CHANGED_EVENT, onConfigChange);
+    return () => window.removeEventListener(MEAL_NOTIFICATION_CONFIG_CHANGED_EVENT, onConfigChange);
+  }, []);
 
   // Daily Calorie Gender Preset: 'male' (2200-2500 kcal) | 'female' (1800-2000 kcal)
   const [calorieGender, setCalorieGender] = useState<'male' | 'female'>(() => {
@@ -148,6 +171,7 @@ export default function Menu() {
       const data = await getMenu();
       if (data && data.length > 0) {
         setMenu(data);
+        syncMealNotifications(data);
       }
     }
     load();
@@ -366,6 +390,28 @@ export default function Menu() {
               Kilis 7 Aralık Üniversitesi Sağlık, Kültür ve Spor Daire Başkanlığı Aylık Yemekhane Menüsü
             </p>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setShowMealNotifModal(true)}
+            className={cn(
+              'inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all border self-start sm:self-auto shrink-0 cursor-pointer shadow-xs active:scale-95',
+              mealNotifConfig.enabled
+                ? 'bg-emerald-50 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-500/35 hover:bg-emerald-100 dark:hover:bg-emerald-950/50'
+                : 'bg-stone-100 dark:bg-white/10 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-white/10 hover:bg-stone-200 dark:hover:bg-white/15'
+            )}
+          >
+            {mealNotifConfig.enabled ? (
+              <Bell className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <BellOff className="w-4 h-4 text-stone-500 dark:text-white/60" />
+            )}
+            <span className="tabular-nums">
+              {mealNotifConfig.enabled
+                ? `Yemek Hatırlatıcısı · ${mealNotifConfig.primaryTime}`
+                : 'Yemek Hatırlatıcısı'}
+            </span>
+          </button>
         </div>
       </header>
 
@@ -468,7 +514,7 @@ export default function Menu() {
               type="date"
               value={selectedDateIso}
               onChange={(e) => setSelectedDateIso(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#e6e2d6] dark:border-white/15 bg-white dark:bg-white/5 text-stone-900 dark:text-white text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition-all cursor-pointer"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#e6e2d6] dark:border-white/15 bg-white dark:bg-[#1a2f39] text-stone-900 dark:text-white text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition-all cursor-pointer [color-scheme:light] dark:[color-scheme:dark]"
               title="Tarih Seçiniz"
             />
           </div>
@@ -1209,7 +1255,7 @@ export default function Menu() {
                     <span>Portala Giriş ve Kullanıcı Bilgileri</span>
                   </div>
                   <p className="text-xs text-stone-600 dark:text-white/70 leading-relaxed pl-7">
-                    Tarayıcınızdan <strong className="text-[var(--brand-primary)] dark:text-[var(--brand-accent)]">kampuskart.kilis.edu.tr</strong> adresine gidin. Kullanıcı adı alanına <strong>Öğrenci Numaranızı veya T.C. Kimlik Numaranızı</strong>, şifre alanına ise üniversite portal şifrenizi girin.
+                    Tarayıcınızdan <strong className="text-[var(--brand-primary)] dark:text-[var(--brand-accent)]">kampuskart.kilis.edu.tr</strong> adresine gidin. Kullanıcı adı alanına <strong>Öğrenci Numaranızı veya T.C. Kimlik Numaranızı</strong>, doğrulama kodu alanına ise portalda görünen kodu girin.
                   </p>
                 </div>
 
@@ -1255,7 +1301,7 @@ export default function Menu() {
                     <span>Kart Kaybı & İletişim Destek</span>
                   </div>
                   <p className="text-xs text-stone-700 dark:text-white/80 leading-relaxed">
-                    Kart kaybı, turnike okuma hataları veya bakiye yükleme sorunlarında <strong>SKS Daire Başkanlığı Yemekhane Şube Müdürlüğü (0348 814 26 66)</strong> veya Mediko Sosyal binası zemin katındaki kart birimi ile iletişime geçebilirsiniz.
+                    Kart kaybı, yeni kimlik kartı başvurusu, turnike okuma hataları veya kart tanımlama sorunlarında <strong>Öğrenci İşleri Daire Başkanlığı (0348 814 26 66 &bull; ogrenciisleri@kilis.edu.tr)</strong> ile iletişime geçebilir; Merkez Kampüs Öğrenci İşleri birimine veya <strong>ogrenciisleri.kilis.edu.tr</strong> adresindeki <strong>Öğrenci Kimlik Kartı Kayıp Dilekçesi</strong> ile başvurabilirsiniz.
                   </p>
                 </div>
               </div>
@@ -1282,6 +1328,13 @@ export default function Menu() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* ================= GÜNLÜK YEMEK MENÜSÜ BİLDİRİM HATIRLATICISI MODAL ================= */}
+      <MealNotificationModal
+        isOpen={showMealNotifModal}
+        onClose={() => setShowMealNotifModal(false)}
+        menuItems={menu}
+      />
     </motion.div>
   );
 }

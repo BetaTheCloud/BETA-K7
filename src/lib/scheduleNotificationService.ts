@@ -5,8 +5,13 @@
 
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { CourseItem, ExamItem, DayOfWeek } from '../types/schedule';
+import { CourseItem, ExamItem, DayOfWeek, AssignmentItem } from '../types/schedule';
 import { getStoredCourses, getStoredExams } from './scheduleStorage';
+import {
+  getStoredAssignments,
+  ASSIGNMENT_CATEGORY_META,
+  ASSIGNMENTS_CHANGED_EVENT
+} from './scheduleAssignmentsStorage';
 
 export interface ScheduleNotificationConfig {
   enabled: boolean;
@@ -218,13 +223,13 @@ export async function dispatchNotification(
       await LocalNotifications.schedule({
         notifications: [
           {
-            id: Math.floor(Math.random() * 1000000) + 1,
+            id: 90000 + Math.floor(Math.random() * 9000),
             title,
             body,
-            schedule: { at: new Date(Date.now() + 100) },
-            channelId: 'k7_schedule_channel',
+            schedule: { at: new Date(Date.now() + 250) },
+            channelId: shouldSound ? 'k7_schedule_channel' : 'k7_schedule_silent_channel',
             smallIcon: 'ic_stat_icon',
-            sound: shouldSound ? 'beep.wav' : undefined
+            extra: { route: '/schedule' }
           }
         ]
       });
@@ -303,14 +308,14 @@ export async function sendTestNotification(): Promise<{ success: boolean; messag
   };
 }
 
-// Calculate upcoming triggers for courses & exams (at T-10m and T-5m)
+// Calculate upcoming triggers for courses, exams, and assignment deadlines
 export interface ScheduledTrigger {
   id: string; // unique trigger id e.g. "course_123_10m_2026-10-19"
-  targetId: string; // original course/exam id
-  type: 'course' | 'exam';
+  targetId: string; // original course/exam/assignment id
+  type: 'course' | 'exam' | 'assignment';
   name: string;
   classroom: string;
-  minutesBefore: number; // 10 or 5
+  minutesBefore: number; // 10, 5, 120, or 1440
   triggerTime: number; // timestamp in ms
   title: string;
   body: string;
@@ -319,13 +324,14 @@ export interface ScheduledTrigger {
 export function getUpcomingNotificationTriggers(
   courses: CourseItem[],
   exams: ExamItem[],
-  config: ScheduleNotificationConfig
+  config: ScheduleNotificationConfig,
+  assignments: AssignmentItem[] = getStoredAssignments()
 ): ScheduledTrigger[] {
   if (!config.enabled) return [];
 
   const triggers: ScheduledTrigger[] = [];
   const now = new Date();
-  const offsets = [];
+  const offsets: number[] = [];
   if (config.notifyAt10Min) offsets.push(10);
   if (config.notifyAt5Min) offsets.push(5);
 
@@ -412,20 +418,70 @@ export function getUpcomingNotificationTriggers(
     });
   });
 
+  // 3. Process Active Assignment / Project Deadlines (24 hours before & 2 hours before)
+  const activeAssignments = assignments.filter(
+    (a) => !a.isCompleted && a.reminderEnabled && !config.excludedItemIds.includes(a.id)
+  );
+
+  activeAssignments.forEach((asg) => {
+    if (!asg.dueDate) return;
+    const [dueH, dueM] = (asg.dueTime || '23:59').split(':').map(Number);
+    const dueDateObj = new Date(`${asg.dueDate}T00:00:00`);
+    if (isNaN(dueDateObj.getTime())) return;
+    dueDateObj.setHours(isNaN(dueH) ? 23 : dueH, isNaN(dueM) ? 59 : dueM, 0, 0);
+
+    const catLabel = ASSIGNMENT_CATEGORY_META[asg.category]?.label || 'Ödev';
+    const coursePrefix = asg.courseCode ? `${asg.courseCode} ` : '';
+    const dueTimeLabel = asg.dueTime || '23:59';
+
+    // Reminder 1: 1 day before (24h prior)
+    const oneDayBeforeMs = dueDateObj.getTime() - 24 * 60 * 60 * 1000;
+    triggers.push({
+      id: `asg_${asg.id}_1d_${asg.dueDate}`,
+      targetId: asg.id,
+      type: 'assignment',
+      name: `${coursePrefix}${asg.title}`,
+      classroom: asg.courseName,
+      minutesBefore: 1440,
+      triggerTime: oneDayBeforeMs,
+      title: `${catLabel} Teslimine 1 Gün Kaldı`,
+      body: `${coursePrefix}${asg.courseName} — "${asg.title}" yarın saat ${dueTimeLabel} itibarıyla teslim edilmeli.`
+    });
+
+    // Reminder 2: 2 hours before due time
+    const twoHoursBeforeMs = dueDateObj.getTime() - 2 * 60 * 60 * 1000;
+    triggers.push({
+      id: `asg_${asg.id}_2h_${asg.dueDate}`,
+      targetId: asg.id,
+      type: 'assignment',
+      name: `${coursePrefix}${asg.title}`,
+      classroom: asg.courseName,
+      minutesBefore: 120,
+      triggerTime: twoHoursBeforeMs,
+      title: `${catLabel} Teslimine 2 Saat Kaldı`,
+      body: `${coursePrefix}${asg.courseName} — "${asg.title}" bugün saat ${dueTimeLabel} son teslim.`
+    });
+  });
+
   return triggers;
 }
 
 // Synchronize scheduled notifications with Capacitor native Android AlarmManager & Web Triggers
 export async function syncScheduledNotifications(): Promise<void> {
   const config = getNotificationConfig();
+  const cancelOnlySchedulePending = async () => {
+    try {
+      const pending = await LocalNotifications.getPending();
+      const ownPending = pending.notifications.filter((n) => n.id >= 1000 && n.id < 5000);
+      if (ownPending.length > 0) {
+        await LocalNotifications.cancel({ notifications: ownPending.map((n) => ({ id: n.id })) });
+      }
+    } catch {}
+  };
+
   if (!config.enabled) {
     if (Capacitor.isNativePlatform()) {
-      try {
-        const pending = await LocalNotifications.getPending();
-        if (pending.notifications.length > 0) {
-          await LocalNotifications.cancel(pending);
-        }
-      } catch {}
+      await cancelOnlySchedulePending();
     }
     return;
   }
@@ -443,40 +499,52 @@ export async function syncScheduledNotifications(): Promise<void> {
 
   if (Capacitor.isNativePlatform()) {
     try {
-      // 1. Create High-Priority Notification Channel for Android
+      // 1. Create High-Priority Notification Channels for Android (omit missing custom wav so Android 8+ uses default sound)
       await LocalNotifications.createChannel({
         id: 'k7_schedule_channel',
         name: 'Ders ve Sınav Hatırlatıcıları',
-        description: 'Ders ve sınavlara 10 ve 5 dakika kala gelen uyarılar',
-        importance: 5, // High / Heads-up notification on Android
+        description: 'Ders, sınav ve ödev teslim hatırlatıcıları',
+        importance: 4, // High / Heads-up notification on Android
         visibility: 1, // Public
-        sound: config.sound ? 'beep.wav' : undefined,
         vibration: config.vibrate,
         lights: true,
         lightColor: '#8a2a43'
       });
 
-      // 2. Clear old pending
-      const pending = await LocalNotifications.getPending();
-      if (pending.notifications.length > 0) {
-        await LocalNotifications.cancel(pending);
-      }
+      await LocalNotifications.createChannel({
+        id: 'k7_schedule_silent_channel',
+        name: 'Ders ve Sınav Hatırlatıcıları (Sessiz)',
+        description: 'Sessiz ders, sınav ve ödev hatırlatıcıları',
+        importance: 3,
+        visibility: 1,
+        vibration: config.vibrate
+      });
+
+      // 2. Clear only schedule-owned pending alarms (1000..4999) so meal alarms (6000..6999) stay intact
+      await cancelOnlySchedulePending();
 
       // 3. Schedule all upcoming triggers with allowWhileIdle for Android background/sleep execution
       if (futureTriggers.length > 0) {
-        await LocalNotifications.schedule({
-          notifications: futureTriggers.map((t, index) => ({
+        const channelId = config.sound ? 'k7_schedule_channel' : 'k7_schedule_silent_channel';
+        const buildPayload = (allowWhileIdle: boolean) =>
+          futureTriggers.map((t, index) => ({
             id: index + 1000,
             title: t.title,
             body: t.body,
             schedule: {
               at: new Date(t.triggerTime),
-              allowWhileIdle: true // Essential for Android AlarmManager to fire even when app is closed / phone sleeping
+              allowWhileIdle
             },
-            channelId: 'k7_schedule_channel',
-            smallIcon: 'ic_stat_icon'
-          }))
-        });
+            channelId,
+            smallIcon: 'ic_stat_icon',
+            extra: { route: '/schedule', type: t.type, targetId: t.targetId }
+          }));
+
+        try {
+          await LocalNotifications.schedule({ notifications: buildPayload(true) });
+        } catch {
+          await LocalNotifications.schedule({ notifications: buildPayload(false) });
+        }
       }
     } catch (e) {
       console.warn('Capacitor schedule sync error:', e);
@@ -581,8 +649,13 @@ export function initScheduleNotificationWatcher(): void {
     checkDueNotifications();
   });
 
-  // Listen to schedule changes to reschedule
+  // Listen to schedule & assignment changes to reschedule
   window.addEventListener('k7_schedule_changed', () => {
+    syncScheduledNotifications();
+    checkDueNotifications();
+  });
+
+  window.addEventListener(ASSIGNMENTS_CHANGED_EVENT, () => {
     syncScheduledNotifications();
     checkDueNotifications();
   });

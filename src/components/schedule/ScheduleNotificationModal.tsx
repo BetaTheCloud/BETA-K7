@@ -23,7 +23,7 @@ import {
   Search,
   Send,
   Info
-} from 'lucide-react';
+} from '../icons/AdaptiveIcon';
 import {
   getNotificationConfig,
   saveNotificationConfig,
@@ -38,7 +38,14 @@ import {
   NOTIFICATIONS_CONFIG_CHANGED_EVENT
 } from '../../lib/scheduleNotificationService';
 import { getStoredCourses, getStoredExams } from '../../lib/scheduleStorage';
-import { CourseItem, ExamItem } from '../../types/schedule';
+import {
+  getStoredAssignments,
+  toggleAssignmentReminder,
+  ASSIGNMENT_CATEGORY_META,
+  formatAssignmentShortDate,
+  ASSIGNMENTS_CHANGED_EVENT
+} from '../../lib/scheduleAssignmentsStorage';
+import { CourseItem, ExamItem, AssignmentItem } from '../../types/schedule';
 import toast from 'react-hot-toast';
 import { cn } from '../../lib/utils';
 import { useModalScrollLock } from '../../lib/scrollLock';
@@ -56,7 +63,8 @@ export default function ScheduleNotificationModal({
   const [permissionStatus, setPermissionStatus] = useState<string>('default');
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [exams, setExams] = useState<ExamItem[]>([]);
-  const [activeTab, setActiveTab] = useState<'courses' | 'exams'>('courses');
+  const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
+  const [activeTab, setActiveTab] = useState<'courses' | 'exams' | 'assignments'>('courses');
   const [searchQuery, setSearchQuery] = useState('');
   const [isTesting, setIsTesting] = useState(false);
 
@@ -69,6 +77,7 @@ export default function ScheduleNotificationModal({
       setConfig(getNotificationConfig());
       setCourses(getStoredCourses());
       setExams(getStoredExams());
+      setAssignments(getStoredAssignments().filter((a) => !a.isCompleted));
       getNotificationPermissionStatus().then(setPermissionStatus);
 
       const handleKeyDown = (e: KeyboardEvent) => {
@@ -85,9 +94,14 @@ export default function ScheduleNotificationModal({
   useEffect(() => {
     const handleConfigChange = () => {
       setConfig(getNotificationConfig());
+      setAssignments(getStoredAssignments().filter((a) => !a.isCompleted));
     };
     window.addEventListener(NOTIFICATIONS_CONFIG_CHANGED_EVENT, handleConfigChange);
-    return () => window.removeEventListener(NOTIFICATIONS_CONFIG_CHANGED_EVENT, handleConfigChange);
+    window.addEventListener(ASSIGNMENTS_CHANGED_EVENT, handleConfigChange);
+    return () => {
+      window.removeEventListener(NOTIFICATIONS_CONFIG_CHANGED_EVENT, handleConfigChange);
+      window.removeEventListener(ASSIGNMENTS_CHANGED_EVENT, handleConfigChange);
+    };
   }, []);
 
   const handleToggleGlobal = (enabled: boolean) => {
@@ -194,8 +208,33 @@ export default function ScheduleNotificationModal({
     );
   });
 
+  const filteredAssignments = assignments.filter((a) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      a.title.toLowerCase().includes(q) ||
+      a.courseName.toLowerCase().includes(q) ||
+      a.courseCode.toLowerCase().includes(q)
+    );
+  });
+
   const enabledCoursesCount = courses.filter((c) => isItemNotificationEnabled(c.id)).length;
   const enabledExamsCount = exams.filter((e) => isItemNotificationEnabled(e.id)).length;
+  const enabledAssignmentsCount = assignments.filter(
+    (a) => a.reminderEnabled && isItemNotificationEnabled(a.id)
+  ).length;
+
+  const handleAssignmentReminderToggle = (item: AssignmentItem) => {
+    const updated = toggleAssignmentReminder(item.id);
+    if (updated) {
+      setAssignments(getStoredAssignments().filter((a) => !a.isCompleted));
+      if (updated.reminderEnabled) {
+        toast.success(`"${item.title}" için teslim bildirimi açıldı.`);
+      } else {
+        toast(`"${item.title}" için teslim bildirimi kapatıldı.`);
+      }
+    }
+  };
 
   if (typeof document === 'undefined' || !isOpen) return null;
 
@@ -533,7 +572,7 @@ export default function ScheduleNotificationModal({
                   type="button"
                   onClick={() => setActiveTab('exams')}
                   className={cn(
-                    'flex items-center gap-1.5 pb-2 px-1 text-xs font-bold transition-all relative',
+                    'flex items-center gap-1.5 pb-2 px-1 text-xs font-bold transition-all relative whitespace-nowrap',
                     activeTab === 'exams'
                       ? 'text-[#8a2a43] dark:text-white'
                       : 'text-stone-500 dark:text-white/50 hover:text-stone-800'
@@ -548,10 +587,30 @@ export default function ScheduleNotificationModal({
                     />
                   )}
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('assignments')}
+                  className={cn(
+                    'flex items-center gap-1.5 pb-2 px-1 text-xs font-bold transition-all relative whitespace-nowrap',
+                    activeTab === 'assignments'
+                      ? 'text-[#8a2a43] dark:text-white'
+                      : 'text-stone-500 dark:text-white/50 hover:text-stone-800'
+                  )}
+                >
+                  <BellRing className="w-4 h-4" />
+                  <span>Ödev & Proje ({enabledAssignmentsCount}/{assignments.length})</span>
+                  {activeTab === 'assignments' && (
+                    <motion.div
+                      layoutId="subTabIndicator"
+                      className="absolute bottom-0 inset-x-0 h-0.5 bg-[#8a2a43]"
+                    />
+                  )}
+                </button>
               </div>
 
               {/* Search Bar for items */}
-              {(courses.length > 5 || exams.length > 5) && (
+              {(courses.length > 5 || exams.length > 5 || assignments.length > 5) && (
                 <div className="relative">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
                   <input
@@ -628,7 +687,8 @@ export default function ScheduleNotificationModal({
                       );
                     })
                   )
-                ) : filteredExams.length === 0 ? (
+                ) : activeTab === 'exams' ? (
+                  filteredExams.length === 0 ? (
                   <div className="p-6 text-center text-xs text-stone-400 dark:text-white/40 bg-white/40 dark:bg-white/5 rounded-2xl border border-dashed border-stone-200 dark:border-white/10">
                     {exams.length === 0
                       ? 'Henüz eklenmiş bir sınav bulunmuyor. Sınav takviminizden sınav ekleyebilirsiniz.'
@@ -673,6 +733,69 @@ export default function ScheduleNotificationModal({
                         </div>
 
                         {/* Switch toggle */}
+                        <div
+                          className={cn(
+                            'w-10 h-5.5 rounded-full transition-colors relative cursor-pointer shrink-0',
+                            enabled ? 'bg-[#8a2a43]' : 'bg-stone-300 dark:bg-white/20'
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'block w-4.5 h-4.5 rounded-full bg-white shadow-xs transform transition-transform duration-200 absolute top-0.5',
+                              enabled ? 'translate-x-5' : 'translate-x-0.5'
+                            )}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })
+                )
+                ) : filteredAssignments.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-stone-400 dark:text-white/40 bg-white/40 dark:bg-white/5 rounded-2xl border border-dashed border-stone-200 dark:border-white/10">
+                    {assignments.length === 0
+                      ? 'Aktif ödev veya proje teslimi bulunmuyor.'
+                      : 'Aramanızla eşleşen ödev veya proje bulunamadı.'}
+                  </div>
+                ) : (
+                  filteredAssignments.map((a) => {
+                    const enabled = a.reminderEnabled && config.enabled;
+                    const catLabel = ASSIGNMENT_CATEGORY_META[a.category]?.label || 'Ödev';
+                    return (
+                      <div
+                        key={a.id}
+                        onClick={() => handleAssignmentReminderToggle(a)}
+                        className={cn(
+                          'p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3',
+                          enabled
+                            ? 'bg-white dark:bg-white/5 border-stone-200/90 dark:border-white/15 shadow-2xs hover:border-[#8a2a43]/50'
+                            : 'bg-stone-100/60 dark:bg-black/20 border-transparent opacity-60 hover:opacity-100'
+                        )}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className={cn(
+                              'w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors',
+                              enabled
+                                ? 'bg-[#8a2a43]/10 dark:bg-[#8a2a43]/25 text-[#8a2a43] dark:text-rose-300'
+                                : 'bg-stone-200 dark:bg-white/10 text-stone-400 dark:text-white/30'
+                            )}
+                          >
+                            {enabled ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-bold text-xs truncate leading-snug text-stone-900 dark:text-white">
+                              {a.title}
+                            </p>
+                            <p className="text-[11px] text-stone-500 dark:text-white/60 truncate mt-0.5 tabular-nums">
+                              <span>{a.courseCode ? `${a.courseCode} · ` : ''}{a.courseName}</span>
+                              <span> · {catLabel} · </span>
+                              <span className="font-semibold text-amber-700 dark:text-amber-400">
+                                {formatAssignmentShortDate(a.dueDate)} {a.dueTime || '23:59'}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+
                         <div
                           className={cn(
                             'w-10 h-5.5 rounded-full transition-colors relative cursor-pointer shrink-0',

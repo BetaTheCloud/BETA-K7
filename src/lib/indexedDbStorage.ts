@@ -93,8 +93,8 @@ async function migrateFromLocalStorage(db: IDBDatabase): Promise<void> {
     const migrated = localStorage.getItem('k7_idb_migrated_v1');
     if (migrated) return;
 
-    // Migrate courses
-    const storedCourses = localStorage.getItem('k7_courses_v1');
+    // Migrate courses (v4 primary, v1 fallback)
+    const storedCourses = localStorage.getItem('k7_schedule_courses_v4') || localStorage.getItem('k7_courses_v1');
     if (storedCourses) {
       const courses = JSON.parse(storedCourses);
       if (Array.isArray(courses)) {
@@ -102,8 +102,8 @@ async function migrateFromLocalStorage(db: IDBDatabase): Promise<void> {
       }
     }
 
-    // Migrate exams
-    const storedExams = localStorage.getItem('k7_exams_v1');
+    // Migrate exams (v4 primary, v1 fallback)
+    const storedExams = localStorage.getItem('k7_schedule_exams_v4') || localStorage.getItem('k7_exams_v1');
     if (storedExams) {
       const exams = JSON.parse(storedExams);
       if (Array.isArray(exams)) {
@@ -162,7 +162,15 @@ export async function forceSyncAllToIndexedDb(): Promise<{
   let gpaCount = 0;
 
   try {
-    const rawCourses = localStorage.getItem('k7_courses_v1');
+    await Promise.all([
+      idbClearStore('courses'),
+      idbClearStore('exams'),
+      idbClearStore('notes'),
+      idbClearStore('attendance'),
+      idbClearStore('gpa_courses'),
+    ]);
+
+    const rawCourses = localStorage.getItem('k7_schedule_courses_v4') || localStorage.getItem('k7_courses_v1');
     if (rawCourses) {
       const list = JSON.parse(rawCourses);
       if (Array.isArray(list)) {
@@ -171,7 +179,7 @@ export async function forceSyncAllToIndexedDb(): Promise<{
       }
     }
 
-    const rawExams = localStorage.getItem('k7_exams_v1');
+    const rawExams = localStorage.getItem('k7_schedule_exams_v4') || localStorage.getItem('k7_exams_v1');
     if (rawExams) {
       const list = JSON.parse(rawExams);
       if (Array.isArray(list)) {
@@ -335,11 +343,29 @@ export async function getStorageQuotaInfo(): Promise<StorageQuotaInfo> {
     }
   }
 
-  // Count items
-  const courses = await idbGetAll('courses');
-  const exams = await idbGetAll('exams');
-  const notes = await idbGetAll('notes');
-  const attendance = await idbGetAll('attendance');
+  // Count items from IndexedDB and active localStorage truth so counts stay accurate immediately
+  const [courses, exams, notes, attendance] = await Promise.all([
+    idbGetAll('courses'),
+    idbGetAll('exams'),
+    idbGetAll('notes'),
+    idbGetAll('attendance'),
+  ]);
+
+  const readLsCount = (key: string): number => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.length;
+      if (parsed && typeof parsed === 'object') return Object.keys(parsed).length;
+    } catch {}
+    return 0;
+  };
+
+  const courseCount = readLsCount('k7_schedule_courses_v4') || courses.length;
+  const examCount = readLsCount('k7_schedule_exams_v4') || exams.length;
+  const noteCount = readLsCount('k7_course_notes_v1') || notes.length;
+  const attendanceCount = readLsCount('k7_attendance_v1') || attendance.length;
 
   const usagePercentage = quotaBytes > 0 ? (usageBytes / quotaBytes) * 100 : 0;
 
@@ -349,10 +375,10 @@ export async function getStorageQuotaInfo(): Promise<StorageQuotaInfo> {
     usageFormatted: formatBytes(usageBytes),
     quotaFormatted: formatBytes(quotaBytes || 1024 * 1024 * 1024), // default fallback 1 GB
     usagePercentage: Number(usagePercentage.toFixed(2)),
-    courseCount: courses.length,
-    examCount: exams.length,
-    noteCount: notes.length,
-    attendanceCount: attendance.length,
+    courseCount,
+    examCount,
+    noteCount,
+    attendanceCount,
     isIndexedDbSupported
   };
 }

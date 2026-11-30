@@ -256,8 +256,49 @@ export function getNotesForCourse(courseIdOrName: string): CourseNoteItem[] {
   );
 }
 
+const MANUAL_COMPLETED_STORAGE_KEY = 'k7_manual_completed_courses_v1';
+
+function getTodayLocalDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getManuallyCompletedCourseIdsToday(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(MANUAL_COMPLETED_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.date === getTodayLocalDateKey() && Array.isArray(parsed.courseIds)) {
+      return parsed.courseIds;
+    }
+  } catch (err) {
+    console.warn('Error reading manual completed courses:', err);
+  }
+  return [];
+}
+
+export function markCourseCompletedToday(courseId: string): void {
+  if (typeof window === 'undefined' || !courseId) return;
+  try {
+    const todayKey = getTodayLocalDateKey();
+    const existing = getManuallyCompletedCourseIdsToday();
+    const nextIds = existing.includes(courseId) ? existing : [...existing, courseId];
+    localStorage.setItem(
+      MANUAL_COMPLETED_STORAGE_KEY,
+      JSON.stringify({ date: todayKey, courseIds: nextIds })
+    );
+    window.dispatchEvent(new CustomEvent(COURSE_NOTES_CHANGED_EVENT));
+  } catch (err) {
+    console.warn('Error saving manual completed course:', err);
+  }
+}
+
 /**
- * Checks whether a given course has finished today based on day of week and endTime.
+ * Checks whether a given course has finished today based on day of week, manual completion, or endTime.
  */
 export function isCourseCompletedToday(course: CourseItem): boolean {
   if (!course || !course.day) return false;
@@ -266,6 +307,10 @@ export function isCourseCompletedToday(course: CourseItem): boolean {
 
   if (course.day !== currentDayName) {
     return false;
+  }
+
+  if (getManuallyCompletedCourseIdsToday().includes(course.id)) {
+    return true;
   }
 
   // Parse course endTime: e.g. "10:15" or "10.15"

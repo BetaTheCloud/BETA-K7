@@ -16,7 +16,6 @@ import {
   Download,
   FileDown,
   Image as ImageIcon,
-  Sparkles,
   X,
   Copy,
   CheckCheck,
@@ -35,7 +34,7 @@ import {
   Database,
   BookOpen,
   GraduationCap
-} from 'lucide-react';
+} from './icons/AdaptiveIcon';
 import { cn } from '../lib/utils';
 
 interface ThemedToastProps {
@@ -187,7 +186,7 @@ export function ThemedToastItem({ toast: t }: ThemedToastProps) {
         badgeText = 'YAZI TİPİ & TİPOGRAFİ';
         avatarGradient = 'from-[#8a2a43] via-[#a33250] to-[#b83a5c]';
         progressGradient = 'from-[#8a2a43] via-[#b83a5c] to-amber-400';
-        badgeColorClass = 'text-[#8a2a43] dark:text-[#f4a261]';
+        badgeColorClass = 'text-[#8a2a43] dark:text-[#ff577f]';
         iconElement = <Type className="w-5 h-5 text-white" strokeWidth={2.3} />;
         subtitleText = 'Uygulama genelindeki metin ailesi güncellendi.';
         break;
@@ -233,7 +232,7 @@ export function ThemedToastItem({ toast: t }: ThemedToastProps) {
         badgeText = 'BİLDİRİM & HATIRLATICI';
         avatarGradient = 'from-[#8a2a43] via-[#b83a5c] to-[#e76f51]';
         progressGradient = 'from-[#8a2a43] via-[#e76f51] to-amber-400';
-        badgeColorClass = 'text-[#8a2a43] dark:text-[#f4a261]';
+        badgeColorClass = 'text-[#8a2a43] dark:text-[#ff577f]';
         iconElement = <BellRing className="w-5 h-5 text-white" strokeWidth={2.2} />;
         break;
 
@@ -241,7 +240,7 @@ export function ThemedToastItem({ toast: t }: ThemedToastProps) {
         badgeText = 'GALERİ & MEDYA';
         avatarGradient = 'from-[#8a2a43] via-[#a33250] to-[#e76f51]';
         progressGradient = 'from-[#8a2a43] via-[#e76f51] to-amber-500';
-        badgeColorClass = 'text-[#8a2a43] dark:text-[#f4a261]';
+        badgeColorClass = 'text-[#8a2a43] dark:text-[#ff577f]';
         iconElement = <ImageIcon className="w-5 h-5 text-white" strokeWidth={2.2} />;
         subtitleText = 'Cihazınızın fotoğraf galerisinde görüntülenebilir.';
         break;
@@ -275,7 +274,7 @@ export function ThemedToastItem({ toast: t }: ThemedToastProps) {
         badgeText = 'DERS & SINAV TAKVİMİ';
         avatarGradient = 'from-[#8a2a43] via-[#9e324f] to-[#e76f51]';
         progressGradient = 'from-[#8a2a43] via-[#e76f51] to-amber-400';
-        badgeColorClass = 'text-[#8a2a43] dark:text-[#f4a261]';
+        badgeColorClass = 'text-[#8a2a43] dark:text-[#ff577f]';
         iconElement = <CalendarDays className="w-5 h-5 text-white" strokeWidth={2.2} />;
         break;
 

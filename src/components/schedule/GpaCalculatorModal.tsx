@@ -17,12 +17,11 @@ import {
   Plus,
   Trash2,
   RotateCcw,
-  Sparkles,
   Check,
   TrendingUp,
   BookOpen,
   Info
-} from 'lucide-react';
+} from '../icons/AdaptiveIcon';
 import { CourseItem, GpaCourseItem } from '../../types/schedule';
 import {
   K7_LETTER_GRADE_SCALE,
@@ -43,14 +42,18 @@ interface GpaCalculatorModalProps {
   isOpen: boolean;
   onClose: () => void;
   courses: CourseItem[];
+  initialTab?: 'simulator' | 'gpa';
+  onNavigateBologna?: () => void;
 }
 
 export default function GpaCalculatorModal({
   isOpen,
   onClose,
-  courses
+  courses,
+  initialTab = 'simulator',
+  onNavigateBologna
 }: GpaCalculatorModalProps) {
-  const [activeTab, setActiveTab] = useState<'simulator' | 'gpa'>('simulator');
+  const [activeTab, setActiveTab] = useState<'simulator' | 'gpa'>(initialTab);
 
   // Simulator tab state
   const [vizeScore, setVizeScore] = useState<number>(65);
@@ -62,12 +65,16 @@ export default function GpaCalculatorModal({
   const [gpaCourses, setGpaCourses] = useState<GpaCourseItem[]>([]);
   const [prevGpa, setPrevGpa] = useState<string>('');
   const [prevCredits, setPrevCredits] = useState<string>('');
+  const [confirmingReset, setConfirmingReset] = useState<boolean>(false);
 
   useModalScrollLock(isOpen);
 
-  // Load initial courses
+  // Load initial courses & respect requested tab
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+    setActiveTab(initialTab);
+    setConfirmingReset(false);
+    const loadGpa = () => {
       const stored = getStoredGpaCourses();
       if (stored.length > 0) {
         setGpaCourses(stored);
@@ -75,8 +82,11 @@ export default function GpaCalculatorModal({
         const synced = syncGpaCoursesFromSchedule(courses);
         setGpaCourses(synced);
       }
-    }
-  }, [isOpen, courses]);
+    };
+    loadGpa();
+    window.addEventListener(GPA_CHANGED_EVENT, loadGpa);
+    return () => window.removeEventListener(GPA_CHANGED_EVENT, loadGpa);
+  }, [isOpen, courses, initialTab]);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
@@ -130,17 +140,16 @@ export default function GpaCalculatorModal({
   };
 
   const handleResetScores = () => {
-    if (window.confirm('Tüm girilen notlar sıfırlansın mı?')) {
-      const reset = gpaCourses.map((c) => ({
-        ...c,
-        vize: null,
-        final: null,
-        letterGrade: undefined
-      }));
-      setGpaCourses(reset);
-      saveStoredGpaCourses(reset);
-      toast.success('Notlar temizlendi.');
-    }
+    const reset = gpaCourses.map((c) => ({
+      ...c,
+      vize: null,
+      final: null,
+      letterGrade: undefined
+    }));
+    setGpaCourses(reset);
+    saveStoredGpaCourses(reset);
+    setConfirmingReset(false);
+    toast.success('Notlar temizlendi.');
   };
 
   return createPortal(
@@ -193,10 +202,13 @@ export default function GpaCalculatorModal({
           <div className="px-5 py-2.5 bg-stone-100/90 dark:bg-white/5 border-b border-stone-200/70 dark:border-white/10 flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setActiveTab('simulator')}
+              onClick={() => {
+                setActiveTab('simulator');
+                setConfirmingReset(false);
+              }}
               className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'simulator'
-                  ? 'bg-white dark:bg-white/10 text-[#8a2a43] dark:text-[#f4a261] shadow-xs border border-stone-200/80 dark:border-white/10'
+                  ? 'bg-white dark:bg-white/10 text-[#8a2a43] dark:text-[#ff577f] shadow-xs border border-stone-200/80 dark:border-white/10'
                   : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
               }`}
             >
@@ -209,7 +221,7 @@ export default function GpaCalculatorModal({
               onClick={() => setActiveTab('gpa')}
               className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'gpa'
-                  ? 'bg-white dark:bg-white/10 text-[#8a2a43] dark:text-[#f4a261] shadow-xs border border-stone-200/80 dark:border-white/10'
+                  ? 'bg-white dark:bg-white/10 text-[#8a2a43] dark:text-[#ff577f] shadow-xs border border-stone-200/80 dark:border-white/10'
                   : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
               }`}
             >
@@ -422,16 +434,27 @@ export default function GpaCalculatorModal({
                 </div>
 
                 {/* Course List Actions Bar */}
-                <div className="flex items-center justify-between pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <span className="font-bold text-stone-700 dark:text-stone-300">
                     Dönem Dersleri ({gpaCourses.length})
                   </span>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {onNavigateBologna && (
+                      <button
+                        type="button"
+                        onClick={onNavigateBologna}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-500/25 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                      >
+                        <BookOpen className="w-3 h-3" />
+                        <span>Bologna&apos;dan Aktar</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={handleSyncFromSchedule}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-white/10 dark:hover:bg-white/15 text-stone-700 dark:text-stone-200 text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-white/10 dark:hover:bg-white/15 text-stone-700 dark:text-stone-200 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>Programdan Çek</span>
@@ -440,7 +463,7 @@ export default function GpaCalculatorModal({
                     <button
                       type="button"
                       onClick={handleAddCustomCourse}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#8a2a43] hover:bg-[#722237] text-white text-xs font-bold cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#8a2a43] hover:bg-[#722237] text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Ders Ekle</span>
@@ -475,7 +498,7 @@ export default function GpaCalculatorModal({
                           <select
                             value={c.credits}
                             onChange={(e) => handleUpdateCourse(c.id, { credits: parseInt(e.target.value, 10) || 1 })}
-                            className="px-2 py-1 rounded-lg border border-stone-200 dark:border-white/10 bg-stone-50 dark:bg-stone-800 font-bold"
+                            className="px-2 py-1 rounded-lg border border-stone-200 dark:border-white/10 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-white font-bold [color-scheme:light] dark:[color-scheme:dark]"
                           >
                             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((cr) => (
                               <option key={cr} value={cr}>
@@ -555,22 +578,44 @@ export default function GpaCalculatorModal({
           </div>
 
           {/* Footer */}
-          <div className="p-4 sm:p-5 border-t border-stone-200/80 dark:border-white/10 bg-stone-50/70 dark:bg-white/5 flex items-center justify-between text-xs text-stone-500 shrink-0">
+          <div className="p-4 sm:p-5 border-t border-stone-200/80 dark:border-white/10 bg-stone-50/70 dark:bg-white/5 flex flex-wrap items-center justify-between gap-2.5 text-xs text-stone-500 shrink-0">
             {activeTab === 'gpa' && (
-              <button
-                type="button"
-                onClick={handleResetScores}
-                className="text-stone-400 hover:text-rose-600 transition-colors cursor-pointer text-xs flex items-center gap-1"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>Notları Sıfırla</span>
-              </button>
+              confirmingReset ? (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    Tüm notlar sıfırlansın mı?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleResetScores}
+                    className="min-h-[36px] px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition-colors cursor-pointer"
+                  >
+                    Evet, Sıfırla
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingReset(false)}
+                    className="min-h-[36px] px-3 py-1.5 rounded-xl bg-stone-200/80 hover:bg-stone-300 dark:bg-white/10 dark:hover:bg-white/15 text-stone-700 dark:text-stone-200 font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    Vazgeç
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingReset(true)}
+                  className="min-h-[36px] text-stone-500 dark:text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer text-xs flex items-center gap-1.5 px-2 py-1 rounded-lg"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Notları Sıfırla</span>
+                </button>
+              )
             )}
 
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2 bg-[#8a2a43] hover:bg-[#722237] text-white rounded-xl font-bold transition-all active:scale-95 cursor-pointer ml-auto"
+              className="min-h-[40px] px-5 py-2 bg-[#8a2a43] hover:bg-[#722237] text-white rounded-xl font-bold transition-all active:scale-95 cursor-pointer ml-auto"
             >
               Tamam
             </button>

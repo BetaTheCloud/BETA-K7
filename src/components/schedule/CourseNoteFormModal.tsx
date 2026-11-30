@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, BookOpen, Calendar, Clock, MapPin, User, Save, FileText, CheckCircle2 } from 'lucide-react';
+import { X, BookOpen, Calendar, Clock, MapPin, User, Save, FileText, CheckCircle2 } from '../icons/AdaptiveIcon';
 import { CourseItem, CourseNoteItem } from '../../types/schedule';
 import { saveCourseNote } from '../../lib/scheduleNotesStorage';
 import { useModalScrollLock } from '../../lib/scrollLock';
@@ -162,7 +162,7 @@ export default function CourseNoteFormModal({
           {/* Header */}
           <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[#e6e2d6] dark:border-white/10 bg-[#f4f1ea] dark:bg-[#264653]/60">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#f4a261] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#ff577f] flex items-center justify-center">
                 <FileText className="w-5 h-5" />
               </div>
               <div>
@@ -194,7 +194,7 @@ export default function CourseNoteFormModal({
                 value={selectedCourseId}
                 onChange={(e) => setSelectedCourseId(e.target.value)}
                 disabled={!!initialNote}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/15 text-stone-900 dark:text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#8a2a43]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/15 text-stone-900 dark:text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#8a2a43] [color-scheme:light] dark:[color-scheme:dark]"
               >
                 {courses.map((course) => (
                   <option key={course.id} value={course.id}>
@@ -259,7 +259,7 @@ export default function CourseNoteFormModal({
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-stone-600 dark:text-stone-300">
                   {activeCourse.instructor && (
                     <span className="flex items-center gap-1">
-                      <User className="w-3.5 h-3.5 text-[#8a2a43] dark:text-[#f4a261]" />
+                      <User className="w-3.5 h-3.5 text-[#8a2a43] dark:text-[#ff577f]" />
                       {activeCourse.instructor}
                     </span>
                   )}
@@ -300,7 +300,7 @@ export default function CourseNoteFormModal({
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/15 text-stone-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#8a2a43]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/15 text-stone-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#8a2a43] [color-scheme:light] dark:[color-scheme:dark]"
                 />
               </div>
             </div>

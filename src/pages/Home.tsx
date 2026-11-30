@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   getAnnouncements,
@@ -15,7 +15,8 @@ import {
   FALLBACK_ANNOUNCEMENTS,
   FALLBACK_NEWS,
   FALLBACK_EVENTS,
-  FALLBACK_MENU
+  FALLBACK_MENU,
+  FALLBACK_CALENDAR_ITEMS
 } from '../mockData';
 import { Announcement, MenuItem, CampusEvent, CalendarEvent } from '../types';
 import {
@@ -47,15 +48,18 @@ import {
   Hotel,
   Landmark,
   CalendarClock,
-  AlertCircle
-} from 'lucide-react';
+  AlertCircle,
+  AdaptiveIcon
+} from '../components/icons/AdaptiveIcon';
 import { Link, useNavigate } from 'react-router-dom';
-import DetailModal, { DetailModalItem } from '../components/DetailModal';
+import type { DetailModalItem } from '../components/DetailModal';
 import WeatherWidget from '../components/WeatherWidget';
-import WeatherBackground from '../components/WeatherBackground';
+
+const DetailModal = lazy(() => import('../components/DetailModal'));
 import PullToRefresh from '../components/PullToRefresh';
 import TodayScheduleWidget from '../components/TodayScheduleWidget';
 import SectionHeader from '../components/SectionHeader';
+import { CALENDAR_SOURCE_CHANGED_EVENT } from '../lib/calendarSourceStorage';
 import { getAcademicSummaryEvents } from '../utils/calendarHelpers';
 import {
   getHomeWidgetConfigs,
@@ -73,7 +77,7 @@ import {
   getQuickServicesConfigs,
   QUICK_SERVICES_CHANGED_EVENT
 } from '../lib/quickServicesStorage';
-import { parseDateToTimestamp, getTodayMenuInfo, TodayMenuInfo, cleanDuplicateTitle } from '../lib/utils';
+import { parseDateToTimestamp, getTodayMenuInfo, TodayMenuInfo, cleanDuplicateTitle, formatTurkishDate } from '../lib/utils';
 import { getPinnedUnit } from '../lib/pinnedStorage';
 import toast from 'react-hot-toast';
 
@@ -102,19 +106,10 @@ export default function Home() {
     return getTodayMenuInfo(menuList);
   });
 
-  const [weatherInfo, setWeatherInfo] = useState<{ code: number; isDay: number } | null>(null);
-
   // Widget Customization State
   const [widgetConfigs, setWidgetConfigs] = useState<WidgetConfig[]>(() => getHomeWidgetConfigs());
   const [quickServices, setQuickServices] = useState<QuickServiceConfig[]>(() => getQuickServicesConfigs());
   const [inlineEditMode, setInlineEditMode] = useState(false);
-
-  const handleWeatherChange = useCallback((code: number, isDay: number) => {
-    setWeatherInfo((prev) => {
-      if (prev && prev.code === code && prev.isDay === isDay) return prev;
-      return { code, isDay };
-    });
-  }, []);
 
   // Modal State
   const [selectedItem, setSelectedItem] = useState<DetailModalItem | null>(null);
@@ -167,11 +162,22 @@ export default function Home() {
     const onGlobalRefresh = () => {
       loadDashboardData();
     };
+    const onCalendarSourceChange = async () => {
+      try {
+        const calendarData = await getCalendarEvents(false);
+        if (isMounted && calendarData?.length) {
+          setCalendarEvents(calendarData);
+        }
+      } catch {}
+    };
+
     window.addEventListener('k7_force_refreshed', onGlobalRefresh);
+    window.addEventListener(CALENDAR_SOURCE_CHANGED_EVENT, onCalendarSourceChange);
 
     return () => {
       isMounted = false;
       window.removeEventListener('k7_force_refreshed', onGlobalRefresh);
+      window.removeEventListener(CALENDAR_SOURCE_CHANGED_EVENT, onCalendarSourceChange);
     };
   }, []);
 
@@ -323,14 +329,7 @@ export default function Home() {
 
   // Academic highlight items (shows ongoing process first, followed by upcoming milestones)
   const academicSummary = useMemo(() => {
-    const list = calendarEvents.length > 0 ? calendarEvents : [
-      { id: 'g8', title: 'Güz Yarıyılı Derslerinin Başlaması ve Sona Ermesi', date: '2026-09-14', endDate: '2026-12-25', term: 'Güz Yarıyılı', type: 'other' as const },
-      { id: 't1', title: 'Cumhuriyet Bayramı', date: '2026-10-29', term: 'Resmi Tatiller', type: 'holiday' as const },
-      { id: 'g9', title: 'Güz Yarıyılı Ara Sınavları (Vize)', date: '2026-10-31', endDate: '2026-11-08', term: 'Güz Yarıyılı', type: 'exam' as const },
-      { id: 'g10', title: 'Yarıyıl Sonu Sınavları (Final)', date: '2026-12-26', endDate: '2027-01-03', term: 'Güz Yarıyılı', type: 'exam' as const },
-      { id: 't2', title: 'Yılbaşı Tatili', date: '2027-01-01', term: 'Resmi Tatiller', type: 'holiday' as const },
-      { id: 'g11', title: 'Bütünleme Sınavları', date: '2027-01-11', endDate: '2027-01-15', term: 'Güz Yarıyılı', type: 'exam' as const }
-    ];
+    const list = calendarEvents.length > 0 ? calendarEvents : FALLBACK_CALENDAR_ITEMS;
     return getAcademicSummaryEvents(list, 3);
   }, [calendarEvents]);
 
@@ -388,26 +387,7 @@ export default function Home() {
         return (
           <div key={widget.id} className="relative">
             {inlineHeader}
-            <section className="bg-[#264653] rounded-2xl p-4 sm:p-5 text-white flex flex-col sm:flex-row items-center justify-between gap-4 border border-stone-800/80 shadow-md overflow-hidden relative">
-              {weatherInfo ? (
-                <WeatherBackground weatherCode={weatherInfo.code} isDay={weatherInfo.isDay} />
-              ) : (
-                <>
-                  <div className="absolute -top-16 -right-16 w-32 h-32 bg-rose-600/15 rounded-full blur-2xl mix-blend-screen pointer-events-none"></div>
-                  <div className="absolute -bottom-16 -left-16 w-32 h-32 bg-red-700/10 rounded-full blur-2xl mix-blend-screen pointer-events-none"></div>
-                </>
-              )}
-
-              <div className="z-10 text-center sm:text-left flex-1 min-w-0">
-                <h2 className="text-xl sm:text-2xl font-display font-bold text-transparent bg-clip-text bg-gradient-to-r from-white to-amber-200 tracking-tight truncate drop-shadow-md">
-                  Kilis 7 Aralık Üniversitesi
-                </h2>
-              </div>
-
-              <div className="z-10 w-full sm:w-auto flex justify-center shrink-0">
-                <WeatherWidget onWeatherChange={handleWeatherChange} />
-              </div>
-            </section>
+            <WeatherWidget variant="hero" />
           </div>
         );
 
@@ -434,83 +414,7 @@ export default function Home() {
         const visibleServices = quickServices.filter((s) => s.visible);
 
         const getQuickIcon = (iconName: string) => {
-          const props = { className: 'w-5 h-5' };
-          switch (iconName) {
-            case 'GraduationCap': return <GraduationCap {...props} />;
-            case 'Users': return <Users {...props} />;
-            case 'Calendar': return <Calendar {...props} />;
-            case 'MapPin': return <MapPin {...props} />;
-            case 'Trophy': return <Trophy {...props} />;
-            case 'ChefHat': return <ChefHat {...props} />;
-            case 'FileText': return <FileText {...props} />;
-            case 'BookOpen': return <BookOpen {...props} />;
-            case 'Bus': return <Bus {...props} />;
-            case 'Hotel': return <Hotel {...props} />;
-            case 'Landmark': return <Landmark {...props} />;
-            case 'CalendarClock': return <CalendarClock {...props} />;
-            case 'PhoneCall': return <PhoneCall {...props} />;
-            default: return <LayoutGrid {...props} />;
-          }
-        };
-
-        const getColorClasses = (colorName: string) => {
-          switch (colorName) {
-            case 'emerald':
-              return {
-                bg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-                border: 'hover:border-emerald-500/50'
-              };
-            case 'rose':
-              return {
-                bg: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
-                border: 'hover:border-rose-500/50'
-              };
-            case 'red':
-              return {
-                bg: 'bg-red-500/10 text-red-600 dark:text-red-400',
-                border: 'hover:border-red-500/50'
-              };
-            case 'green':
-              return {
-                bg: 'bg-green-500/10 text-green-600 dark:text-green-400',
-                border: 'hover:border-green-500/50'
-              };
-            case 'orange':
-              return {
-                bg: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
-                border: 'hover:border-orange-500/50'
-              };
-            case 'indigo':
-              return {
-                bg: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400',
-                border: 'hover:border-indigo-500/50'
-              };
-            case 'blue':
-              return {
-                bg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
-                border: 'hover:border-blue-500/50'
-              };
-            case 'cyan':
-              return {
-                bg: 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400',
-                border: 'hover:border-cyan-500/50'
-              };
-            case 'purple':
-              return {
-                bg: 'bg-purple-500/10 text-purple-600 dark:text-purple-400',
-                border: 'hover:border-purple-500/50'
-              };
-            case 'teal':
-              return {
-                bg: 'bg-teal-500/10 text-teal-600 dark:text-teal-400',
-                border: 'hover:border-teal-500/50'
-              };
-            default:
-              return {
-                bg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-                border: 'hover:border-amber-500/50'
-              };
-          }
+          return <AdaptiveIcon name={iconName} className="w-5 h-5 text-[var(--brand-active-text)]" />;
         };
 
         return (
@@ -537,15 +441,13 @@ export default function Home() {
 
               <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 sm:gap-2.5">
                 {visibleServices.map((service) => {
-                  const colors = getColorClasses(service.colorName);
-
                   return (
                     <Link
                       key={service.id}
-                      to={service.to || '/schedule'}
-                      className={`group flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-2xl bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 ${colors.border} hover:shadow-md transition-all active:scale-95`}
+                      to={service.to || '/campus'}
+                      className="group flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-2xl bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 hover:border-[var(--brand-soft-border)] hover:shadow-xs hover:bg-[#f4f1ea]/60 dark:hover:bg-white/5 transition-all active:scale-95"
                     >
-                      <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${colors.bg} flex items-center justify-center group-hover:scale-110 transition-transform mb-1.5 sm:mb-2`}>
+                      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[var(--brand-active-bg)] text-[var(--brand-active-text)] flex items-center justify-center group-hover:scale-105 group-hover:shadow-md transition-all mb-1.5 sm:mb-2 shadow-sm">
                         {getQuickIcon(service.iconName)}
                       </div>
                       <span className="text-[11px] sm:text-xs font-semibold text-stone-800 dark:text-white text-center leading-tight truncate max-w-full">
@@ -570,7 +472,7 @@ export default function Home() {
             <section className="space-y-4">
               <SectionHeader
                 icon={ChefHat}
-                theme="brand"
+                theme="amber"
                 title="Yemek Menüsü"
                 subtitle="Günün 4 Çeşit Sıcak Öğle Yemeği Menüsü"
                 action={{
@@ -609,41 +511,45 @@ export default function Home() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div className="p-3 rounded-xl bg-[var(--brand-primary)]/10 dark:bg-[var(--brand-primary)]/15 border border-[var(--brand-primary)]/25">
-                      <div className="text-[10px] uppercase font-bold text-[var(--brand-primary)] dark:text-[var(--brand-accent)] tracking-wider mb-1">
-                        1. Ana Yemek
+                  <div className="divide-y divide-[#e6e2d6]/70 dark:divide-white/10">
+                    <div className="py-2.5 sm:py-3 flex items-baseline justify-between gap-4">
+                      <div className="flex items-baseline gap-3 min-w-0">
+                        <span className="font-mono text-xs font-bold text-[#8a2a43] dark:text-[#f4a261] tabular-nums shrink-0">01</span>
+                        <span className="font-display font-bold text-base sm:text-lg text-stone-900 dark:text-white truncate">
+                          {todayMenuInfo.menu.mainDish}
+                        </span>
                       </div>
-                      <div className="font-display font-bold text-base sm:text-lg text-stone-900 dark:text-white">
-                        {todayMenuInfo.menu.mainDish}
-                      </div>
+                      <span className="text-xs text-stone-400 dark:text-white/40 shrink-0 font-medium">Ana Yemek</span>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-stone-50 dark:bg-white/5 border border-stone-200/60 dark:border-white/10">
-                      <div className="text-[10px] uppercase font-bold text-stone-500 dark:text-white/50 tracking-wider mb-1">
-                        2. Yardımcı Yemek
+                    <div className="py-2.5 sm:py-3 flex items-baseline justify-between gap-4">
+                      <div className="flex items-baseline gap-3 min-w-0">
+                        <span className="font-mono text-xs font-bold text-stone-400 dark:text-white/40 tabular-nums shrink-0">02</span>
+                        <span className="font-semibold text-sm sm:text-base text-stone-800 dark:text-white/90 truncate">
+                          {todayMenuInfo.menu.sideDish}
+                        </span>
                       </div>
-                      <div className="font-semibold text-sm sm:text-base text-stone-800 dark:text-white/90">
-                        {todayMenuInfo.menu.sideDish}
-                      </div>
+                      <span className="text-xs text-stone-400 dark:text-white/40 shrink-0 font-medium">Yardımcı Yemek</span>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-stone-50 dark:bg-white/5 border border-stone-200/60 dark:border-white/10">
-                      <div className="text-[10px] uppercase font-bold text-stone-500 dark:text-white/50 tracking-wider mb-1">
-                        3. Çorba
+                    <div className="py-2.5 sm:py-3 flex items-baseline justify-between gap-4">
+                      <div className="flex items-baseline gap-3 min-w-0">
+                        <span className="font-mono text-xs font-bold text-stone-400 dark:text-white/40 tabular-nums shrink-0">03</span>
+                        <span className="font-semibold text-sm sm:text-base text-stone-800 dark:text-white/90 truncate">
+                          {todayMenuInfo.menu.soup}
+                        </span>
                       </div>
-                      <div className="font-semibold text-sm sm:text-base text-stone-800 dark:text-white/90">
-                        {todayMenuInfo.menu.soup}
-                      </div>
+                      <span className="text-xs text-stone-400 dark:text-white/40 shrink-0 font-medium">Çorba</span>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-stone-50 dark:bg-white/5 border border-stone-200/60 dark:border-white/10">
-                      <div className="text-[10px] uppercase font-bold text-stone-500 dark:text-white/50 tracking-wider mb-1">
-                        4. Tatlı / Meyve / İçecek
+                    <div className="py-2.5 sm:py-3 flex items-baseline justify-between gap-4">
+                      <div className="flex items-baseline gap-3 min-w-0">
+                        <span className="font-mono text-xs font-bold text-stone-400 dark:text-white/40 tabular-nums shrink-0">04</span>
+                        <span className="font-semibold text-sm sm:text-base text-stone-800 dark:text-white/90 truncate">
+                          {todayMenuInfo.menu.dessertOrFruit}
+                        </span>
                       </div>
-                      <div className="font-semibold text-sm sm:text-base text-stone-800 dark:text-white/90">
-                        {todayMenuInfo.menu.dessertOrFruit}
-                      </div>
+                      <span className="text-xs text-stone-400 dark:text-white/40 shrink-0 font-medium">Tatlı / Meyve</span>
                     </div>
                   </div>
 
@@ -715,14 +621,17 @@ export default function Home() {
                     }
                     className="w-full text-left block bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 rounded-xl p-4 sm:p-5 hover:bg-[#f4f1ea] dark:hover:bg-white/10 hover:border-amber-500/40 hover:shadow-xs transition-all focus:outline-none cursor-pointer"
                   >
-                    <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                    <div className="flex items-center gap-2 mb-1.5 text-xs text-stone-500 dark:text-white/60">
+                      <span className="font-bold text-amber-800 dark:text-amber-300">
                         {n.category || 'Haber'}
                       </span>
                       {n.date && !n.date.includes('T') && (
-                        <span className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-stone-400 dark:text-white/50 tabular-nums">
-                          {n.date}
-                        </span>
+                        <>
+                          <span aria-hidden="true" className="opacity-40">·</span>
+                          <span className="tabular-nums font-normal text-stone-400 dark:text-white/50">
+                            {n.date}
+                          </span>
+                        </>
                       )}
                     </div>
                     <h4 className="font-display font-bold text-base sm:text-lg text-stone-900 dark:text-white leading-snug">
@@ -778,14 +687,17 @@ export default function Home() {
                     }
                     className="w-full text-left block bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 rounded-xl p-4 sm:p-5 hover:bg-[#f4f1ea] dark:hover:bg-white/10 hover:border-amber-500/40 hover:shadow-xs transition-all focus:outline-none cursor-pointer"
                   >
-                    <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                    <div className="flex items-center gap-2 mb-1.5 text-xs text-stone-500 dark:text-white/60">
+                      <span className="font-bold text-[#8a2a43] dark:text-[#f4a261]">
                         {announcement.category || 'Duyuru'}
                       </span>
                       {announcement.date && !announcement.date.includes('T') && (
-                        <span className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-stone-400 dark:text-white/50 tabular-nums">
-                          {announcement.date}
-                        </span>
+                        <>
+                          <span aria-hidden="true" className="opacity-40">·</span>
+                          <span className="tabular-nums font-normal text-stone-400 dark:text-white/50">
+                            {announcement.date}
+                          </span>
+                        </>
                       )}
                     </div>
                     <h4 className="font-display font-bold text-base sm:text-lg text-stone-900 dark:text-white leading-snug">
@@ -808,7 +720,7 @@ export default function Home() {
             <section className="space-y-4">
               <SectionHeader
                 icon={Calendar}
-                theme="rose"
+                theme="amber"
                 title="Etkinlikler"
                 subtitle="Kampüs Kültür, Sanat ve Konferansları"
                 action={{
@@ -836,7 +748,7 @@ export default function Home() {
                         imageUrl: ev.img
                       })
                     }
-                    className="w-full text-left block bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 rounded-2xl overflow-hidden hover:shadow-md hover:border-rose-500/40 transition-all focus:outline-none group cursor-pointer"
+                    className="w-full text-left block bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 rounded-2xl overflow-hidden hover:shadow-md hover:border-[#8a2a43]/40 transition-all focus:outline-none group cursor-pointer"
                   >
                     {ev.img && (
                       <div className="h-32 w-full bg-stone-200 dark:bg-stone-800 overflow-hidden relative">
@@ -855,11 +767,11 @@ export default function Home() {
                       </div>
                     )}
                     <div className="p-3.5 sm:p-4 space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#8a2a43] dark:text-[#ff577f]">
                         <Clock className="w-3 h-3" />
-                        <span className="tabular-nums">{ev.date || '02 Ekim 2026'}</span>
+                        <span className="tabular-nums">{ev.date || formatTurkishDate()}</span>
                       </div>
-                      <h4 className="font-display font-bold text-sm sm:text-base text-stone-900 dark:text-white leading-snug line-clamp-2 group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
+                      <h4 className="font-display font-bold text-sm sm:text-base text-stone-900 dark:text-white leading-snug line-clamp-2 group-hover:text-[#8a2a43] dark:group-hover:text-[#ff577f] transition-colors">
                         {cleanDuplicateTitle(ev.title)}
                       </h4>
                     </div>
@@ -879,8 +791,8 @@ export default function Home() {
             {inlineHeader}
             <section className="space-y-3">
               <SectionHeader
-                icon={GraduationCap}
-                theme="purple"
+                icon={CalendarClock}
+                theme="amber"
                 title="Akademik Takvim Özeti"
                 subtitle={
                   academicSummary.hasOngoing
@@ -921,7 +833,7 @@ export default function Home() {
                         to="/calendar"
                         className={`p-4 rounded-2xl flex flex-col justify-between h-full transition-all group relative overflow-hidden ${
                           isOngoing
-                            ? 'bg-gradient-to-br from-emerald-500/[0.08] via-[#fcfbf9] to-[#fcfbf9] dark:from-emerald-500/[0.14] dark:via-[#264653] dark:to-[#264653] border-2 border-emerald-500/40 dark:border-emerald-400/40 shadow-sm hover:border-emerald-500/70 hover:shadow-md'
+                            ? 'bg-gradient-to-br from-amber-500/[0.08] via-[#fcfbf9] to-[#fcfbf9] dark:from-amber-500/[0.14] dark:via-[#264653] dark:to-[#264653] border-2 border-amber-500/40 dark:border-amber-400/40 shadow-sm hover:border-amber-500/70 hover:shadow-md'
                             : isTodayDeadline
                             ? 'bg-gradient-to-br from-rose-500/[0.08] via-[#fcfbf9] to-[#fcfbf9] dark:from-rose-500/[0.14] dark:via-[#264653] dark:to-[#264653] border-2 border-rose-500/40 dark:border-rose-400/40 shadow-sm hover:border-rose-500/70 hover:shadow-md'
                             : 'bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 hover:border-purple-500/50 hover:shadow-md'
@@ -930,11 +842,8 @@ export default function Home() {
                         {/* Header Row: Status badge / Category pill */}
                         <div className="flex items-center justify-between gap-2 mb-2.5">
                           {isOngoing ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
-                              <span className="relative flex h-2 w-2">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                              </span>
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-amber-500/20 text-amber-950 dark:text-amber-200 border border-amber-500/35">
+                              <span className="w-2 h-2 rounded-full bg-amber-500 ring-2 ring-amber-500/25"></span>
                               Devam Eden Süreç
                             </span>
                           ) : isTodayDeadline ? (
@@ -952,7 +861,7 @@ export default function Home() {
                           <span
                             className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full ${
                               isOngoing
-                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                ? 'bg-amber-500/15 text-amber-900 dark:text-amber-300'
                                 : isTodayDeadline
                                 ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300'
                                 : 'bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-white/80'
@@ -967,7 +876,7 @@ export default function Home() {
                           <h4
                             className={`font-semibold text-xs sm:text-sm leading-snug line-clamp-2 transition-colors ${
                               isOngoing
-                                ? 'text-stone-900 dark:text-white font-bold group-hover:text-emerald-700 dark:group-hover:text-emerald-300'
+                                ? 'text-stone-900 dark:text-white font-bold group-hover:text-amber-700 dark:group-hover:text-amber-300'
                                 : 'text-stone-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400'
                             }`}
                           >
@@ -1020,7 +929,7 @@ export default function Home() {
             <section className="space-y-3">
               <SectionHeader
                 icon={PhoneCall}
-                theme="rose"
+                theme="amber"
                 title="Kampüs Acil & Hızlı İletişim"
                 subtitle="7/24 Güvenlik ve Sağlık Destek Hatları"
                 action={{
@@ -1140,11 +1049,15 @@ export default function Home() {
         )}
 
         {/* Detail Modal Component */}
-        <DetailModal
-          isOpen={!!selectedItem}
-          onClose={() => setSelectedItem(null)}
-          item={selectedItem}
-        />
+        {selectedItem && (
+          <Suspense fallback={null}>
+            <DetailModal
+              isOpen={!!selectedItem}
+              onClose={() => setSelectedItem(null)}
+              item={selectedItem}
+            />
+          </Suspense>
+        )}
       </motion.div>
     </PullToRefresh>
   );

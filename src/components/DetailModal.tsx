@@ -2,21 +2,23 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  X,
   ExternalLink,
   Loader2,
   ArrowLeft,
-  Calendar,
-  Building2,
   Paperclip,
-  Download,
-  FileText,
   Image as ImageIcon,
   ZoomIn,
   Copy,
-  Check,
   FileSpreadsheet
-} from 'lucide-react';
+} from './icons/AdaptiveIcon';
+import {
+  X,
+  Calendar,
+  Building2,
+  Download,
+  FileText,
+  Check
+} from './icons/AdaptiveIcon';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { cleanDuplicateTitle, ensureSafeUrl, cn, areImagesEqual, getImageSignature } from '../lib/utils';
 import { getApiUrl, safeFetch } from '../config';
@@ -46,11 +48,31 @@ function cleanDetailContentHtml(
   title?: string,
   baseUrl?: string
 ): string {
-  if (!html || typeof window === 'undefined') return html || '';
+  if (!html || typeof window === 'undefined') return '';
   try {
     const parser = new DOMParser();
     const doc = parser.parseFromString(html, 'text/html');
     const origin = baseUrl ? new URL(baseUrl).origin : window.location.origin;
+
+    // 0. Strip executable, embedded, or form elements and unsafe attributes from external HTML
+    doc.querySelectorAll(
+      'script, style, iframe, object, embed, form, input, textarea, button, select, link, meta, base, svg, math, template, noscript'
+    ).forEach((el) => el.remove());
+
+    doc.body.querySelectorAll('*').forEach((el) => {
+      for (const attr of Array.from(el.attributes)) {
+        const name = attr.name.toLowerCase();
+        const val = attr.value.trim();
+        if (name.startsWith('on') || name === 'srcdoc') {
+          el.removeAttribute(attr.name);
+        } else if (
+          (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action' || name === 'formaction') &&
+          /^(?:javascript|vbscript|data):/i.test(val.replace(/[\u0000-\u0020]+/g, ''))
+        ) {
+          el.removeAttribute(attr.name);
+        }
+      }
+    });
 
     // 1. Remove raw file attachment boxes since they are displayed in the structured section
     doc.querySelectorAll('#files, .course-list-table, .courses-list, .flat-all-course, .announcement-attached-documents').forEach((el) => el.remove());
@@ -188,14 +210,14 @@ function cleanDetailContentHtml(
     });
 
     const rawText = (doc.body.textContent || '').replace(/\u00a0/g, ' ').trim();
-    const hasMedia = doc.querySelectorAll('img, table, iframe, a').length > 0;
+    const hasMedia = doc.querySelectorAll('img, table, a').length > 0;
     if (!rawText && !hasMedia) {
       return '';
     }
 
     return doc.body.innerHTML;
   } catch {
-    return html || '';
+    return '';
   }
 }
 
@@ -570,7 +592,7 @@ export default function DetailModal({ isOpen, onClose, item, url, title }: Detai
               }
 
               // Filter out duplicate image attachments that are already shown as cover/gallery images
-              const nonDuplicateAttachments = currentAttachments.filter((att) => {
+              const nonDuplicateAttachments = currentAttachments.filter((att: any) => {
                 if (!att || !att.url) return false;
                 const ext = (att.extension || '').toUpperCase();
                 const isImg = ['JPG', 'JPEG', 'PNG', 'WEBP', 'GIF', 'AVIF'].includes(ext);

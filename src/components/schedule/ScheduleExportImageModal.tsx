@@ -4,7 +4,7 @@
  * Kilis 7 Aralık Üniversitesi - Ders Programı Görsel İhracı (PNG & Story) Modalı
  */
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -17,7 +17,7 @@ import {
   Check,
   Calendar,
   Layers
-} from 'lucide-react';
+} from '../icons/AdaptiveIcon';
 import { CourseItem } from '../../types/schedule';
 import {
   ScheduleImageFormat,
@@ -43,12 +43,22 @@ export default function ScheduleExportImageModal({
   const [selectedFormat, setSelectedFormat] = useState<ScheduleImageFormat>('story');
   const [isExporting, setIsExporting] = useState(false);
 
+  const gradeCourses = useMemo(() => {
+    const activeG = activeGrade > 0 ? activeGrade : 1;
+    const filtered = courses.filter((c) => {
+      if (!c.isEnrolled) return false;
+      if (activeGrade !== 0 && c.grade !== activeG && c.grade !== 0) return false;
+      return true;
+    });
+    return filtered.length > 0 ? filtered : courses.filter((c) => c.isEnrolled);
+  }, [courses, activeGrade]);
+
+  const enrolledCount = gradeCourses.length;
+  const gradeLabel = activeGrade === 0 ? 'Ortak / Seçmeli' : `${activeGrade}. Sınıf`;
+
   useModalScrollLock(isOpen);
 
   if (!isOpen || typeof document === 'undefined') return null;
-
-  const enrolledCount = courses.filter((c) => c.isEnrolled).length;
-  const gradeLabel = activeGrade === 0 ? 'Ortak / Seçmeli' : `${activeGrade}. Sınıf`;
 
   const handleDownload = async () => {
     if (enrolledCount === 0) {
@@ -59,11 +69,11 @@ export default function ScheduleExportImageModal({
     setIsExporting(true);
     const toastId = toast.loading('Yüksek çözünürlüklü program görseli hazırlanıyor...');
     try {
-      await downloadScheduleImage(courses, selectedFormat, 'Ders Programı');
+      await downloadScheduleImage(gradeCourses, selectedFormat, 'Ders Programı', gradeLabel);
       toast.success(
         selectedFormat === 'story'
-          ? 'Story formatında (9:16) PNG görseli cihazınıza indirildi!'
-          : 'Yatay formatta (16:9) PNG görseli cihazınıza indirildi!',
+          ? 'Dikey Ajanda Planı (9:16) PNG görseli cihazınıza indirildi.'
+          : 'Yatay Haftalık Çizelge (16:9) PNG görseli cihazınıza indirildi.',
         { id: toastId }
       );
       onClose();
@@ -83,7 +93,7 @@ export default function ScheduleExportImageModal({
     setIsExporting(true);
     const toastId = toast.loading('Paylaşım menüsü hazırlanıyor...');
     try {
-      const shared = await shareScheduleImage(courses, selectedFormat, 'Ders Programı');
+      const shared = await shareScheduleImage(gradeCourses, selectedFormat, 'Ders Programı', gradeLabel);
       if (shared) {
         toast.success('Ders programı görseli paylaşıldı!', { id: toastId });
         onClose();
@@ -174,10 +184,10 @@ export default function ScheduleExportImageModal({
                   </div>
                   <div>
                     <h4 className="font-bold text-sm text-stone-900 dark:text-white">
-                      Story & Durum (9:16)
+                      Dikey Ajanda Planı (9:16)
                     </h4>
                     <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-snug">
-                      1080 x 1920 piksel. Instagram Story, WhatsApp Durumu veya kilit ekranı için dikey akış.
+                      1080 x 1920 px yüksek çözünürlüklü dikey düzen. Mobil cihazlar, kilit ekranı ve günlük ders takibi için optimize edilmiş kart dizilimi.
                     </p>
                   </div>
                 </button>
@@ -204,10 +214,10 @@ export default function ScheduleExportImageModal({
                   </div>
                   <div>
                     <h4 className="font-bold text-sm text-stone-900 dark:text-white">
-                      Masaüstü & Haftalık (16:9)
+                      Yatay Haftalık Çizelge (16:9)
                     </h4>
                     <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-snug">
-                      1920 x 1080 piksel. 5 sütunlu klasik tam hafta tablosu. WhatsApp grupları ve tablet için.
+                      1920 x 1080 px geniş ekran kurumsal tablo. Pazartesi–Cuma akademik haftasını tek bakışta sunan 5 sütunlu matris düzeni.
                     </p>
                   </div>
                 </button>

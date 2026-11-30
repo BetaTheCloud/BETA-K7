@@ -21,8 +21,9 @@ import {
   Bell,
   BellOff,
   FileText,
+  FileCheck,
   UserCheck
-} from 'lucide-react';
+} from '../icons/AdaptiveIcon';
 import { CourseItem, DayOfWeek } from '../../types/schedule';
 import { getOverlappingCourses } from '../../lib/scheduleStorage';
 import {
@@ -46,6 +47,8 @@ interface WeeklyTimetableProps {
   onEditCourse: (course: CourseItem) => void;
   onDeleteCourse: (id: string) => void;
   onAddNote?: (course: CourseItem) => void;
+  onAddAssignment?: (course: CourseItem) => void;
+  onOpenAttendance?: (courseId: string) => void;
   onlyEnrolled: boolean;
   onToggleOnlyEnrolled: (val: boolean) => void;
 }
@@ -70,6 +73,8 @@ export default function WeeklyTimetable({
   onEditCourse,
   onDeleteCourse,
   onAddNote,
+  onAddAssignment,
+  onOpenAttendance,
   onlyEnrolled,
   onToggleOnlyEnrolled,
 }: WeeklyTimetableProps) {
@@ -158,7 +163,7 @@ export default function WeeklyTimetable({
       {/* Grade Selector & Filter Controls Bar (Option 2: Birleştirilmiş Filtre Çubuğu) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 sm:p-3.5 rounded-2xl bg-white dark:bg-[#1d3540] border border-stone-200/80 dark:border-white/10 shadow-xs">
         {/* Sınıf Seçici: Segmented Control (1., 2., 3., 4. Sınıf) */}
-        <div className="flex items-center p-1 rounded-xl bg-stone-100 dark:bg-white/5 overflow-x-auto scrollbar-none">
+        <div className="flex items-center p-1 rounded-xl bg-stone-100 dark:bg-white/5 overflow-x-auto scrollbar-none max-w-full min-w-0">
           {[1, 2, 3, 4].map((g) => (
             <button
               key={g}
@@ -175,7 +180,7 @@ export default function WeeklyTimetable({
         </div>
 
         {/* View mode & Only enrolled toggle */}
-        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+        <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto shrink-0 max-w-full">
           <button
             onClick={() => onToggleOnlyEnrolled(!onlyEnrolled)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
@@ -227,7 +232,7 @@ export default function WeeklyTimetable({
         </div>
       ) : viewMode === 'grid' ? (
         /* Weekly Grid View */
-        <div className={`grid grid-cols-1 ${activeDays.length > 5 ? 'md:grid-cols-6 lg:grid-cols-7' : 'md:grid-cols-5'} gap-3`}>
+        <div className={`grid grid-cols-1 ${activeDays.length > 5 ? 'md:grid-cols-6 lg:grid-cols-7' : 'md:grid-cols-5'} gap-3 min-w-0`}>
           {activeDays.map((day) => {
             const dayCourses = coursesByDay[day];
             const isToday = day === currentDayName;
@@ -235,7 +240,7 @@ export default function WeeklyTimetable({
             return (
               <div
                 key={day}
-                className={`flex flex-col rounded-2xl border p-3 bg-white dark:bg-[#1d3540] transition-shadow ${
+                className={`flex flex-col min-w-0 rounded-2xl border p-3 bg-white dark:bg-[#1d3540] transition-shadow ${
                   isToday
                     ? 'border-amber-500/50 dark:border-amber-500/40 shadow-md ring-1 ring-amber-500/20'
                     : 'border-stone-200 dark:border-white/10'
@@ -326,6 +331,19 @@ export default function WeeklyTimetable({
                                   }`}
                                 />
                               </button>
+                              {onAddAssignment && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onAddAssignment(course);
+                                  }}
+                                  className="p-1 text-stone-300 hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer"
+                                  title="Ödev / Proje Ekle"
+                                >
+                                  <FileCheck className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                               {onAddNote && (
                                 <button
                                   type="button"
@@ -333,7 +351,7 @@ export default function WeeklyTimetable({
                                     e.stopPropagation();
                                     onAddNote(course);
                                   }}
-                                  className="p-1 text-stone-300 hover:text-[#8a2a43] dark:hover:text-[#f4a261] transition-colors cursor-pointer"
+                                  className="p-1 text-stone-300 hover:text-[#8a2a43] dark:hover:text-[#ff577f] transition-colors cursor-pointer"
                                   title="Ders Notu Ekle"
                                 >
                                   <FileText className="w-3.5 h-3.5" />
@@ -370,7 +388,7 @@ export default function WeeklyTimetable({
                               title="Ders bugün tamamlandı. Ders notu eklemek için tıklayın."
                             >
                               <span>Bugün Tamamlandı</span>
-                              <span className="flex items-center gap-0.5 text-[#8a2a43] dark:text-[#f4a261]">
+                              <span className="flex items-center gap-0.5 text-[#8a2a43] dark:text-[#ff577f]">
                                 <FileText className="w-2.5 h-2.5" />
                                 Not Yaz
                               </span>
@@ -393,13 +411,18 @@ export default function WeeklyTimetable({
                             if (course.isEnrolled && attRecord.absenceCount > 0) {
                               const attHealth = getAttendanceHealthStatus(attRecord);
                               return (
-                                <div className={`mt-1 flex items-center justify-between text-[9px] font-bold px-1.5 py-0.5 rounded border ${attHealth.badgeClass}`}>
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenAttendance?.(course.id)}
+                                  className={`mt-1 w-full flex items-center justify-between text-[9px] font-bold px-1.5 py-0.5 rounded border transition-opacity hover:opacity-85 cursor-pointer ${attHealth.badgeClass}`}
+                                  title="Bu dersin devamsızlık detayını aç"
+                                >
                                   <span className="flex items-center gap-1">
                                     <UserCheck className="w-2.5 h-2.5" />
                                     Devamsızlık: {attRecord.absenceCount}/{attRecord.maxAllowedAbsenceWeeks} hf
                                   </span>
                                   <span>{attHealth.remainingWeeks === 0 ? 'Aşıldı!' : `${attHealth.remainingWeeks} hak`}</span>
-                                </div>
+                                </button>
                               );
                             }
                             return null;
@@ -441,7 +464,7 @@ export default function WeeklyTimetable({
         /* Daily & Weekly List View */
         <div className="space-y-4">
           {/* Day switcher tabs bar */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none max-w-full min-w-0">
             {/* Tüm Hafta Tab */}
             <button
               type="button"
@@ -570,41 +593,41 @@ export default function WeeklyTimetable({
                               key={course.id}
                               initial={{ opacity: 0, y: 3 }}
                               animate={{ opacity: 1, y: 0 }}
-                              className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#1d3540] border border-stone-200/90 dark:border-white/10 shadow-xs hover:shadow-sm transition-all flex flex-col md:flex-row md:items-center justify-between gap-3.5 relative overflow-hidden"
+                              className="p-3.5 sm:p-4 rounded-2xl bg-[var(--app-card)] border border-stone-200/90 dark:border-white/12 hover:border-sky-500/45 shadow-xs hover:shadow-sm transition-all flex flex-col md:flex-row md:items-center justify-between gap-3.5 relative overflow-hidden"
                               style={{
-                                borderLeftWidth: '5px',
-                                borderLeftColor: course.color || '#0284c7'
+                                backgroundImage: 'linear-gradient(120deg, rgba(2, 132, 199, 0.16) 0%, rgba(2, 132, 199, 0.05) 50%, transparent 100%)'
                               }}
                             >
                               {/* Left & Main Content Area */}
                               <div className="flex-1 min-w-0 space-y-2">
-                                {/* Top Badges Row */}
-                                <div className="flex flex-wrap items-center gap-2">
-                                  {/* Time Badge */}
-                                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-white/10 text-stone-800 dark:text-stone-200 text-xs font-bold shrink-0">
-                                    <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                                    <span>{course.startTime} - {course.endTime}</span>
+                                {/* Unboxed Metadata Line */}
+                                <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-white/60">
+                                  <div className="truncate">
+                                    {course.courseCode && (
+                                      <span className="font-mono font-bold text-sky-700 dark:text-sky-300 tabular-nums">
+                                        {course.courseCode}
+                                      </span>
+                                    )}
+                                    {course.courseCode && course.gradeLabel && (
+                                      <span aria-hidden="true"> · </span>
+                                    )}
+                                    {course.gradeLabel && (
+                                      <span className="font-medium">{course.gradeLabel}</span>
+                                    )}
                                   </div>
 
-                                  {/* Grade Badge */}
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-stone-300">
-                                    {course.gradeLabel}
-                                  </span>
-
-                                  {/* Course Code */}
-                                  {course.courseCode && (
-                                    <span className="px-2 py-0.5 rounded text-xs font-mono font-bold text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20">
-                                      {course.courseCode}
+                                  <div className="flex items-center gap-2.5 shrink-0">
+                                    {course.isEnrolled && (
+                                      <span className="inline-flex items-center gap-1 font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                                        <Star className="w-3 h-3 fill-amber-500 text-amber-500 shrink-0" />
+                                        <span>Derslerimde</span>
+                                      </span>
+                                    )}
+                                    <span className="inline-flex items-center gap-1 font-mono font-bold text-sky-700 dark:text-sky-300 tabular-nums whitespace-nowrap">
+                                      <Clock className="w-3 h-3 shrink-0 opacity-80" />
+                                      <span>{course.startTime} – {course.endTime}</span>
                                     </span>
-                                  )}
-
-                                  {/* Enrolled Badge */}
-                                  {course.isEnrolled && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
-                                      <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
-                                      <span>Derslerimde</span>
-                                    </span>
-                                  )}
+                                  </div>
                                 </div>
 
                                 {/* Course Title */}
@@ -613,14 +636,14 @@ export default function WeeklyTimetable({
                                 </h3>
 
                                 {/* Classroom & Instructor */}
-                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-stone-600 dark:text-stone-300">
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600 dark:text-stone-300">
                                   <span className="inline-flex items-center gap-1.5 font-medium">
-                                    <MapPin className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                                    <span className="text-stone-800 dark:text-stone-200">
+                                    <MapPin className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                                    <span className="font-semibold text-stone-800 dark:text-stone-200">
                                       {course.classroom || 'Derslik Belirtilmemiş'}
                                     </span>
                                   </span>
-                                  <span className="inline-flex items-center gap-1.5">
+                                  <span className="inline-flex items-center gap-1.5 text-stone-500 dark:text-white/65">
                                     <User className="w-3.5 h-3.5 text-stone-400 shrink-0" />
                                     <span>
                                       {course.instructor || 'Öğretim Görevlisi Belirtilmemiş'}
@@ -640,12 +663,17 @@ export default function WeeklyTimetable({
 
                                 {/* Attendance Status Badge */}
                                 {hasAttendanceWarning && attHealth && (
-                                  <div className={`mt-1 inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border ${attHealth.badgeClass}`}>
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenAttendance?.(course.id)}
+                                    className={`mt-1 inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border transition-opacity hover:opacity-85 cursor-pointer ${attHealth.badgeClass}`}
+                                    title="Bu dersin devamsızlık detayını aç"
+                                  >
                                     <UserCheck className="w-3.5 h-3.5 shrink-0" />
                                     <span>
                                       Devamsızlık: <strong>{attRecord.absenceCount} / {attRecord.maxAllowedAbsenceWeeks} hafta</strong> ({attHealth.label})
                                     </span>
-                                  </div>
+                                  </button>
                                 )}
                               </div>
 
@@ -681,12 +709,38 @@ export default function WeeklyTimetable({
                                   <span className="text-[11px]">{course.isEnrolled ? 'Seçildi' : 'Seç'}</span>
                                 </button>
 
+                                {/* Quick Attendance Button for Enrolled Courses */}
+                                {course.isEnrolled && onOpenAttendance && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenAttendance(course.id)}
+                                    className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-teal-500/25 bg-teal-500/5 hover:bg-teal-500/15 text-teal-700 dark:text-teal-300 transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium"
+                                    title="Bu dersin devamsızlığını yönet"
+                                  >
+                                    <UserCheck className="w-3.5 h-3.5" />
+                                    <span className="hidden sm:inline text-[11px]">Devamsızlık</span>
+                                  </button>
+                                )}
+
+                                {/* Assignment Button */}
+                                {onAddAssignment && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onAddAssignment(course)}
+                                    className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-stone-200 dark:border-white/10 hover:bg-stone-50 dark:hover:bg-white/5 text-stone-500 dark:text-stone-400 hover:text-amber-700 dark:hover:text-amber-400 transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium"
+                                    title="Bu derse ödev veya proje ekle"
+                                  >
+                                    <FileCheck className="w-3.5 h-3.5" />
+                                    <span className="hidden sm:inline text-[11px]">Ödev</span>
+                                  </button>
+                                )}
+
                                 {/* Note Button */}
                                 {onAddNote && (
                                   <button
                                     type="button"
                                     onClick={() => onAddNote(course)}
-                                    className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-stone-200 dark:border-white/10 hover:bg-stone-50 dark:hover:bg-white/5 text-stone-500 dark:text-stone-400 hover:text-[#8a2a43] dark:hover:text-[#f4a261] transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium"
+                                    className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-stone-200 dark:border-white/10 hover:bg-stone-50 dark:hover:bg-white/5 text-stone-500 dark:text-stone-400 hover:text-[#8a2a43] dark:hover:text-[#ff577f] transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium"
                                     title="Ders Notu Ekle"
                                   >
                                     <FileText className="w-3.5 h-3.5" />

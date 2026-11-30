@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { usePWAInstall } from './usePWAInstall';
-import { Download } from 'lucide-react';
+import { Download } from './icons/AdaptiveIcon';
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();

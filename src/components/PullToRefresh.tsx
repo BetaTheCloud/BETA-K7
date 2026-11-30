@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, ReactNode } from 'react';
 import { motion, useAnimation } from 'motion/react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from './icons/AdaptiveIcon';
 import { cn } from '../lib/utils';
 
 interface PullToRefreshProps {

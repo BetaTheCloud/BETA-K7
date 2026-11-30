@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from './icons/AdaptiveIcon';
 import { cn } from '../lib/utils';
 
 interface HorizontalScrollWrapperProps {

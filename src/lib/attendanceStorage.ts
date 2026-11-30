@@ -407,3 +407,115 @@ export function getAttendanceHealthStatus(record: AttendanceRecord): {
     badgeClass: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
   };
 }
+
+const DAILY_ATTENDANCE_STORAGE_KEY = 'k7_daily_attendance_v1';
+
+export interface DailyAttendanceEntry {
+  status: 'present' | 'absent';
+  weekNumber: number;
+}
+
+function getTodayAttendanceDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getTodayAttendanceMap(): Record<string, DailyAttendanceEntry> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(DAILY_ATTENDANCE_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      parsed.date === getTodayAttendanceDateKey() &&
+      typeof parsed.entries === 'object' &&
+      parsed.entries !== null
+    ) {
+      return parsed.entries;
+    }
+  } catch {
+    // ignore malformed storage
+  }
+  return {};
+}
+
+/**
+ * Marks or toggles today's attendance ('present' | 'absent') directly from a course card,
+ * keeping 14-week weekStatuses, absenceCount, presentCount, and absentDates in sync.
+ */
+export function markTodayCourseAttendance(
+  courseId: string,
+  targetStatus: 'present' | 'absent',
+  course?: CourseItem
+): { status: 'present' | 'absent' | 'unmarked'; record: AttendanceRecord } {
+  const todayKey = getTodayAttendanceDateKey();
+  const todayMap = getTodayAttendanceMap();
+  const existingEntry = todayMap[courseId];
+  const record = getCourseAttendance(courseId, course?.courseName || 'Ders', course);
+  const totalW = record.totalWeeks || 14;
+  const weekStatuses: Record<number, WeekAttendanceStatus> = { ...(record.weekStatuses || {}) };
+
+  let nextStatus: 'present' | 'absent' | 'unmarked' = targetStatus;
+  let targetWeek = existingEntry?.weekNumber;
+
+  if (existingEntry && existingEntry.status === targetStatus) {
+    nextStatus = 'unmarked';
+    if (targetWeek && targetWeek >= 1 && targetWeek <= totalW) {
+      weekStatuses[targetWeek] = 'unmarked';
+    }
+    delete todayMap[courseId];
+  } else {
+    if (!targetWeek || targetWeek < 1 || targetWeek > totalW) {
+      targetWeek = -1;
+      for (let w = 1; w <= totalW; w++) {
+        if ((weekStatuses[w] || 'unmarked') === 'unmarked') {
+          targetWeek = w;
+          break;
+        }
+      }
+      if (targetWeek === -1) targetWeek = totalW;
+    }
+    weekStatuses[targetWeek] = targetStatus;
+    todayMap[courseId] = { status: targetStatus, weekNumber: targetWeek };
+  }
+
+  let absenceCount = 0;
+  let presentCount = 0;
+  for (let w = 1; w <= totalW; w++) {
+    if (weekStatuses[w] === 'absent') absenceCount++;
+    if (weekStatuses[w] === 'present') presentCount++;
+  }
+
+  const absentDatesSet = new Set(record.absentDates || []);
+  if (nextStatus === 'absent') {
+    absentDatesSet.add(todayKey);
+  } else {
+    absentDatesSet.delete(todayKey);
+  }
+
+  const updated: AttendanceRecord = {
+    ...record,
+    weekStatuses,
+    absenceCount,
+    presentCount,
+    absentDates: Array.from(absentDatesSet).sort(),
+    lastUpdated: Date.now()
+  };
+
+  try {
+    localStorage.setItem(
+      DAILY_ATTENDANCE_STORAGE_KEY,
+      JSON.stringify({ date: todayKey, entries: todayMap })
+    );
+  } catch (err) {
+    console.warn('Günlük yoklama durumu kaydedilemedi:', err);
+  }
+
+  saveAttendanceRecord(updated);
+  return { status: nextStatus, record: updated };
+}
+

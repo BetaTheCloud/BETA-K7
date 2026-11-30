@@ -4,6 +4,7 @@
  */
 
 import { CourseItem, ExamItem, DayOfWeek, ExamType } from '../types/schedule';
+import { formatIsoDateOffset } from './utils';
 
 export type { CourseItem, ExamItem, DayOfWeek, ExamType };
 export type CourseScheduleItem = CourseItem;
@@ -407,7 +408,7 @@ export const INITIAL_EXAMS_SEED: ExamItem[] = [
     examType: 'vize',
     courseCode: 'BLG201',
     courseName: 'Veri Yapıları Vize Sınavı',
-    date: '2026-11-16',
+    date: formatIsoDateOffset(2),
     startTime: '10:00',
     time: '10:00',
     endTime: '11:30',
@@ -426,7 +427,7 @@ export const INITIAL_EXAMS_SEED: ExamItem[] = [
     examType: 'vize',
     courseCode: 'MAT101',
     courseName: 'Matematik I Vize Sınavı',
-    date: '2026-11-18',
+    date: formatIsoDateOffset(4),
     startTime: '13:30',
     time: '13:30',
     endTime: '15:00',
@@ -444,7 +445,7 @@ export const INITIAL_EXAMS_SEED: ExamItem[] = [
     examType: 'vize',
     courseCode: 'BLG301',
     courseName: 'Veritabanı Yönetim Sistemleri Vize Sınavı',
-    date: '2026-11-20',
+    date: formatIsoDateOffset(6),
     startTime: '10:00',
     time: '10:00',
     endTime: '11:30',
@@ -518,7 +519,13 @@ export function getStoredCourses(): CourseItem[] {
       return INITIAL_COURSES_SEED;
     }
 
-    return parsed;
+    const validCourses = parsed.filter((c: any) => c && typeof c === 'object' && c.id && c.courseName);
+    if (validCourses.length === 0) {
+      localStorage.setItem(COURSES_STORAGE_KEY, JSON.stringify(INITIAL_COURSES_SEED));
+      return INITIAL_COURSES_SEED;
+    }
+
+    return validCourses;
   } catch (err) {
     console.warn('Dersler okunamadı:', err);
     return INITIAL_COURSES_SEED;
@@ -650,7 +657,13 @@ export function getStoredExams(): ExamItem[] {
       return INITIAL_EXAMS_SEED;
     }
 
-    return parsed.map(normalizeExam);
+    const validExams = parsed.filter((e: any) => e && typeof e === 'object' && e.id);
+    if (validExams.length === 0) {
+      localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(INITIAL_EXAMS_SEED));
+      return INITIAL_EXAMS_SEED;
+    }
+
+    return validExams.map(normalizeExam);
   } catch (err) {
     console.warn('Sınavlar okunamadı:', err);
     return INITIAL_EXAMS_SEED;

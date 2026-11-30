@@ -16,6 +16,8 @@ export interface FontTheme {
   previewSample: string;
 }
 
+export const FONT_PREVIEW_SAMPLE = 'Güzel bir kampüs günü · 09:30';
+
 export const FONT_THEMES: FontTheme[] = [
   {
     id: 'jakarta',
@@ -25,7 +27,7 @@ export const FONT_THEMES: FontTheme[] = [
     fontSans: '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     fontDisplay: '"Outfit", "Plus Jakarta Sans", "Inter", sans-serif',
     badge: 'Varsayılan',
-    previewSample: 'Kilis 7 Aralık Üniversitesi 2026'
+    previewSample: FONT_PREVIEW_SAMPLE
   },
   {
     id: 'inter',
@@ -35,7 +37,7 @@ export const FONT_THEMES: FontTheme[] = [
     fontSans: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     fontDisplay: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     badge: 'Kurumsal',
-    previewSample: 'Mühendislik-Mimarlık Fakültesi D-204'
+    previewSample: FONT_PREVIEW_SAMPLE
   },
   {
     id: 'outfit',
@@ -45,7 +47,7 @@ export const FONT_THEMES: FontTheme[] = [
     fontSans: '"Outfit", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
     fontDisplay: '"Outfit", -apple-system, BlinkMacSystemFont, sans-serif',
     badge: 'Yumuşak Hatlı',
-    previewSample: 'Günün Yemek Menüsü & Ders Programı'
+    previewSample: FONT_PREVIEW_SAMPLE
   },
   {
     id: 'lexend',
@@ -55,7 +57,7 @@ export const FONT_THEMES: FontTheme[] = [
     fontSans: '"Lexend", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
     fontDisplay: '"Lexend", "Outfit", sans-serif',
     badge: 'Erişilebilir',
-    previewSample: 'Duyurular, Haberler ve Kampüs Servisleri'
+    previewSample: FONT_PREVIEW_SAMPLE
   },
   {
     id: 'urbanist',
@@ -65,7 +67,7 @@ export const FONT_THEMES: FontTheme[] = [
     fontSans: '"Urbanist", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
     fontDisplay: '"Urbanist", "Outfit", sans-serif',
     badge: 'Minimalist',
-    previewSample: 'K7AÜ Dijital Kampüs Bilgi Sistemi'
+    previewSample: FONT_PREVIEW_SAMPLE
   }
 ];
 

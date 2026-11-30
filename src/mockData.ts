@@ -15,23 +15,126 @@ import {
   LibraryBook
 } from './types';
 import { getApiUrl, safeFetch } from './config';
-import { cleanDuplicateTitle, parseDateToTimestamp } from './lib/utils';
-import { AUTHENTIC_FORMS_DATA } from './data/formsData';
-import { ACADEMIC_STAFF_DATA } from './data/staffData';
-import { FALLBACK_DEPARTMENT_NEWS, FALLBACK_DEPARTMENT_ANNOUNCEMENTS } from './data/departmentNewsData';
-import { PHONE_DIRECTORY_DATA } from './data/phoneDirectoryData';
+import {
+  cleanDuplicateTitle,
+  parseDateToTimestamp,
+  getCurrentAcademicYear,
+  getAcademicYearStartYear,
+  formatDotDateOffset,
+  formatTurkishDateOffset
+} from './lib/utils';
+import {
+  DEFAULT_CALENDAR_SOURCE_URL,
+  getActiveCalendarUrl,
+  getCustomCalendarUrl,
+  getCachedCalendarSourceMeta,
+  setCachedCalendarSourceMeta
+} from './lib/calendarSourceStorage';
+
+// ================= DYNAMIC FALLBACK HELPERS =================
+
+const ACTIVE_ACADEMIC_YEAR = getCurrentAcademicYear();
+const ACTIVE_ACAD_START = getAcademicYearStartYear();
+const ACTIVE_ACAD_END = ACTIVE_ACAD_START + 1;
+
+const MENU_MONTH_NAMES_TR = [
+  'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+  'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
+];
+const MENU_WEEKDAY_NAMES_TR = [
+  'Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'
+];
+
+const MENU_ROTATION_TEMPLATE = [
+  { mainDish: 'Mantarlı Tavuk Sote', sideDish: 'Domatesli Bulgur Pilavı', soup: 'Yayla Çorbası', dessertOrFruit: 'Armut', calories: 840 },
+  { mainDish: 'Ali Paşa Köfte', sideDish: 'Patatesli Börek', soup: 'Ezogelin Çorbası', dessertOrFruit: 'Kazandibi', calories: 890 },
+  { mainDish: 'Tavuk Pirzola', sideDish: 'Mısırlı Pirinç Pilavı', soup: 'Mercimek Çorbası', dessertOrFruit: 'Cacık', calories: 820 },
+  { mainDish: 'Belen Tava', sideDish: 'Şehriyeli Bulgur Pilavı', soup: 'Kaşarlı Domates Çorbası', dessertOrFruit: 'Şekerpare', calories: 870 },
+  { mainDish: 'Püreli Hasan Paşa Köfte', sideDish: 'Peynirli Börek', soup: 'Düğün Çorbası', dessertOrFruit: 'Sütlaç', calories: 860 },
+  { mainDish: 'Orman Kebabı', sideDish: 'Soslu Makarna', soup: 'Ezogelin Çorbası', dessertOrFruit: 'Muz', calories: 830 },
+  { mainDish: 'Patates Oturtma', sideDish: 'Şehriyeli Pirinç Pilavı', soup: 'Dövme Çorbası', dessertOrFruit: 'Revani', calories: 850 },
+  { mainDish: 'Pilav Üstü Piliç Tandır', sideDish: 'Karışık Kızartma', soup: 'Mercimek Çorbası', dessertOrFruit: 'Ayran', calories: 860 },
+  { mainDish: 'Et Tantuni + Lavaş', sideDish: 'Mısırlı Pirinç Pilavı', soup: 'Ezogelin Çorbası', dessertOrFruit: 'Elma', calories: 890 },
+  { mainDish: 'Tavuk Baget Haşlama', sideDish: 'Bulgur Pilavı', soup: 'Sultan Çorbası', dessertOrFruit: 'Cevizli Kadayıf', calories: 840 },
+  { mainDish: 'İzmir Köfte', sideDish: 'Karışık Börek', soup: 'Yayla Çorbası', dessertOrFruit: 'Keşkül', calories: 850 },
+  { mainDish: 'Çiftlik Kebabı', sideDish: 'Yoğurtlu Mantı', soup: 'Kaşarlı Domates Çorbası', dessertOrFruit: 'Şam Tatlısı', calories: 880 },
+  { mainDish: 'Beşamel Soslu Tavuk', sideDish: 'Mısırlı Pirinç Pilavı', soup: 'Mercimek Çorbası', dessertOrFruit: 'Mandalina', calories: 830 },
+  { mainDish: 'Et Haşlama', sideDish: 'Bulgur Pilavı', soup: 'Ezogelin Çorbası', dessertOrFruit: 'Tulumba Tatlısı', calories: 860 },
+  { mainDish: 'Etli Dolma', sideDish: 'Tepsi Börek', soup: 'Tutmaç Çorbası', dessertOrFruit: 'Yoğurt', calories: 820 },
+  { mainDish: 'Izgara Köfte + Patates Cips', sideDish: 'Bolonez Soslu Makarna', soup: 'Dövme Çorbası', dessertOrFruit: 'Fıstıklı Şöbiyet', calories: 910 },
+  { mainDish: 'Çökertme Kebabı', sideDish: 'Zeytinyağlı Dolma', soup: 'Şehriye Çorbası', dessertOrFruit: 'Islak Kek', calories: 890 },
+  { mainDish: 'Tavuk Fajita', sideDish: 'Soslu Makarna', soup: 'Süzme Mercimek Çorbası', dessertOrFruit: 'Lokma Tatlısı', calories: 840 },
+  { mainDish: 'Elbasan Tava', sideDish: 'Şehriyeli Pirinç Pilavı', soup: 'Ezogelin Çorbası', dessertOrFruit: 'Supangle', calories: 870 },
+  { mainDish: 'Etli Kuru Fasulye', sideDish: 'Pirinç Pilavı', soup: 'Yoğurt', dessertOrFruit: 'Cevizli Helva', calories: 860 },
+  { mainDish: 'Çanak Köfte', sideDish: 'Pirinç Pilavı', soup: 'Yoğurt', dessertOrFruit: 'Cevizli Helva', calories: 850 }
+];
+
+function buildCurrentMonthFallbackMenu(baseDate: Date = new Date()): MenuItem[] {
+  const year = baseDate.getFullYear();
+  const month = baseDate.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const monthName = MENU_MONTH_NAMES_TR[month];
+  const items: MenuItem[] = [];
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const d = new Date(year, month, day);
+    const dow = d.getDay();
+    if (dow === 0 || dow === 6) continue;
+    const tpl = MENU_ROTATION_TEMPLATE[items.length % MENU_ROTATION_TEMPLATE.length];
+    items.push({
+      id: `menu-fb-${year}-${month + 1}-${day}`,
+      date: `${day} ${monthName} ${year} ${MENU_WEEKDAY_NAMES_TR[dow]}`,
+      ...tpl
+    });
+  }
+  return items;
+}
 
 // ================= FALLBACK DATA =================
 
-export const FALLBACK_STAFF: AcademicStaffMember[] = ACADEMIC_STAFF_DATA;
-export const FALLBACK_PHONE_DIRECTORY: DirectoryUnit[] = PHONE_DIRECTORY_DATA;
-export { FALLBACK_DEPARTMENT_ANNOUNCEMENTS };
+let _formsCache: CampusForm[] | null = null;
+async function loadFallbackForms(): Promise<CampusForm[]> {
+  if (!_formsCache) {
+    const mod = await import('./data/formsData');
+    _formsCache = mod.AUTHENTIC_FORMS_DATA;
+  }
+  return _formsCache;
+}
+
+let _staffCache: AcademicStaffMember[] | null = null;
+async function loadFallbackStaff(): Promise<AcademicStaffMember[]> {
+  if (!_staffCache) {
+    const mod = await import('./data/staffData');
+    _staffCache = mod.ACADEMIC_STAFF_DATA;
+  }
+  return _staffCache;
+}
+
+let _deptNewsCache: DepartmentNewsItem[] | null = null;
+let _deptAnnCache: DepartmentAnnouncementItem[] | null = null;
+async function loadFallbackDeptData() {
+  if (!_deptNewsCache || !_deptAnnCache) {
+    const mod = await import('./data/departmentNewsData');
+    _deptNewsCache = mod.FALLBACK_DEPARTMENT_NEWS;
+    _deptAnnCache = mod.FALLBACK_DEPARTMENT_ANNOUNCEMENTS;
+  }
+  return { news: _deptNewsCache, announcements: _deptAnnCache };
+}
+
+let _phoneDirCache: DirectoryUnit[] | null = null;
+async function loadFallbackPhoneDirectory(): Promise<DirectoryUnit[]> {
+  if (!_phoneDirCache) {
+    const mod = await import('./data/phoneDirectoryData');
+    _phoneDirCache = mod.PHONE_DIRECTORY_DATA;
+  }
+  return _phoneDirCache;
+}
 
 export const FALLBACK_ANNOUNCEMENTS: Announcement[] = [
   {
     id: 'ann-fb-1',
-    title: '2026-2027 Eğitim-Öğretim Yılı Güz Yarıyılı Ders Kayıt ve Kayıt Yenileme Duyurusu',
-    date: '30.09.2026',
+    title: `${ACTIVE_ACADEMIC_YEAR} Eğitim-Öğretim Yılı Ders Kayıt ve Kayıt Yenileme Duyurusu`,
+    date: formatDotDateOffset(-1),
     content: 'Öğrencilerimizin ders kayıt ve katkı payı işlemlerini akademik takvimde belirtilen tarihler arasında tamamlamaları gerekmektedir.',
     category: 'Ana Duyurular',
     url: 'https://www.kilis.edu.tr/tr/duyurular'
@@ -39,7 +142,7 @@ export const FALLBACK_ANNOUNCEMENTS: Announcement[] = [
   {
     id: 'ann-fb-2',
     title: 'Mazeret Sınavı Başvuruları ve İlgili Esaslar Hakkında',
-    date: '28.09.2026',
+    date: formatDotDateOffset(-3),
     content: 'Haklı ve geçerli mazereti sebebiyle vize sınavlarına katılamayan öğrencilerin dekanlık ve müdürlüklere başvuru süreci başlamıştır.',
     category: 'Öğrenci İşleri',
     url: 'https://ogrenciisleri.kilis.edu.tr'
@@ -47,7 +150,7 @@ export const FALLBACK_ANNOUNCEMENTS: Announcement[] = [
   {
     id: 'ann-fb-3',
     title: 'Erasmus+ Öğrenim ve Staj Hareketliliği Başvuru Takvimi',
-    date: '25.09.2026',
+    date: formatDotDateOffset(-6),
     content: 'Avrupa üniversitelerinde öğrenim görmek isteyen öğrencilerimiz için yabancı dil sınavı ve başvuru süreci açılmıştır.',
     category: 'Dış İlişkiler (Erasmus)',
     url: 'https://erasmus.kilis.edu.tr'
@@ -55,7 +158,7 @@ export const FALLBACK_ANNOUNCEMENTS: Announcement[] = [
   {
     id: 'ann-fb-4',
     title: 'Merkez Kütüphane Çalışma Saatleri ve Gece Etüt Salonu Düzenlemesi',
-    date: '20.09.2026',
+    date: formatDotDateOffset(-10),
     content: 'Öğrencilerimizin yoğun talebi doğrultusunda sınav dönemlerinde kütüphanemiz 7/24 kesintisiz hizmet vermektedir.',
     category: 'Kütüphane',
     url: 'https://kutuphane.kilis.edu.tr'
@@ -63,7 +166,7 @@ export const FALLBACK_ANNOUNCEMENTS: Announcement[] = [
   {
     id: 'ann-fb-5',
     title: 'Yemekhane Bursu ve Kısmi Zamanlı Öğrenci Başvuruları',
-    date: '18.09.2026',
+    date: formatDotDateOffset(-14),
     content: 'Sağlık Kültür ve Spor Daire Başkanlığı burs başvuruları online form üzerinden alınmaya başlamıştır.',
     category: 'Sağlık Kültür Spor (SKS)',
     url: 'https://sks.kilis.edu.tr'
@@ -71,7 +174,7 @@ export const FALLBACK_ANNOUNCEMENTS: Announcement[] = [
   {
     id: 'ann-fb-6',
     title: 'Mühendislik-Mimarlık Fakültesi Staj Defteri Teslim Tarihleri',
-    date: '01.10.2026',
+    date: formatDotDateOffset(-2),
     content: 'Yaz stajını tamamlayan Bilgisayar, Elektrik-Elektronik, Makine ve İnşaat Mühendisliği öğrencilerimizin dikkatine.',
     category: 'Mühendislik-Mimarlık Fakültesi',
     url: 'https://mmf.kilis.edu.tr'
@@ -79,7 +182,7 @@ export const FALLBACK_ANNOUNCEMENTS: Announcement[] = [
   {
     id: 'ann-fb-7',
     title: 'İktisadi ve İdari Bilimler Fakültesi Çift Anadal / Yandal Başvuruları',
-    date: '29.09.2026',
+    date: formatDotDateOffset(-4),
     content: 'İşletme, İktisat ve Siyaset Bilimi bölümleri arası ÇAP başvuru takvimi yayınlanmıştır.',
     category: 'İktisadi ve İdari Bilimler Fakültesi',
     url: 'https://iibf.kilis.edu.tr'
@@ -87,7 +190,7 @@ export const FALLBACK_ANNOUNCEMENTS: Announcement[] = [
   {
     id: 'ann-fb-8',
     title: 'İlahiyat Fakültesi Hazırlık Sınıfı Muafiyet Sınav Sonuçları',
-    date: '27.09.2026',
+    date: formatDotDateOffset(-7),
     content: 'Zorunlu Arapça Hazırlık Sınıfı Yeterlilik ve Muafiyet Sınavı sonuç listesi ilan edilmiştir.',
     category: 'İlahiyat Fakültesi',
     url: 'https://ilahiyat.kilis.edu.tr'
@@ -95,7 +198,7 @@ export const FALLBACK_ANNOUNCEMENTS: Announcement[] = [
   {
     id: 'ann-fb-9',
     title: 'Sağlık Bilimleri Fakültesi Klinik Uygulama ve Hastane Oryantasyonu',
-    date: '24.09.2026',
+    date: formatDotDateOffset(-9),
     content: 'Hemşirelik ve Beslenme-Diyetetik 3. ve 4. sınıf öğrencilerimizin hastane staj kuralları.',
     category: 'Sağlık Bilimleri Fakültesi',
     url: 'https://sbf.kilis.edu.tr'
@@ -103,7 +206,7 @@ export const FALLBACK_ANNOUNCEMENTS: Announcement[] = [
   {
     id: 'ann-fb-10',
     title: 'Fen Edebiyat Fakültesi Laboratuvar Güvenliği Semineri',
-    date: '22.09.2026',
+    date: formatDotDateOffset(-12),
     content: 'Kimya, Biyoloji ve Fizik laboratuvarlarını kullanacak tüm lisans öğrencileri için zorunlu seminer.',
     category: 'Fen Fakültesi',
     url: 'https://fen.kilis.edu.tr'
@@ -113,8 +216,8 @@ export const FALLBACK_ANNOUNCEMENTS: Announcement[] = [
 export const FALLBACK_NEWS: Announcement[] = [
   {
     id: 'news-fb-1',
-    title: 'Kilis 7 Aralık Üniversitesi 2026-2027 Akademik Yılı Açılış Töreni Coşkuyla Gerçekleşti',
-    date: '02.10.2026',
+    title: `Kilis 7 Aralık Üniversitesi ${ACTIVE_ACADEMIC_YEAR} Akademik Yılı Açılış Töreni Coşkuyla Gerçekleşti`,
+    date: formatDotDateOffset(-1),
     content: 'Üniversitemiz Konferans Salonunda gerçekleştirilen açılış törenine çok sayıda akademisyen, protokol ve öğrenci katıldı.',
     category: 'Üniversite Haberleri',
     url: 'https://www.kilis.edu.tr/tr/haberler'
@@ -122,7 +225,7 @@ export const FALLBACK_NEWS: Announcement[] = [
   {
     id: 'news-fb-2',
     title: '1. Kilis Kitap Fuarı ve Yazar Buluşmaları Kapılarını Ziyaretçilere Açtı',
-    date: '29.09.2026',
+    date: formatDotDateOffset(-4),
     content: 'Yüzlerce yayınevi ve seçkin yazarların katılımıyla düzenlenen kitap fuarı kampüste büyük ilgi görüyor.',
     category: 'Kültür & Sanat',
     url: 'https://www.kilis.edu.tr/tr/etkinlikler'
@@ -130,7 +233,7 @@ export const FALLBACK_NEWS: Announcement[] = [
   {
     id: 'news-fb-3',
     title: 'Mühendislik Fakültesi Öğrencilerimizden TEKNOFEST Başarısı',
-    date: '24.09.2026',
+    date: formatDotDateOffset(-8),
     content: 'Elektrik ve Bilgisayar Mühendisliği öğrencilerimizin geliştirdiği insansız hava aracı projesi finallere kaldı.',
     category: 'Mühendislik-Mimarlık Fakültesi',
     url: 'https://mmf.kilis.edu.tr'
@@ -138,7 +241,7 @@ export const FALLBACK_NEWS: Announcement[] = [
   {
     id: 'news-fb-4',
     title: 'Üniversitemiz ile Kilis Sanayi ve Ticaret Odası Arasında İş Birliği Protokolü İmzalandı',
-    date: '19.09.2026',
+    date: formatDotDateOffset(-12),
     content: 'Öğrencilerimize staj, istihdam ve AR-GE projelerinde geniş imkanlar sağlayacak protokol imzalandı.',
     category: 'İş Birlikleri',
     url: 'https://www.kilis.edu.tr/tr/haberler'
@@ -146,7 +249,7 @@ export const FALLBACK_NEWS: Announcement[] = [
   {
     id: 'news-fb-5',
     title: 'İİBF Öğrencileri Türkiye Finans Zirvesinde Üniversitemizi Temsil Etti',
-    date: '17.09.2026',
+    date: formatDotDateOffset(-15),
     content: 'İktisat Kulübü öğrencileri hazırladıkları bölgesel kalkınma raporuyla bildiri sundu.',
     category: 'İktisadi ve İdari Bilimler Fakültesi',
     url: 'https://iibf.kilis.edu.tr'
@@ -154,7 +257,7 @@ export const FALLBACK_NEWS: Announcement[] = [
   {
     id: 'news-fb-6',
     title: 'Sağlık Bilimleri Fakültesinden Toplum Sağlığı ve Farkındalık Projesi',
-    date: '15.09.2026',
+    date: formatDotDateOffset(-18),
     content: 'Kilis merkez ve kırsal bölgelerde ücretsiz tansiyon, şeker ölçümü ve beslenme danışmanlığı standları kuruldu.',
     category: 'Sağlık Bilimleri Fakültesi',
     url: 'https://sbf.kilis.edu.tr'
@@ -162,36 +265,14 @@ export const FALLBACK_NEWS: Announcement[] = [
   {
     id: 'news-fb-7',
     title: 'TÜBİTAK 2209 Üniversite Öğrencileri Araştırma Projeleri Çağrısı Başladı',
-    date: '12.09.2026',
+    date: formatDotDateOffset(-21),
     content: 'Lisans ve ön lisans öğrencilerimizin bilimsel araştırma projelerine doğrudan hibe desteği.',
     category: 'Akademik & AR-GE',
     url: 'https://www.kilis.edu.tr'
   }
 ];
 
-export const FALLBACK_MENU: MenuItem[] = [
-  { id: 'menu-oct-1', date: '1 Ekim 2026 Perşembe', mainDish: 'Mantarlı Tavuk Sote', sideDish: 'Domatesli Bulgur Pilavı', soup: 'Yayla Çorbası', dessertOrFruit: 'Armut', calories: 840 },
-  { id: 'menu-oct-2', date: '2 Ekim 2026 Cuma', mainDish: 'Ali Paşa Köfte', sideDish: 'Patatesli Börek', soup: 'Ezogelin Çorbası', dessertOrFruit: 'Kazandibi', calories: 890 },
-  { id: 'menu-oct-3', date: '5 Ekim 2026 Pazartesi', mainDish: 'Tavuk Pirzola', sideDish: 'Mısırlı Pirinç Pilavı', soup: 'Mercimek Çorbası', dessertOrFruit: 'Cacık', calories: 820 },
-  { id: 'menu-oct-4', date: '6 Ekim 2026 Salı', mainDish: 'Belen Tava', sideDish: 'Şehriyeli Bulgur Pilavı', soup: 'Kaşarlı Domates Çorbası', dessertOrFruit: 'Şekerpare', calories: 870 },
-  { id: 'menu-oct-5', date: '7 Ekim 2026 Çarşamba', mainDish: 'Püreli Hasan Paşa Köfte', sideDish: 'Peynirli Börek', soup: 'Düğün Çorbası', dessertOrFruit: 'Sütlaç', calories: 860 },
-  { id: 'menu-oct-6', date: '8 Ekim 2026 Perşembe', mainDish: 'Orman Kebabı', sideDish: 'Soslu Makarna', soup: 'Ezogelin Çorbası', dessertOrFruit: 'Muz', calories: 830 },
-  { id: 'menu-oct-7', date: '9 Ekim 2026 Cuma', mainDish: 'Patates Oturtma', sideDish: 'Şehriyeli Pirinç Pilavı', soup: 'Dövme Çorbası', dessertOrFruit: 'Revani', calories: 850 },
-  { id: 'menu-oct-8', date: '12 Ekim 2026 Pazartesi', mainDish: 'Pilav Üstü Piliç Tandır', sideDish: 'Karışık Kızartma', soup: 'Mercimek Çorbası', dessertOrFruit: 'Ayran', calories: 860 },
-  { id: 'menu-oct-9', date: '13 Ekim 2026 Salı', mainDish: 'Et Tantuni + Lavaş', sideDish: 'Mısırlı Pirinç Pilavı', soup: 'Ezogelin Çorbası', dessertOrFruit: 'Elma', calories: 890 },
-  { id: 'menu-oct-10', date: '14 Ekim 2026 Çarşamba', mainDish: 'Tavuk Baget Haşlama', sideDish: 'Bulgur Pilavı', soup: 'Sultan Çorbası', dessertOrFruit: 'Cevizli Kadayıf', calories: 840 },
-  { id: 'menu-oct-11', date: '15 Ekim 2026 Perşembe', mainDish: 'İzmir Köfte', sideDish: 'Karışık Börek', soup: 'Yayla Çorbası', dessertOrFruit: 'Keşkül', calories: 850 },
-  { id: 'menu-oct-12', date: '16 Ekim 2026 Cuma', mainDish: 'Çiftlik Kebabı', sideDish: 'Yoğurtlu Mantı', soup: 'Kaşarlı Domates Çorbası', dessertOrFruit: 'Şam Tatlısı', calories: 880 },
-  { id: 'menu-oct-13', date: '19 Ekim 2026 Pazartesi', mainDish: 'Beşamel Soslu Tavuk', sideDish: 'Mısırlı Pirinç Pilavı', soup: 'Mercimek Çorbası', dessertOrFruit: 'Mandalina', calories: 830 },
-  { id: 'menu-oct-14', date: '20 Ekim 2026 Salı', mainDish: 'Et Haşlama', sideDish: 'Bulgur Pilavı', soup: 'Ezogelin Çorbası', dessertOrFruit: 'Tulumba Tatlısı', calories: 860 },
-  { id: 'menu-oct-15', date: '21 Ekim 2026 Çarşamba', mainDish: 'Etli Dolma', sideDish: 'Tepsi Börek', soup: 'Tutmaç Çorbası', dessertOrFruit: 'Yoğurt', calories: 820 },
-  { id: 'menu-oct-16', date: '22 Ekim 2026 Perşembe', mainDish: 'Izgara Köfte + Patates Cips', sideDish: 'Bolonez Soslu Makarna', soup: 'Dövme Çorbası', dessertOrFruit: 'Fıstıklı Şöbiyet', calories: 910 },
-  { id: 'menu-oct-17', date: '23 Ekim 2026 Cuma', mainDish: 'Çökertme Kebabı', sideDish: 'Zeytinyağlı Dolma', soup: 'Şehriye Çorbası', dessertOrFruit: 'Islak Kek', calories: 890 },
-  { id: 'menu-oct-18', date: '26 Ekim 2026 Pazartesi', mainDish: 'Tavuk Fajita', sideDish: 'Soslu Makarna', soup: 'Süzme Mercimek Çorbası', dessertOrFruit: 'Lokma Tatlısı', calories: 840 },
-  { id: 'menu-oct-19', date: '27 Ekim 2026 Salı', mainDish: 'Elbasan Tava', sideDish: 'Şehriyeli Pirinç Pilavı', soup: 'Ezogelin Çorbası', dessertOrFruit: 'Supangle', calories: 870 },
-  { id: 'menu-oct-20', date: '28 Ekim 2026 Çarşamba', mainDish: 'Etli Kuru Fasulye', sideDish: 'Pirinç Pilavı', soup: 'Yoğurt', dessertOrFruit: 'Cevizli Helva', calories: 860 },
-  { id: 'menu-oct-21', date: '30 Ekim 2026 Cuma', mainDish: 'Çanak Köfte', sideDish: 'Pirinç Pilavı', soup: 'Yoğurt', dessertOrFruit: 'Cevizli Helva', calories: 850 }
-];
+export const FALLBACK_MENU: MenuItem[] = buildCurrentMonthFallbackMenu();
 
 export const FALLBACK_PHONEBOOK: PhonebookEntry[] = [
   { id: 'pb-1', name: 'Rektörlük Santral', title: 'Santral', role: 'Genel İletişim', department: 'Rektörlük', phone: '0348 814 26 66', extension: '1000', email: 'rimer@kilis.edu.tr' },
@@ -210,7 +291,7 @@ export const FALLBACK_EVENTS: CampusEvent[] = [
   {
     id: 'ev-1',
     title: 'Üniversitemizde “Sektör-Üniversite Buluşmaları”nın İlki Gerçekleştirildi',
-    date: '28 Ekim 2026',
+    date: formatTurkishDateOffset(-2),
     location: '15 Temmuz Kongre ve Kültür Merkezi',
     category: 'Buluşma & Konferans',
     content: 'Üniversitemiz Kariyer Planlama Uygulama ve Araştırma Merkezi koordinasyonunda düzenlenen “Sektör-Üniversite Buluşmaları” etkinliğinde öğrenciler iş dünyası temsilcileriyle bir araya geldi.',
@@ -219,8 +300,8 @@ export const FALLBACK_EVENTS: CampusEvent[] = [
   },
   {
     id: 'ev-2',
-    title: 'Cumhuriyetimizin 103. Yıl Anısına Cumhuriyet Konseri',
-    date: '28 Ekim 2026',
+    title: `Cumhuriyetimizin ${ACTIVE_ACAD_START - 1923}. Yıl Anısına Cumhuriyet Konseri`,
+    date: formatTurkishDateOffset(-4),
     location: 'Rektörlük Konferans Salonu',
     category: 'Konser & Sanat',
     content: '29 Ekim Cumhuriyet Bayramı kutlamaları kapsamında üniversitemiz Müzik Eğitimi Anabilim Dalı öğretim elemanları ve öğrencileri tarafından Cumhuriyet Konseri icra edildi.',
@@ -230,7 +311,7 @@ export const FALLBACK_EVENTS: CampusEvent[] = [
   {
     id: 'ev-3',
     title: 'Üniversitemizde “Cumhuriyet’in İlanı ve Kazanımları” Konferansı Gerçekleştirildi',
-    date: '27 Ekim 2026',
+    date: formatTurkishDateOffset(-6),
     location: 'İnsan ve Toplum Bilimleri Fakültesi Konferans Salonu',
     category: 'Konferans',
     content: 'Tarih Bölümü öğretim üyelerimizin sunumuyla cumhuriyetin kuruluş ilkeleri ve modern Türkiye’nin kazanımları ele alındı.',
@@ -240,7 +321,7 @@ export const FALLBACK_EVENTS: CampusEvent[] = [
   {
     id: 'ev-4',
     title: 'Milli Teknoloji Burs Program Tanıtımları ve TEKNOFEST Genel Bilgilendirmesi',
-    date: '26 Ekim 2026',
+    date: formatTurkishDateOffset(-9),
     location: 'Mühendislik-Mimarlık Fakültesi Amfi 1',
     category: 'Bilgilendirme',
     content: 'T3 Vakfı ve TEKNOFEST yarışma kategorileri, takım kurma süreçleri ve Milli Teknoloji Hamlesi burs programları hakkında bilgilendirme semineri düzenlendi.',
@@ -249,8 +330,8 @@ export const FALLBACK_EVENTS: CampusEvent[] = [
   },
   {
     id: 'ev-5',
-    title: 'Türkiye Sibervatan Programı 2027 Dönemi Başlıyor',
-    date: '23 Ekim 2026',
+    title: `Türkiye Sibervatan Programı ${ACTIVE_ACAD_END} Dönemi Başlıyor`,
+    date: formatTurkishDateOffset(-12),
     location: 'Bilgisayar Mühendisliği Laboratuvarları',
     category: 'Eğitim & Teknoloji',
     content: 'Siber güvenlik alanında uzman genç yetenekler yetiştirmeyi amaçlayan Siber Vatan programı yeni dönem başvuruları ve eğitim takvimi açıklandı.',
@@ -258,8 +339,6 @@ export const FALLBACK_EVENTS: CampusEvent[] = [
     url: 'https://www.kilis.edu.tr/tr/etkinlikler'
   }
 ];
-
-export const FALLBACK_FORMS: CampusForm[] = AUTHENTIC_FORMS_DATA;
 
 export const FALLBACK_TRANSPORT = {
   cityRoutes: [
@@ -502,7 +581,7 @@ export const FALLBACK_LIBRARY_BOOKS: LibraryBook[] = [
     floorLocation: 'Merkez Kütüphane 2. Kat - İİBF ve Sosyal Bilimler Salonu',
     shelfNumber: 'S-06 / Raf D',
     status: 'borrowed',
-    returnDate: '24 Kasım 2026',
+    returnDate: formatTurkishDateOffset(10),
     totalCopies: 2,
     availableCopies: 0,
     language: 'Türkçe',
@@ -560,7 +639,7 @@ export const FALLBACK_LIBRARY_BOOKS: LibraryBook[] = [
     floorLocation: 'Merkez Kütüphane 1. Kat - Tıp ve Sağlık Bilimleri Salonu',
     shelfNumber: 'T-05 / Raf B',
     status: 'borrowed',
-    returnDate: '19 Kasım 2026',
+    returnDate: formatTurkishDateOffset(5),
     totalCopies: 3,
     availableCopies: 1,
     language: 'Türkçe',
@@ -656,7 +735,7 @@ export const FALLBACK_LIBRARY_BOOKS: LibraryBook[] = [
     floorLocation: 'Merkez Kütüphane 2. Kat - Genel Edebiyat ve Dünya Klasikleri',
     shelfNumber: 'E-18 / Raf B',
     status: 'borrowed',
-    returnDate: '21 Kasım 2026',
+    returnDate: formatTurkishDateOffset(7),
     totalCopies: 3,
     availableCopies: 0,
     language: 'Türkçe',
@@ -733,7 +812,7 @@ export const FALLBACK_LIBRARY_BOOKS: LibraryBook[] = [
     floorLocation: 'Merkez Kütüphane 1. Kat - Fen ve Mühendislik Salonu',
     shelfNumber: 'M-05 / Raf B',
     status: 'borrowed',
-    returnDate: '27 Kasım 2026',
+    returnDate: formatTurkishDateOffset(13),
     totalCopies: 2,
     availableCopies: 0,
     language: 'Türkçe',
@@ -974,8 +1053,8 @@ export const FALLBACK_CAMPUS_MAP: CampusBuilding[] = [
     campus: 'Merkez Kampüs',
     type: 'Sosyal / İdari',
     description: 'Rektörlük Makamı, Genel Sekreterlik, Senato Salonu ve İdari Daire Başkanlıkları.',
-    mapsUrl: 'https://maps.google.com/?q=36.731019907039,37.10391742972362',
-    coordinates: { lat: 36.731019907039, lng: 37.10391742972362 }
+    mapsUrl: 'https://maps.google.com/?q=36.730780,37.103724',
+    coordinates: { lat: 36.730780, lng: 37.103724 }
   },
   {
     id: 'cmp-12',
@@ -983,14 +1062,14 @@ export const FALLBACK_CAMPUS_MAP: CampusBuilding[] = [
     campus: 'Merkez Kampüs',
     type: 'Sosyal / İdari',
     description: 'Kayıt kabul, transkript, öğrenci belgesi, mezuniyet ve harç işlemleri danışma merkezi.',
-    mapsUrl: 'https://maps.google.com/?q=36.73086737455341,37.104275514022376',
-    coordinates: { lat: 36.73086737455341, lng: 37.104275514022376 }
+    mapsUrl: 'https://maps.google.com/?q=36.730705,37.103526',
+    coordinates: { lat: 36.730705, lng: 37.103526 }
   },
   {
     id: 'cmp-13',
     name: 'Merkez Kütüphane & 7/24 Çalışma Salonu',
     campus: 'Merkez Kampüs',
-    type: 'Sosyal / İdari',
+    type: 'Kütüphane',
     description: 'Zengin basılı koleksiyon, sessiz çalışma alanları, grup etüt salonları ve kafeterya.',
     mapsUrl: 'https://maps.google.com/?q=36.73253528647811,37.10339306188092',
     coordinates: { lat: 36.73253528647811, lng: 37.10339306188092 }
@@ -1008,8 +1087,8 @@ export const FALLBACK_CAMPUS_MAP: CampusBuilding[] = [
     id: 'cmp-15',
     name: 'Öğrenci Yemekhanesi & Mediko Sosyal',
     campus: 'Merkez Kampüs',
-    type: 'Sosyal / İdari',
-    description: 'Ana tabldot yemekhane salonu, sağlık merkezi, doktor/hemşire odaları ve kulüp ofisleri.',
+    type: 'Yemekhane',
+    description: 'Ana tabldot yemekhane salonu (11:00–13:00), sağlık merkezi, doktor/hemşire odaları ve kulüp ofisleri.',
     mapsUrl: 'https://maps.google.com/?q=36.73137259795592,37.10212241396509',
     coordinates: { lat: 36.73137259795592, lng: 37.10212241396509 }
   },
@@ -1019,8 +1098,8 @@ export const FALLBACK_CAMPUS_MAP: CampusBuilding[] = [
     campus: 'Merkez Kampüs',
     type: 'Spor & Sağlık',
     description: 'Sentetik çim saha, basketbol/voleybol salonu ve fitness merkezi.',
-    mapsUrl: 'https://maps.google.com/?q=36.73203652368015,37.100982142549675',
-    coordinates: { lat: 36.73203652368015, lng: 37.100982142549675 }
+    mapsUrl: 'https://maps.google.com/?q=36.731726,37.100825',
+    coordinates: { lat: 36.731726, lng: 37.100825 }
   },
   {
     id: 'cmp-17',
@@ -1041,6 +1120,15 @@ export const FALLBACK_CAMPUS_MAP: CampusBuilding[] = [
     coordinates: { lat: 36.717616660986074, lng: 37.12284671473918 }
   },
   {
+    id: 'cmp-21',
+    name: 'Karataş Kampüsü Toplu Taşıma Durağı',
+    campus: 'Karataş Kampüsü',
+    type: 'Durak',
+    description: 'Karataş yerleşkesi girişi şehir içi dolmuş ve belediye otobüsü durağı.',
+    mapsUrl: 'https://maps.google.com/?q=36.71802,37.12255',
+    coordinates: { lat: 36.71802, lng: 37.12255 }
+  },
+  {
     id: 'cmp-19',
     name: 'Mercidabık Kampüsü',
     campus: 'Mercidabık Kampüsü',
@@ -1048,6 +1136,69 @@ export const FALLBACK_CAMPUS_MAP: CampusBuilding[] = [
     description: 'Uygulamalı Bilimler Fakültesi, Turizm ve Otelcilik MYO derslikleri ve uygulama alanları.',
     mapsUrl: 'https://maps.google.com/?q=36.70652881295623,37.11826924623696',
     coordinates: { lat: 36.70652881295623, lng: 37.11826924623696 }
+  },
+  {
+    id: 'cmp-22',
+    name: 'Mercidabık Kampüsü Giriş Durağı',
+    campus: 'Mercidabık Kampüsü',
+    type: 'Durak',
+    description: 'Mercidabık yerleşkesi önü dolmuş ve şehir içi ulaşım durağı.',
+    mapsUrl: 'https://maps.google.com/?q=36.70698,37.11808',
+    coordinates: { lat: 36.70698, lng: 37.11808 }
+  },
+  {
+    id: 'cmp-23',
+    name: 'İnciraltı Kafe',
+    campus: 'Merkez Kampüs',
+    type: 'Kafe',
+    description: 'Merkez kampüs içerisinde öğrenci ve personel dinlenme, sıcak/soğuk içecek ve atıştırmalık kafe alanı.',
+    mapsUrl: 'https://maps.google.com/?q=36.730107,37.102128',
+    coordinates: { lat: 36.730107, lng: 37.102128 }
+  },
+  {
+    id: 'cmp-24',
+    name: 'Kilis 7 Aralık Üniversitesi Cami',
+    campus: 'Merkez Kampüs',
+    type: 'İbadethane',
+    description: 'Merkez kampüs yerleşkesi içerisinde bulunan üniversite camisi ve ibadet alanı.',
+    mapsUrl: 'https://maps.google.com/?q=36.732668,37.104920',
+    coordinates: { lat: 36.732668, lng: 37.104920 }
+  },
+  {
+    id: 'cmp-25',
+    name: 'Kampüs Kafe',
+    campus: 'Merkez Kampüs',
+    type: 'Kafe',
+    description: 'Merkez kampüs sosyal yaşam ve kahve buluşma noktası, oturma ve dinlenme alanları.',
+    mapsUrl: 'https://maps.google.com/?q=36.729579,37.099950',
+    coordinates: { lat: 36.729579, lng: 37.099950 }
+  },
+  {
+    id: 'cmp-26',
+    name: 'Yüzme Havuzu',
+    campus: 'Merkez Kampüs',
+    type: 'Spor & Sağlık',
+    description: 'Üniversite yarı olimpik kapalı yüzme havuzu, öğrenci/personel seansları ve kurs tesisleri.',
+    mapsUrl: 'https://maps.google.com/?q=36.732453,37.101098',
+    coordinates: { lat: 36.732453, lng: 37.101098 }
+  },
+  {
+    id: 'cmp-27',
+    name: 'Kütüphane ve Kongre Merkezi',
+    campus: 'Merkez Kampüs',
+    type: 'Kütüphane',
+    description: 'Merkez kütüphane çalışma salonları, kongre/konferans alanları ve akademik etkinlik merkezi.',
+    mapsUrl: 'https://maps.google.com/?q=36.732221,37.103705',
+    coordinates: { lat: 36.732221, lng: 37.103705 }
+  },
+  {
+    id: 'cmp-28',
+    name: 'Cemiyet Kafe',
+    campus: 'Merkez Kampüs',
+    type: 'Kafe',
+    description: 'Merkez kampüs içerisinde öğrenci ve personel buluşma, kahve, içecek ve dinlenme kafe alanı.',
+    mapsUrl: 'https://maps.google.com/?q=36.731328,37.104078',
+    coordinates: { lat: 36.731328, lng: 37.104078 }
   }
 ];
 
@@ -1107,13 +1258,12 @@ export function getCachedOrFallback<T>(key: string, fallback: T): T {
       const item = localStorage.getItem(key);
       if (item) {
         const parsed = JSON.parse(item);
-        if (parsed && typeof parsed === 'object' && 'data' in parsed) {
-          if (Array.isArray(parsed.data) ? parsed.data.length > 0 : parsed.data != null) {
-            return parsed.data;
-          }
-        }
-        if (Array.isArray(parsed) ? parsed.length > 0 : parsed != null) {
-          return parsed;
+        const rawVal = parsed && typeof parsed === 'object' && 'data' in parsed ? parsed.data : parsed;
+        if (Array.isArray(rawVal)) {
+          const valid = rawVal.filter((entry) => entry && typeof entry === 'object');
+          if (valid.length > 0) return valid as unknown as T;
+        } else if (rawVal && typeof rawVal === 'object') {
+          return rawVal as T;
         }
       }
     }
@@ -1241,7 +1391,7 @@ export const getDepartmentNews = async (
   force: boolean = false
 ): Promise<DepartmentNewsItem[]> => {
   const cacheKey = `k7_cached_dept_news_${deptId || deptUrl || facultyId || 'all'}`;
-  const cached = getStoredWithTTL<DepartmentNewsItem[]>(cacheKey, CACHE_TTL.NEWS, FALLBACK_DEPARTMENT_NEWS);
+  const cached = getStoredWithTTL<DepartmentNewsItem[]>(cacheKey, CACHE_TTL.NEWS, []);
   
   if (!force && cached.isFresh && cached.data && cached.data.length > 0) {
     return cached.data;
@@ -1270,7 +1420,7 @@ export const getDepartmentNews = async (
   }
 
   // Filter fallback data if specific department or faculty requested
-  let fallback = FALLBACK_DEPARTMENT_NEWS;
+  const { news: fallback } = await loadFallbackDeptData();
   if (deptId && deptId !== 'all') {
     const matched = fallback.filter(i => i.departmentId === deptId || i.id.includes(deptId));
     if (matched.length > 0) return matched;
@@ -1279,7 +1429,7 @@ export const getDepartmentNews = async (
     if (matched.length > 0) return matched;
   }
 
-  return cached.data || fallback;
+  return (cached.data && cached.data.length > 0) ? cached.data : fallback;
 };
 
 export const getDepartmentAnnouncements = async (
@@ -1289,11 +1439,13 @@ export const getDepartmentAnnouncements = async (
   force: boolean = false
 ): Promise<DepartmentAnnouncementItem[]> => {
   const cacheKey = `k7_cached_dept_ann_${deptId || deptUrl || facultyId || 'all'}`;
-  const cached = getStoredWithTTL<DepartmentAnnouncementItem[]>(cacheKey, CACHE_TTL.ANNOUNCEMENTS, FALLBACK_DEPARTMENT_ANNOUNCEMENTS);
+  const cached = getStoredWithTTL<DepartmentAnnouncementItem[]>(cacheKey, CACHE_TTL.ANNOUNCEMENTS, []);
   
   if (!force && cached.isFresh && cached.data && cached.data.length > 0) {
     return cached.data;
   }
+
+  const { announcements: fallback } = await loadFallbackDeptData();
 
   try {
     const params = new URLSearchParams();
@@ -1308,7 +1460,7 @@ export const getDepartmentAnnouncements = async (
       const data = await response.json();
       if (Array.isArray(data) && data.length > 0) {
         const mergedData = data.map((item: any) => {
-          const fallbackMatch = FALLBACK_DEPARTMENT_ANNOUNCEMENTS.find(
+          const fallbackMatch = fallback.find(
             f => (f.url && item.url && f.url === item.url) || (f.title && item.title && f.title.trim().toLowerCase() === item.title.trim().toLowerCase())
           );
           if (fallbackMatch && fallbackMatch.attachments && fallbackMatch.attachments.length > 0) {
@@ -1330,7 +1482,6 @@ export const getDepartmentAnnouncements = async (
   }
 
   // Filter fallback data if specific department or faculty requested
-  let fallback = FALLBACK_DEPARTMENT_ANNOUNCEMENTS;
   if (deptId && deptId !== 'all') {
     const matched = fallback.filter(i => (i.departmentId && i.departmentId === deptId) || i.id.includes(deptId));
     if (matched.length > 0) return matched;
@@ -1339,7 +1490,7 @@ export const getDepartmentAnnouncements = async (
     if (matched.length > 0) return matched;
   }
 
-  return cached.data || fallback;
+  return (cached.data && cached.data.length > 0) ? cached.data : fallback;
 };
 
 export const getMenu = async (force: boolean = false): Promise<MenuItem[]> => {
@@ -1359,6 +1510,9 @@ export const getMenu = async (force: boolean = false): Promise<MenuItem[]> => {
       const data = await response.json();
       if (Array.isArray(data) && data.length > 0) {
         setStoredWithTTL('k7_cached_menu_v6', data);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('k7_menu_updated', { detail: data }));
+        }
         notifySyncSuccess('live');
         return data;
       }
@@ -1371,16 +1525,27 @@ export const getMenu = async (force: boolean = false): Promise<MenuItem[]> => {
 };
 
 export const getCalendarEvents = async (force: boolean = false): Promise<CalendarEvent[]> => {
+  const activeUrl = getActiveCalendarUrl();
+  const customUrl = getCustomCalendarUrl();
+  const cachedMeta = getCachedCalendarSourceMeta();
+  const cacheMatchesSource = !cachedMeta || cachedMeta === activeUrl;
+
   const cached = getStoredWithTTL<CalendarEvent[]>('k7_cached_calendar', CACHE_TTL.CALENDAR, []);
-  if (!force && cached.isFresh && cached.data.length > 0) {
+  if (!force && cached.isFresh && cached.data.length > 0 && cacheMatchesSource) {
     return cached.data;
   }
   try {
-    const response = await safeFetch(getApiUrl(`/api/calendar${force ? '?force=true' : ''}`));
+    const params = new URLSearchParams();
+    if (force) params.set('force', 'true');
+    if (customUrl) params.set('url', customUrl);
+    const queryStr = params.toString() ? `?${params.toString()}` : '';
+
+    const response = await safeFetch(getApiUrl(`/api/calendar${queryStr}`));
     if (response.ok) {
       const data = await response.json();
       if (Array.isArray(data) && data.length > 0) {
         setStoredWithTTL('k7_cached_calendar', data);
+        setCachedCalendarSourceMeta(activeUrl);
         notifySyncSuccess('live');
         return data;
       }
@@ -1390,46 +1555,139 @@ export const getCalendarEvents = async (force: boolean = false): Promise<Calenda
     notifySyncSuccess('cached');
   }
 
-  if (cached.data && cached.data.length > 0) return cached.data;
+  if (cached.data && cached.data.length > 0 && cacheMatchesSource) return cached.data;
 
   // Güvenli Yedek (Fallback)
-  return [
-    // GÜZ YARIYILI
-    { id: 'g1', title: 'Özel Öğrenci Giden/Gelen Başvurusu İçin Son Gün', date: '2026-08-14', term: 'Güz Yarıyılı', type: 'registration' },
-    { id: 'g2', title: 'Ders Muafiyetleri İle İlgili Dekanlık/Müdürlüğe Başvuru İçin Son Gün', date: '2026-08-28', term: 'Güz Yarıyılı', type: 'registration' },
-    { id: 'g3', title: 'Çift Anadal / Yandal Başvuruları', date: '2026-08-24', endDate: '2026-08-28', term: 'Güz Yarıyılı', type: 'registration' },
-    { id: 'g4', title: 'Katkı Payı ve Öğrenim Ücreti Yatırma / Kayıt Yenileme ve Ders Kayıtları', date: '2026-09-07', endDate: '2026-09-11', term: 'Güz Yarıyılı', type: 'registration' },
-    { id: 'g5', title: 'Ders Ekleme-Bırakma ve Danışman Onayı', date: '2026-09-07', endDate: '2026-09-15', term: 'Güz Yarıyılı', type: 'registration' },
-    { id: 'g6', title: 'İlahiyat Fakültesi Hazırlık Sınıfı Muafiyet Sınavı', date: '2026-09-14', term: 'Güz Yarıyılı', type: 'exam' },
-    { id: 'g7', title: 'Yabancı Dil Muafiyeti İçin Yeterlilik Sınavı', date: '2026-09-16', term: 'Güz Yarıyılı', type: 'exam' },
-    { id: 'g8', title: 'Güz Yarıyılı Derslerinin Başlaması ve Sona Ermesi', date: '2026-09-14', endDate: '2026-12-25', term: 'Güz Yarıyılı', type: 'other' },
-    { id: 'g9', title: 'Güz Yarıyılı Ara Sınavları (Vize)', date: '2026-10-31', endDate: '2026-11-08', term: 'Güz Yarıyılı', type: 'exam' },
-    { id: 'g10', title: 'Yarıyıl Sonu Sınavları (Final)', date: '2026-12-26', endDate: '2027-01-03', term: 'Güz Yarıyılı', type: 'exam' },
-    { id: 'g11', title: 'Bütünleme Sınavları', date: '2027-01-11', endDate: '2027-01-15', term: 'Güz Yarıyılı', type: 'exam' },
-    
-    // BAHAR YARIYILI
-    { id: 'b1', title: 'Özel Öğrenci Giden/Gelen Başvurusu İçin Son Gün', date: '2027-01-02', term: 'Bahar Yarıyılı', type: 'registration' },
-    { id: 'b2', title: 'Çift Anadal / Yandal Başvuruları', date: '2027-01-19', endDate: '2027-01-21', term: 'Bahar Yarıyılı', type: 'registration' },
-    { id: 'b3', title: 'Katkı Payı ve Öğrenim Ücreti Yatırma / Kayıt Yenileme ve Ders Kayıtları', date: '2027-02-08', endDate: '2027-02-12', term: 'Bahar Yarıyılı', type: 'registration' },
-    { id: 'b4', title: 'Ders Ekleme-Bırakma ve Danışman Onayı', date: '2027-02-08', endDate: '2027-02-16', term: 'Bahar Yarıyılı', type: 'registration' },
-    { id: 'b5', title: 'Bahar Yarıyılı Derslerinin Başlaması ve Sona Ermesi', date: '2027-02-15', endDate: '2027-06-11', term: 'Bahar Yarıyılı', type: 'other' },
-    { id: 'b6', title: 'Bahar Yarıyılı Ara Sınavları (Vize)', date: '2027-04-10', endDate: '2027-04-18', term: 'Bahar Yarıyılı', type: 'exam' },
-    { id: 'b7', title: 'Yarıyıl Sonu Sınavları (Final)', date: '2027-06-12', endDate: '2027-06-20', term: 'Bahar Yarıyılı', type: 'exam' },
-    { id: 'b8', title: 'Bütünleme Sınavları', date: '2027-06-24', endDate: '2027-06-27', term: 'Bahar Yarıyılı', type: 'exam' },
-    { id: 'b9', title: 'Yaz Stajı', date: '2027-06-28', endDate: '2027-08-27', term: 'Bahar Yarıyılı', type: 'other' },
-
-    // RESMİ TATİLLER
-    { id: 't1', title: 'Cumhuriyet Bayramı', date: '2026-10-29', term: 'Resmi Tatiller', type: 'holiday' },
-    { id: 't2', title: 'Yılbaşı Tatili', date: '2027-01-01', term: 'Resmi Tatiller', type: 'holiday' },
-    { id: 't3', title: 'Ramazan Bayramı', date: '2027-03-09', endDate: '2027-03-11', term: 'Resmi Tatiller', type: 'holiday' },
-    { id: 't4', title: 'Ulusal Egemenlik ve Çocuk Bayramı', date: '2027-04-23', term: 'Resmi Tatiller', type: 'holiday' },
-    { id: 't5', title: 'Emek ve Dayanışma Günü', date: '2027-05-01', term: 'Resmi Tatiller', type: 'holiday' },
-    { id: 't6', title: 'Atatürk’ü Anma, Gençlik ve Spor Bayramı', date: '2027-05-19', term: 'Resmi Tatiller', type: 'holiday' },
-    { id: 't7', title: 'Kurban Bayramı', date: '2027-05-16', endDate: '2027-05-19', term: 'Resmi Tatiller', type: 'holiday' },
-    { id: 't8', title: 'Demokrasi ve Milli Birlik Günü', date: '2027-07-15', term: 'Resmi Tatiller', type: 'holiday' },
-    { id: 't9', title: 'Zafer Bayramı', date: '2027-08-30', term: 'Resmi Tatiller', type: 'holiday' },
-  ];
+  return FALLBACK_CALENDAR_ITEMS;
 };
+
+export interface CalendarSourceTestResult {
+  success: boolean;
+  url?: string;
+  count?: number;
+  terms?: string[];
+  sample?: CalendarEvent[];
+  events?: CalendarEvent[];
+  error?: string;
+}
+
+export interface DiscoveredCalendarSource {
+  title: string;
+  url: string;
+  isDefault: boolean;
+}
+
+export function applyVerifiedCalendarEvents(sourceUrl: string, events: CalendarEvent[]): void {
+  if (!Array.isArray(events) || events.length === 0) return;
+  setStoredWithTTL('k7_cached_calendar', events);
+  setCachedCalendarSourceMeta(sourceUrl);
+  notifySyncSuccess('live');
+}
+
+export async function testCalendarSourceUrl(url: string): Promise<CalendarSourceTestResult> {
+  try {
+    const response = await safeFetch(
+      getApiUrl('/api/calendar/test'),
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      },
+      0,
+      20000
+    );
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data?.success) {
+      return data as CalendarSourceTestResult;
+    }
+    return {
+      success: false,
+      error: data?.error || 'Belirtilen sayfa doğrulanamadı veya takvim tablosu bulunamadı.'
+    };
+  } catch {
+    return {
+      success: false,
+      error: 'Sunucuya bağlanırken bir hata oluştu. Lütfen bağlantınızı kontrol edip tekrar deneyin.'
+    };
+  }
+}
+
+export async function discoverCalendarSources(): Promise<DiscoveredCalendarSource[]> {
+  const fallbackList: DiscoveredCalendarSource[] = [
+    {
+      title: 'Varsayılan Öğrenci İşleri Akademik Takvimi',
+      url: DEFAULT_CALENDAR_SOURCE_URL,
+      isDefault: true
+    }
+  ];
+  try {
+    const response = await safeFetch(getApiUrl('/api/calendar/discover'), {}, 0, 15000);
+    if (response.ok) {
+      const data = await response.json().catch(() => null);
+      if (data?.success && Array.isArray(data.candidates) && data.candidates.length > 0) {
+        return data.candidates as DiscoveredCalendarSource[];
+      }
+    }
+  } catch {
+    // Return default candidate on failure
+  }
+  return fallbackList;
+}
+
+const LUNAR_HOLIDAYS_BY_ACAD_START: Record<number, { ramazanStart: string; ramazanEnd: string; kurbanStart: string; kurbanEnd: string }> = {
+  2026: { ramazanStart: '2027-03-09', ramazanEnd: '2027-03-11', kurbanStart: '2027-05-16', kurbanEnd: '2027-05-19' },
+  2027: { ramazanStart: '2028-02-27', ramazanEnd: '2028-02-29', kurbanStart: '2028-05-05', kurbanEnd: '2028-05-08' },
+  2028: { ramazanStart: '2029-02-15', ramazanEnd: '2029-02-17', kurbanStart: '2029-04-24', kurbanEnd: '2029-04-27' },
+  2029: { ramazanStart: '2030-02-04', ramazanEnd: '2030-02-06', kurbanStart: '2030-04-13', kurbanEnd: '2030-04-16' },
+  2030: { ramazanStart: '2031-01-24', ramazanEnd: '2031-01-26', kurbanStart: '2031-04-02', kurbanEnd: '2031-04-05' },
+};
+
+const ACTIVE_LUNAR_HOLIDAYS = LUNAR_HOLIDAYS_BY_ACAD_START[ACTIVE_ACAD_START];
+
+export const FALLBACK_CALENDAR_ITEMS: CalendarEvent[] = [
+  // GÜZ YARIYILI
+  { id: 'g1', title: 'Özel Öğrenci Giden/Gelen Başvurusu İçin Son Gün', date: `${ACTIVE_ACAD_START}-08-14`, term: 'Güz Yarıyılı', type: 'registration' },
+  { id: 'g2', title: 'Ders Muafiyetleri İle İlgili Dekanlık/Müdürlüğe Başvuru İçin Son Gün', date: `${ACTIVE_ACAD_START}-08-28`, term: 'Güz Yarıyılı', type: 'registration' },
+  { id: 'g3', title: 'Çift Anadal / Yandal Başvuruları', date: `${ACTIVE_ACAD_START}-08-24`, endDate: `${ACTIVE_ACAD_START}-08-28`, term: 'Güz Yarıyılı', type: 'registration' },
+  { id: 'g4', title: 'Katkı Payı ve Öğrenim Ücreti Yatırma / Kayıt Yenileme ve Ders Kayıtları', date: `${ACTIVE_ACAD_START}-09-07`, endDate: `${ACTIVE_ACAD_START}-09-11`, term: 'Güz Yarıyılı', type: 'registration' },
+  { id: 'g5', title: 'Ders Ekleme-Bırakma ve Danışman Onayı', date: `${ACTIVE_ACAD_START}-09-07`, endDate: `${ACTIVE_ACAD_START}-09-15`, term: 'Güz Yarıyılı', type: 'registration' },
+  { id: 'g6', title: 'İlahiyat Fakültesi Hazırlık Sınıfı Muafiyet Sınavı', date: `${ACTIVE_ACAD_START}-09-14`, term: 'Güz Yarıyılı', type: 'exam' },
+  { id: 'g7', title: 'Yabancı Dil Muafiyeti İçin Yeterlilik Sınavı', date: `${ACTIVE_ACAD_START}-09-16`, term: 'Güz Yarıyılı', type: 'exam' },
+  { id: 'g8', title: 'Güz Yarıyılı Derslerinin Başlaması ve Sona Ermesi', date: `${ACTIVE_ACAD_START}-09-14`, endDate: `${ACTIVE_ACAD_START}-12-25`, term: 'Güz Yarıyılı', type: 'other' },
+  { id: 'g9', title: 'Güz Yarıyılı Ara Sınavları (Vize)', date: `${ACTIVE_ACAD_START}-10-31`, endDate: `${ACTIVE_ACAD_START}-11-08`, term: 'Güz Yarıyılı', type: 'exam' },
+  { id: 'g10', title: 'Yarıyıl Sonu Sınavları (Final)', date: `${ACTIVE_ACAD_START}-12-26`, endDate: `${ACTIVE_ACAD_END}-01-03`, term: 'Güz Yarıyılı', type: 'exam' },
+  { id: 'g11', title: 'Bütünleme Sınavları', date: `${ACTIVE_ACAD_END}-01-11`, endDate: `${ACTIVE_ACAD_END}-01-15`, term: 'Güz Yarıyılı', type: 'exam' },
+
+  // BAHAR YARIYILI
+  { id: 'b1', title: 'Özel Öğrenci Giden/Gelen Başvurusu İçin Son Gün', date: `${ACTIVE_ACAD_END}-01-02`, term: 'Bahar Yarıyılı', type: 'registration' },
+  { id: 'b2', title: 'Çift Anadal / Yandal Başvuruları', date: `${ACTIVE_ACAD_END}-01-19`, endDate: `${ACTIVE_ACAD_END}-01-21`, term: 'Bahar Yarıyılı', type: 'registration' },
+  { id: 'b3', title: 'Katkı Payı ve Öğrenim Ücreti Yatırma / Kayıt Yenileme ve Ders Kayıtları', date: `${ACTIVE_ACAD_END}-02-08`, endDate: `${ACTIVE_ACAD_END}-02-12`, term: 'Bahar Yarıyılı', type: 'registration' },
+  { id: 'b4', title: 'Ders Ekleme-Bırakma ve Danışman Onayı', date: `${ACTIVE_ACAD_END}-02-08`, endDate: `${ACTIVE_ACAD_END}-02-16`, term: 'Bahar Yarıyılı', type: 'registration' },
+  { id: 'b5', title: 'Bahar Yarıyılı Derslerinin Başlaması ve Sona Ermesi', date: `${ACTIVE_ACAD_END}-02-15`, endDate: `${ACTIVE_ACAD_END}-06-11`, term: 'Bahar Yarıyılı', type: 'other' },
+  { id: 'b6', title: 'Bahar Yarıyılı Ara Sınavları (Vize)', date: `${ACTIVE_ACAD_END}-04-10`, endDate: `${ACTIVE_ACAD_END}-04-18`, term: 'Bahar Yarıyılı', type: 'exam' },
+  { id: 'b7', title: 'Yarıyıl Sonu Sınavları (Final)', date: `${ACTIVE_ACAD_END}-06-12`, endDate: `${ACTIVE_ACAD_END}-06-20`, term: 'Bahar Yarıyılı', type: 'exam' },
+  { id: 'b8', title: 'Bütünleme Sınavları', date: `${ACTIVE_ACAD_END}-06-24`, endDate: `${ACTIVE_ACAD_END}-06-27`, term: 'Bahar Yarıyılı', type: 'exam' },
+  { id: 'b9', title: 'Yaz Stajı', date: `${ACTIVE_ACAD_END}-06-28`, endDate: `${ACTIVE_ACAD_END}-08-27`, term: 'Bahar Yarıyılı', type: 'other' },
+
+  // RESMİ TATİLLER
+  { id: 't1', title: 'Cumhuriyet Bayramı', date: `${ACTIVE_ACAD_START}-10-29`, term: 'Resmi Tatiller', type: 'holiday' },
+  { id: 't2', title: 'Yılbaşı Tatili', date: `${ACTIVE_ACAD_END}-01-01`, term: 'Resmi Tatiller', type: 'holiday' },
+  ...(ACTIVE_LUNAR_HOLIDAYS
+    ? [
+        { id: 't3', title: 'Ramazan Bayramı', date: ACTIVE_LUNAR_HOLIDAYS.ramazanStart, endDate: ACTIVE_LUNAR_HOLIDAYS.ramazanEnd, term: 'Resmi Tatiller', type: 'holiday' as const },
+      ]
+    : []),
+  { id: 't4', title: 'Ulusal Egemenlik ve Çocuk Bayramı', date: `${ACTIVE_ACAD_END}-04-23`, term: 'Resmi Tatiller', type: 'holiday' },
+  { id: 't5', title: 'Emek ve Dayanışma Günü', date: `${ACTIVE_ACAD_END}-05-01`, term: 'Resmi Tatiller', type: 'holiday' },
+  { id: 't6', title: 'Atatürk’ü Anma, Gençlik ve Spor Bayramı', date: `${ACTIVE_ACAD_END}-05-19`, term: 'Resmi Tatiller', type: 'holiday' },
+  ...(ACTIVE_LUNAR_HOLIDAYS
+    ? [
+        { id: 't7', title: 'Kurban Bayramı', date: ACTIVE_LUNAR_HOLIDAYS.kurbanStart, endDate: ACTIVE_LUNAR_HOLIDAYS.kurbanEnd, term: 'Resmi Tatiller', type: 'holiday' as const },
+      ]
+    : []),
+  { id: 't8', title: 'Demokrasi ve Milli Birlik Günü', date: `${ACTIVE_ACAD_END}-07-15`, term: 'Resmi Tatiller', type: 'holiday' },
+  { id: 't9', title: 'Zafer Bayramı', date: `${ACTIVE_ACAD_END}-08-30`, term: 'Resmi Tatiller', type: 'holiday' },
+];
 
 export const getPhonebook = async (query: string = ''): Promise<PhonebookEntry[]> => {
   try {
@@ -1479,8 +1737,8 @@ export const getPhoneDirectory = async (
     console.warn('Telefon rehberi canlı alınamadı, yerleşik veriler kullanılıyor:', err);
   }
 
-  const cached = getStoredWithTTL<DirectoryUnit[]>(cacheKey, 14 * 24 * 60 * 60 * 1000, FALLBACK_PHONE_DIRECTORY);
-  let list = cached.data && cached.data.length > 0 ? cached.data : FALLBACK_PHONE_DIRECTORY;
+  const cached = getStoredWithTTL<DirectoryUnit[]>(cacheKey, 14 * 24 * 60 * 60 * 1000, []);
+  let list = cached.data && cached.data.length > 0 ? cached.data : await loadFallbackPhoneDirectory();
 
   if (category && category !== 'all') {
     list = list.filter(u => u.category.toLowerCase() === category.toLowerCase());
@@ -1581,7 +1839,7 @@ export const getStaff = async (
     return cached.data;
   }
 
-  let list = ACADEMIC_STAFF_DATA;
+  let list = await loadFallbackStaff();
   if (category && category !== 'all') {
     list = list.filter(s => s.unitCategory === category);
   }
@@ -1773,9 +2031,9 @@ export const getForms = async (
     console.warn("Matbu formlar canlı alınamadı, yerleşik formlar kullanılıyor:", err);
   }
   
-  let cached = getStoredWithTTL<CampusForm[]>('k7_cached_forms_v5', CACHE_TTL.FORMS, FALLBACK_FORMS).data;
+  let cached = getStoredWithTTL<CampusForm[]>('k7_cached_forms_v5', CACHE_TTL.FORMS, []).data;
   if (!isValidFormList(cached)) {
-    cached = FALLBACK_FORMS;
+    cached = await loadFallbackForms();
   }
 
   let fallback = cached;
@@ -1938,18 +2196,24 @@ export const getCampusMapLocations = async (): Promise<CampusBuilding[]> => {
     // Clean old outdated map cache
     if (typeof window !== 'undefined') {
       localStorage.removeItem('k7_cached_campusmap');
+      localStorage.removeItem('k7_cached_campusmap_v2');
+      localStorage.removeItem('k7_cached_campusmap_v3');
+      localStorage.removeItem('k7_cached_campusmap_v4');
+      localStorage.removeItem('k7_cached_campusmap_v5');
+      localStorage.removeItem('k7_cached_campusmap_v6');
+      localStorage.removeItem('k7_cached_campusmap_v7');
     }
     const response = await safeFetch(getApiUrl('/api/campus-map'));
     if (response.ok) {
       const data = await response.json();
-      if (Array.isArray(data) && data.length >= 15) {
-        setStoredWithTTL('k7_cached_campusmap_v2', data);
+      if (Array.isArray(data) && data.length >= 27) {
+        setStoredWithTTL('k7_cached_campusmap_v8', data);
         return data;
       }
     }
   } catch (err) {
     console.warn("Kampüs haritası canlı alınamadı, yerleşik veriler kullanılıyor:", err);
   }
-  const cached = getStoredWithTTL<CampusBuilding[]>('k7_cached_campusmap_v2', CACHE_TTL.MAP, FALLBACK_CAMPUS_MAP);
-  return (cached.data && cached.data.length >= 15) ? cached.data : FALLBACK_CAMPUS_MAP;
+  const cached = getStoredWithTTL<CampusBuilding[]>('k7_cached_campusmap_v8', CACHE_TTL.MAP, FALLBACK_CAMPUS_MAP);
+  return (cached.data && cached.data.length >= 27) ? cached.data : FALLBACK_CAMPUS_MAP;
 };

@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -19,18 +20,21 @@ import {
   BellRing,
   Share2,
   FileText,
+  FileCheck,
   GraduationCap,
   SlidersHorizontal,
   UserCheck,
   Calculator,
   ImageDown
-} from 'lucide-react';
+} from '../components/icons/AdaptiveIcon';
 import WeeklyTimetable from '../components/schedule/WeeklyTimetable';
 import ExamScheduleView from '../components/schedule/ExamScheduleView';
 import CourseNotesView from '../components/schedule/CourseNotesView';
+import AssignmentsView from '../components/schedule/AssignmentsView';
 import CourseFormModal from '../components/schedule/CourseFormModal';
 import ExamFormModal from '../components/schedule/ExamFormModal';
 import CourseNoteFormModal from '../components/schedule/CourseNoteFormModal';
+import AssignmentFormModal from '../components/schedule/AssignmentFormModal';
 import ScheduleNotificationModal from '../components/schedule/ScheduleNotificationModal';
 import ScheduleTemplateModal from '../components/schedule/ScheduleTemplateModal';
 import ScheduleExportImageModal from '../components/schedule/ScheduleExportImageModal';
@@ -54,35 +58,64 @@ import {
   resetSampleCourseNotes,
   COURSE_NOTES_CHANGED_EVENT,
 } from '../lib/scheduleNotesStorage';
-import { CourseItem, ExamItem, CourseNoteItem } from '../types/schedule';
+import {
+  getStoredAssignments,
+  toggleAssignmentCompleted,
+  toggleAssignmentReminder,
+  deleteAssignment,
+  clearCompletedAssignments,
+  resetSampleAssignments,
+  ASSIGNMENTS_CHANGED_EVENT,
+} from '../lib/scheduleAssignmentsStorage';
+import { CourseItem, ExamItem, CourseNoteItem, AssignmentItem } from '../types/schedule';
 import toast from 'react-hot-toast';
 
 export default function SchedulePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<'courses' | 'exams' | 'notes'>(() => {
+  const [activeTab, setActiveTab] = useState<'courses' | 'assignments' | 'exams' | 'notes'>(() => {
     const tabParam = new URLSearchParams(window.location.search).get('tab');
-    if (tabParam === 'notes' || tabParam === 'exams' || tabParam === 'courses') {
+    if (
+      tabParam === 'notes' ||
+      tabParam === 'exams' ||
+      tabParam === 'courses' ||
+      tabParam === 'assignments'
+    ) {
       return tabParam;
     }
     return 'courses';
   });
 
-  const handleTabChange = (tab: 'courses' | 'exams' | 'notes') => {
+  const handleTabChange = (tab: 'courses' | 'assignments' | 'exams' | 'notes') => {
     setActiveTab(tab);
     setSearchParams({ tab });
   };
 
   useEffect(() => {
     const tabParam = searchParams.get('tab') || (location.state as any)?.tab;
-    if (tabParam === 'notes' || tabParam === 'exams' || tabParam === 'courses') {
+    if (
+      tabParam === 'notes' ||
+      tabParam === 'exams' ||
+      tabParam === 'courses' ||
+      tabParam === 'assignments'
+    ) {
       setActiveTab(tabParam);
     }
+    const gradeParam = searchParams.get('grade') || (location.state as any)?.grade;
+    if (gradeParam !== null && gradeParam !== undefined) {
+      const parsedGrade = parseInt(String(gradeParam), 10);
+      if (!Number.isNaN(parsedGrade) && parsedGrade >= 1 && parsedGrade <= 4) {
+        setSelectedGrade(parsedGrade);
+        setActiveGrade(parsedGrade);
+      }
+    }
     const actionParam = searchParams.get('action') || (location.state as any)?.action;
+    const gpaTabParam = searchParams.get('gpaTab') || (location.state as any)?.gpaTab;
     if (actionParam === 'attendance') {
       setIsAttendanceModalOpen(true);
     } else if (actionParam === 'gpa') {
+      setGpaModalInitialTab(gpaTabParam === 'gpa' ? 'gpa' : 'simulator');
       setIsGpaModalOpen(true);
     } else if (actionParam === 'export_image') {
       setIsExportImageModalOpen(true);
@@ -90,11 +123,17 @@ export default function SchedulePage() {
       setIsNotificationModalOpen(true);
     } else if (actionParam === 'template') {
       setIsTemplateModalOpen(true);
+    } else if (actionParam === 'add_assignment') {
+      setActiveTab('assignments');
+      setEditingAssignment(null);
+      setAssignmentInitialCourse(null);
+      setIsAssignmentFormOpen(true);
     }
   }, [searchParams, location.state]);
   const [courses, setCourses] = useState<CourseItem[]>(getStoredCourses);
   const [exams, setExams] = useState<ExamItem[]>(getStoredExams);
   const [notes, setNotes] = useState<CourseNoteItem[]>(getStoredCourseNotes);
+  const [assignments, setAssignments] = useState<AssignmentItem[]>(getStoredAssignments);
   const [selectedGrade, setSelectedGrade] = useState<number>(() => {
     const g = getActiveGrade();
     return g > 0 ? g : 1;
@@ -107,20 +146,91 @@ export default function SchedulePage() {
   const [isCourseFormOpen, setIsCourseFormOpen] = useState(false);
   const [isExamFormOpen, setIsExamFormOpen] = useState(false);
   const [isNoteFormOpen, setIsNoteFormOpen] = useState(false);
+  const [isAssignmentFormOpen, setIsAssignmentFormOpen] = useState(false);
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
   const [isExportImageModalOpen, setIsExportImageModalOpen] = useState(false);
   const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
+  const [attendanceInitialCourseId, setAttendanceInitialCourseId] = useState<string | null>(null);
   const [isGpaModalOpen, setIsGpaModalOpen] = useState(false);
+  const [gpaModalInitialTab, setGpaModalInitialTab] = useState<'simulator' | 'gpa'>('simulator');
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
+  const [confirmingClearAll, setConfirmingClearAll] = useState(false);
+  const toolsButtonRef = useRef<HTMLButtonElement>(null);
+  const [toolsMenuPos, setToolsMenuPos] = useState<{
+    left: number;
+    width: number;
+    top?: number;
+    bottom?: number;
+    maxHeight: number;
+    placement: 'bottom' | 'top';
+  } | null>(null);
   const [editingCourse, setEditingCourse] = useState<CourseItem | null>(null);
   const [editingExam, setEditingExam] = useState<ExamItem | null>(null);
   const [editingNote, setEditingNote] = useState<CourseNoteItem | null>(null);
   const [noteInitialCourse, setNoteInitialCourse] = useState<CourseItem | null>(null);
+  const [editingAssignment, setEditingAssignment] = useState<AssignmentItem | null>(null);
+  const [assignmentInitialCourse, setAssignmentInitialCourse] = useState<CourseItem | null>(null);
+
+  const updateToolsMenuPosition = useCallback(() => {
+    const btn = toolsButtonRef.current;
+    if (!btn || typeof window === 'undefined') return;
+
+    const rect = btn.getBoundingClientRect();
+    const margin = 12;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(272, Math.max(220, vw - margin * 2));
+
+    const idealLeft = rect.right - width;
+    const left = Math.max(margin, Math.min(idealLeft, vw - width - margin));
+
+    const spaceBelow = vh - rect.bottom - margin - 8;
+    const spaceAbove = rect.top - margin - 8;
+    const openUpward = spaceBelow < 320 && spaceAbove > spaceBelow;
+
+    if (openUpward) {
+      setToolsMenuPos({
+        left,
+        width,
+        bottom: Math.max(margin, vh - rect.top + 8),
+        maxHeight: Math.max(180, spaceAbove),
+        placement: 'top',
+      });
+    } else {
+      setToolsMenuPos({
+        left,
+        width,
+        top: Math.max(margin, rect.bottom + 8),
+        maxHeight: Math.max(180, spaceBelow),
+        placement: 'bottom',
+      });
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!isToolsMenuOpen) return;
+    updateToolsMenuPosition();
+    window.addEventListener('resize', updateToolsMenuPosition);
+    window.addEventListener('scroll', updateToolsMenuPosition, { passive: true, capture: true });
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsToolsMenuOpen(false);
+        setConfirmingClearAll(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('resize', updateToolsMenuPosition);
+      window.removeEventListener('scroll', updateToolsMenuPosition, { capture: true });
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isToolsMenuOpen, updateToolsMenuPosition]);
 
   const reloadData = useCallback(() => {
     setCourses(getStoredCourses());
     setExams(getStoredExams());
     setNotes(getStoredCourseNotes());
+    setAssignments(getStoredAssignments());
     setSelectedGrade(getActiveGrade());
   }, []);
 
@@ -129,9 +239,11 @@ export default function SchedulePage() {
     const handleChanged = () => reloadData();
     window.addEventListener(SCHEDULE_CHANGED_EVENT, handleChanged);
     window.addEventListener(COURSE_NOTES_CHANGED_EVENT, handleChanged);
+    window.addEventListener(ASSIGNMENTS_CHANGED_EVENT, handleChanged);
     return () => {
       window.removeEventListener(SCHEDULE_CHANGED_EVENT, handleChanged);
       window.removeEventListener(COURSE_NOTES_CHANGED_EVENT, handleChanged);
+      window.removeEventListener(ASSIGNMENTS_CHANGED_EVENT, handleChanged);
     };
   }, [reloadData]);
 
@@ -158,10 +270,50 @@ export default function SchedulePage() {
     toast.success('Sınav takvimden silindi.');
   };
 
+  const handleToggleAssignmentCompleted = (id: string) => {
+    const toggled = toggleAssignmentCompleted(id);
+    reloadData();
+    if (toggled) {
+      toast.success(
+        toggled.isCompleted
+          ? `"${toggled.title}" tamamlandı olarak işaretlendi.`
+          : `"${toggled.title}" aktif görevlere geri alındı.`
+      );
+    }
+  };
+
+  const handleToggleAssignmentReminder = (id: string) => {
+    const updated = toggleAssignmentReminder(id);
+    reloadData();
+    if (updated) {
+      if (updated.reminderEnabled) {
+        toast.success(`"${updated.title}" için teslim bildirimi açıldı.`);
+      } else {
+        toast(`"${updated.title}" için teslim bildirimi kapatıldı.`);
+      }
+    }
+  };
+
+  const handleDeleteAssignment = (id: string) => {
+    deleteAssignment(id);
+    reloadData();
+    toast.success('Teslim görevi silindi.');
+  };
+
+  const handleClearCompletedAssignments = () => {
+    const removed = clearCompletedAssignments();
+    reloadData();
+    if (removed > 0) {
+      toast.success(`${removed} tamamlanan görev temizlendi.`);
+    }
+  };
+
+  const pendingAssignmentsCount = assignments.filter((a) => !a.isCompleted).length;
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-8 sm:pb-12 space-y-6">
+    <div className="max-w-6xl mx-auto pb-8 sm:pb-12 space-y-5 min-w-0">
       {/* Top Back Navigation Bar */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           onClick={() => navigate('/')}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-white/10 dark:hover:bg-white/15 text-stone-700 dark:text-stone-300 text-xs font-semibold transition-all border border-stone-200/80 dark:border-white/10 active:scale-95 cursor-pointer shadow-xs"
@@ -180,9 +332,11 @@ export default function SchedulePage() {
       </div>
 
       {/* Modern, Clean & Spacious Header Card */}
-      <div className="relative p-5 sm:p-6 rounded-3xl bg-white dark:bg-[#1d3540] border border-stone-200/90 dark:border-white/10 shadow-sm overflow-visible">
-        {/* Ambient background glow */}
-        <div className="absolute -top-12 -right-12 w-48 h-48 bg-[#8a2a43]/5 dark:bg-[#8a2a43]/15 rounded-full blur-2xl pointer-events-none" />
+      <div className="relative p-4 sm:p-6 rounded-3xl bg-white dark:bg-[#1d3540] border border-stone-200/90 dark:border-white/10 shadow-sm overflow-visible">
+        {/* Ambient background glow clipped cleanly inside card bounds */}
+        <div className="absolute inset-0 rounded-3xl overflow-hidden pointer-events-none">
+          <div className="absolute -top-12 -right-12 w-48 h-48 bg-[#8a2a43]/5 dark:bg-[#8a2a43]/15 rounded-full blur-2xl" />
+        </div>
 
         {/* Top Section: Title & Actions */}
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -196,18 +350,18 @@ export default function SchedulePage() {
                 <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-stone-900 dark:text-white tracking-tight leading-tight">
                   Derslerim
                 </h1>
-                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-white/10">
-                  {courses.length} Ders • {notes.length} Not • {exams.length} Sınav
+                <span className="text-xs font-medium text-stone-500 dark:text-stone-400 tabular-nums">
+                  {courses.length} Ders · {pendingAssignmentsCount} Aktif Ödev · {notes.length} Not · {exams.length} Sınav
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-300 font-medium mt-0.5">
-                Haftalık Ders Programı, Notlar ve Sınav Takvimi
+                Haftalık Ders Programı, Ödev & Proje Teslimleri, Notlar ve Sınav Takvimi
               </p>
             </div>
           </div>
 
           {/* Primary Action & Unified Tools Menu */}
-          <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto sm:self-center shrink-0">
             {/* Primary Action Button */}
             <button
               onClick={
@@ -215,6 +369,12 @@ export default function SchedulePage() {
                   ? () => {
                       setEditingCourse(null);
                       setIsCourseFormOpen(true);
+                    }
+                  : activeTab === 'assignments'
+                  ? () => {
+                      setEditingAssignment(null);
+                      setAssignmentInitialCourse(null);
+                      setIsAssignmentFormOpen(true);
                     }
                   : activeTab === 'exams'
                   ? () => {
@@ -227,12 +387,14 @@ export default function SchedulePage() {
                       setIsNoteFormOpen(true);
                     }
               }
-              className="px-4 py-2.5 bg-[#8a2a43] hover:bg-[#742036] active:scale-95 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+              className="px-4 py-2.5 bg-[#8a2a43] hover:bg-[#742036] active:scale-95 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>
                 {activeTab === 'courses'
                   ? 'Ders Ekle'
+                  : activeTab === 'assignments'
+                  ? 'Ödev / Proje Ekle'
                   : activeTab === 'exams'
                   ? 'Sınav Ekle'
                   : 'Not Ekle'}
@@ -242,8 +404,19 @@ export default function SchedulePage() {
             {/* Tools & Operations Menu */}
             <div className="relative">
               <button
+                ref={toolsButtonRef}
                 type="button"
-                onClick={() => setIsToolsMenuOpen(!isToolsMenuOpen)}
+                aria-haspopup="menu"
+                aria-expanded={isToolsMenuOpen}
+                onClick={() => {
+                  setConfirmingClearAll(false);
+                  if (!isToolsMenuOpen) {
+                    updateToolsMenuPosition();
+                    setIsToolsMenuOpen(true);
+                  } else {
+                    setIsToolsMenuOpen(false);
+                  }
+                }}
                 className={`px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border ${
                   isToolsMenuOpen
                     ? 'bg-stone-200 dark:bg-white/20 text-stone-900 dark:text-white border-stone-300 dark:border-white/20'
@@ -255,27 +428,41 @@ export default function SchedulePage() {
                 <span>İşlemler</span>
               </button>
 
-              {/* Tools Dropdown Popover */}
-              <AnimatePresence>
-                {isToolsMenuOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-30"
-                      onClick={() => setIsToolsMenuOpen(false)}
-                    />
+              {/* Tools Dropdown Popover (Viewport-Clamped Portal) */}
+              {typeof document !== 'undefined' &&
+                createPortal(
+                  <AnimatePresence>
+                    {isToolsMenuOpen && toolsMenuPos && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-[110] bg-black/15 dark:bg-black/30"
+                          onClick={() => {
+                            setIsToolsMenuOpen(false);
+                            setConfirmingClearAll(false);
+                          }}
+                        />
 
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.95, y: -4 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.95, y: -4 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-[#152730] border border-stone-200 dark:border-white/15 shadow-xl p-1.5 z-40 space-y-1"
-                    >
-                      <div className="px-3 py-1.5 border-b border-stone-100 dark:border-white/5">
-                        <span className="text-[11px] font-bold text-stone-600 dark:text-stone-300 uppercase tracking-wider">
-                          Program Araçları
-                        </span>
-                      </div>
+                        <motion.div
+                          role="menu"
+                          initial={{ opacity: 0, scale: 0.96, y: toolsMenuPos.placement === 'top' ? 6 : -6 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.96, y: toolsMenuPos.placement === 'top' ? 6 : -6 }}
+                          transition={{ duration: 0.15 }}
+                          style={{
+                            left: toolsMenuPos.left,
+                            width: toolsMenuPos.width,
+                            maxHeight: toolsMenuPos.maxHeight,
+                            ...(toolsMenuPos.placement === 'top'
+                              ? { bottom: toolsMenuPos.bottom }
+                              : { top: toolsMenuPos.top }),
+                          }}
+                          className="fixed z-[115] rounded-2xl bg-white dark:bg-[#152730] border border-stone-200 dark:border-white/15 shadow-2xl p-1.5 space-y-1 overflow-y-auto overscroll-contain"
+                        >
+                          <div className="px-3 py-1.5 border-b border-stone-100 dark:border-white/5">
+                            <span className="text-[11px] font-bold text-stone-600 dark:text-stone-300 uppercase tracking-wider">
+                              Program Araçları
+                            </span>
+                          </div>
 
                       <button
                         type="button"
@@ -296,6 +483,7 @@ export default function SchedulePage() {
                         type="button"
                         onClick={() => {
                           setIsToolsMenuOpen(false);
+                          setAttendanceInitialCourseId(null);
                           setIsAttendanceModalOpen(true);
                         }}
                         className="w-full px-3 py-2 text-left rounded-xl hover:bg-stone-100 dark:hover:bg-white/10 text-xs font-medium text-stone-700 dark:text-stone-200 flex items-center gap-2.5 transition-colors cursor-pointer"
@@ -332,7 +520,7 @@ export default function SchedulePage() {
                         }}
                         className="w-full px-3 py-2 text-left rounded-xl hover:bg-stone-100 dark:hover:bg-white/10 text-xs font-medium text-stone-700 dark:text-stone-200 flex items-center gap-2.5 transition-colors cursor-pointer"
                       >
-                        <BellRing className="w-4 h-4 text-[#8a2a43] dark:text-rose-300 shrink-0" />
+                        <BellRing className="w-4 h-4 text-[#8a2a43] dark:text-[#ff577f] shrink-0" />
                         <div className="flex-1">
                           <div className="font-semibold">Ders Bildirimleri</div>
                           <div className="text-[10px] text-stone-600 dark:text-stone-300">10 ve 5 dk kala otomatik uyarı</div>
@@ -348,7 +536,7 @@ export default function SchedulePage() {
                         }}
                         className="w-full px-3 py-2 text-left rounded-xl hover:bg-stone-100 dark:hover:bg-white/10 text-xs font-medium text-stone-700 dark:text-stone-200 flex items-center gap-2.5 transition-colors cursor-pointer"
                       >
-                        <Share2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <Share2 className="w-4 h-4 text-[#8a2a43] dark:text-[#ff577f] shrink-0" />
                         <div className="flex-1">
                           <div className="font-semibold">Şablon Paylaş & Yükle</div>
                           <div className="text-[10px] text-stone-600 dark:text-stone-300">Dosya veya kodla paylaş</div>
@@ -363,8 +551,9 @@ export default function SchedulePage() {
                           setIsToolsMenuOpen(false);
                           resetSampleSchedule();
                           resetSampleCourseNotes();
+                          resetSampleAssignments();
                           reloadData();
-                          toast.success('Örnek ders programı ve ders notları yüklendi!');
+                          toast.success('Örnek ders programı, ödevler ve ders notları yüklendi!');
                         }}
                         className="w-full px-3 py-2 text-left rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950/30 text-xs font-medium text-blue-700 dark:text-blue-300 flex items-center gap-2.5 transition-colors cursor-pointer"
                       >
@@ -376,27 +565,52 @@ export default function SchedulePage() {
                       </button>
 
                       {(courses.length > 0 || exams.length > 0) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsToolsMenuOpen(false);
-                            if (window.confirm('Tüm kayıtlı ders programı ve sınavları sıfırlamak istediğinize emin misiniz?')) {
-                              handleClearAll();
-                            }
-                          }}
-                          className="w-full px-3 py-2 text-left rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-center gap-2.5 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                          <div className="flex-1">
-                            <div className="font-semibold">Programı Sıfırla</div>
-                            <div className="text-[10px] text-stone-600 dark:text-stone-300">Tüm ders ve sınavları temizle</div>
+                        confirmingClearAll ? (
+                          <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-500/30 space-y-2">
+                            <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 leading-snug">
+                              Tüm kayıtlı dersler ve sınavlar silinsin mi?
+                            </p>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmingClearAll(false);
+                                  setIsToolsMenuOpen(false);
+                                  handleClearAll();
+                                }}
+                                className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                              >
+                                Evet, Sıfırla
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmingClearAll(false)}
+                                className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-white/10 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-white/10 text-[11px] font-semibold transition-colors cursor-pointer"
+                              >
+                                Vazgeç
+                              </button>
+                            </div>
                           </div>
-                        </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingClearAll(true)}
+                            className="w-full px-3 py-2 text-left rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-center gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                            <div className="flex-1">
+                              <div className="font-semibold">Programı Sıfırla</div>
+                              <div className="text-[10px] text-stone-600 dark:text-stone-300">Tüm ders ve sınavları temizle</div>
+                            </div>
+                          </button>
+                        )
                       )}
-                    </motion.div>
-                  </>
+                        </motion.div>
+                      </>
+                    )}
+                  </AnimatePresence>,
+                  document.body
                 )}
-              </AnimatePresence>
             </div>
           </div>
         </div>
@@ -416,19 +630,16 @@ export default function SchedulePage() {
                 setTemplateModalInitialMode('export');
                 setIsTemplateModalOpen(true);
               }}
-              className="col-span-2 sm:col-span-1 flex items-center gap-2.5 p-2 sm:p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/15 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 border border-emerald-500/25 dark:border-emerald-500/30 transition-all cursor-pointer text-left active:scale-[0.98] group shadow-2xs"
+              className="col-span-2 sm:col-span-1 flex items-center gap-2.5 p-2 sm:p-2.5 rounded-xl bg-stone-50/80 hover:bg-stone-100 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-stone-200/70 dark:border-white/5 transition-all cursor-pointer text-left active:scale-[0.98] group"
             >
-              <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-xs">
+              <div className="w-8 h-8 rounded-lg bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#ff577f] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                 <Share2 className="w-4 h-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-emerald-950 dark:text-emerald-200 truncate flex items-center gap-1">
-                  <span>Şablon Paylaş</span>
-                  <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-600/20 text-emerald-800 dark:text-emerald-300 font-bold">
-                    Aktar
-                  </span>
+                <div className="text-xs font-bold text-stone-900 dark:text-white truncate">
+                  Şablon Paylaş
                 </div>
-                <div className="text-[10px] text-emerald-800/80 dark:text-emerald-300/80 truncate">
+                <div className="text-[10px] text-stone-600 dark:text-stone-300 truncate">
                   Dışa/İçe Aktar & Kod
                 </div>
               </div>
@@ -456,7 +667,10 @@ export default function SchedulePage() {
             {/* 3. Devamsızlık Takibi */}
             <button
               type="button"
-              onClick={() => setIsAttendanceModalOpen(true)}
+              onClick={() => {
+                setAttendanceInitialCourseId(null);
+                setIsAttendanceModalOpen(true);
+              }}
               className="flex items-center gap-2.5 p-2 sm:p-2.5 rounded-xl bg-stone-50/80 hover:bg-stone-100 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-stone-200/70 dark:border-white/5 transition-all cursor-pointer text-left active:scale-[0.98] group"
             >
               <div className="w-8 h-8 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -497,7 +711,7 @@ export default function SchedulePage() {
               onClick={() => setIsNotificationModalOpen(true)}
               className="flex items-center gap-2.5 p-2 sm:p-2.5 rounded-xl bg-stone-50/80 hover:bg-stone-100 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-stone-200/70 dark:border-white/5 transition-all cursor-pointer text-left active:scale-[0.98] group"
             >
-              <div className="w-8 h-8 rounded-lg bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#f4a261] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <div className="w-8 h-8 rounded-lg bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#ff577f] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                 <BellRing className="w-4 h-4" />
               </div>
               <div className="min-w-0 flex-1">
@@ -513,51 +727,60 @@ export default function SchedulePage() {
         </div>
       </div>
 
-      {/* Main Mode Segmented Control Bar (Derslerim Modları) - Robust 3-Column Grid */}
-      <div className="grid grid-cols-3 gap-1 p-1 sm:p-1.5 rounded-2xl bg-stone-100 dark:bg-white/5 border border-stone-200/80 dark:border-white/10 max-w-2xl mx-auto shadow-2xs">
+      {/* Main Mode Segmented Control Bar (Derslerim Modları) - 4-Column Responsive Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 sm:p-1.5 rounded-2xl bg-stone-100 dark:bg-white/5 border border-stone-200/80 dark:border-white/10 max-w-3xl mx-auto w-full min-w-0 shadow-2xs">
         <button
           onClick={() => handleTabChange('courses')}
-          className={`py-2 px-1.5 sm:py-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 sm:gap-2 transition-all cursor-pointer min-w-0 ${
+          className={`min-h-[40px] py-2 px-2 sm:py-2.5 sm:px-3 rounded-xl text-xs sm:text-[13px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 whitespace-nowrap ${
             activeTab === 'courses'
+              ? 'bg-white dark:bg-[#1d3540] text-[#8a2a43] dark:text-[#ff577f] shadow-sm'
+              : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+          }`}
+        >
+          <BookOpen className="w-4 h-4 shrink-0 text-[#8a2a43] dark:text-[#ff577f]" />
+          <span className="truncate">Ders Programı</span>
+          <span className="text-[11px] tabular-nums opacity-75 shrink-0">({courses.length})</span>
+        </button>
+
+        <button
+          onClick={() => handleTabChange('assignments')}
+          className={`min-h-[40px] py-2 px-2 sm:py-2.5 sm:px-3 rounded-xl text-xs sm:text-[13px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 whitespace-nowrap ${
+            activeTab === 'assignments'
               ? 'bg-white dark:bg-[#1d3540] text-amber-700 dark:text-amber-400 shadow-sm'
               : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
           }`}
         >
-          <BookOpen className="w-4 h-4 min-w-4 min-h-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span className="truncate">Ders Programı</span>
-          <span className="text-[10px] px-1 sm:px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-200 font-bold shrink-0">
-            {courses.length}
+          <FileCheck className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span className="truncate">Ödev & Proje</span>
+          <span className="text-[11px] tabular-nums opacity-75 shrink-0">
+            ({pendingAssignmentsCount})
           </span>
         </button>
 
         <button
           onClick={() => handleTabChange('notes')}
-          className={`py-2 px-1.5 sm:py-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 sm:gap-2 transition-all cursor-pointer min-w-0 ${
+          className={`min-h-[40px] py-2 px-2 sm:py-2.5 sm:px-3 rounded-xl text-xs sm:text-[13px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 whitespace-nowrap ${
             activeTab === 'notes'
-              ? 'bg-white dark:bg-[#1d3540] text-[#8a2a43] dark:text-[#f4a261] shadow-sm'
+              ? 'bg-white dark:bg-[#1d3540] text-[#8a2a43] dark:text-[#ff577f] shadow-sm'
               : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
           }`}
         >
-          <FileText className="w-4 h-4 min-w-4 min-h-4 shrink-0 text-[#8a2a43] dark:text-[#f4a261]" />
+          <FileText className="w-4 h-4 shrink-0 text-[#8a2a43] dark:text-[#ff577f]" />
           <span className="truncate">Ders Notları</span>
-          <span className="text-[10px] px-1 sm:px-1.5 py-0.5 rounded-md bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#f4a261] font-bold shrink-0">
-            {notes.length}
-          </span>
+          <span className="text-[11px] tabular-nums opacity-75 shrink-0">({notes.length})</span>
         </button>
 
         <button
           onClick={() => handleTabChange('exams')}
-          className={`py-2 px-1.5 sm:py-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 sm:gap-2 transition-all cursor-pointer min-w-0 ${
+          className={`min-h-[40px] py-2 px-2 sm:py-2.5 sm:px-3 rounded-xl text-xs sm:text-[13px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 whitespace-nowrap ${
             activeTab === 'exams'
               ? 'bg-white dark:bg-[#1d3540] text-rose-600 dark:text-rose-400 shadow-sm'
               : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
           }`}
         >
-          <Calendar className="w-4 h-4 min-w-4 min-h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+          <Calendar className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
           <span className="truncate">Sınav Takvimi</span>
-          <span className="text-[10px] px-1 sm:px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-800 dark:text-rose-200 font-bold shrink-0">
-            {exams.length}
-          </span>
+          <span className="text-[11px] tabular-nums opacity-75 shrink-0">({exams.length})</span>
         </button>
       </div>
 
@@ -569,7 +792,7 @@ export default function SchedulePage() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.18 }}
           >
             <WeeklyTimetable
               courses={courses}
@@ -586,8 +809,45 @@ export default function SchedulePage() {
                 setEditingNote(null);
                 setIsNoteFormOpen(true);
               }}
+              onAddAssignment={(course) => {
+                setAssignmentInitialCourse(course);
+                setEditingAssignment(null);
+                setIsAssignmentFormOpen(true);
+              }}
+              onOpenAttendance={(courseId) => {
+                setAttendanceInitialCourseId(courseId);
+                setIsAttendanceModalOpen(true);
+              }}
               onlyEnrolled={onlyEnrolled}
               onToggleOnlyEnrolled={setOnlyEnrolled}
+            />
+          </motion.div>
+        ) : activeTab === 'assignments' ? (
+          <motion.div
+            key="assignments"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18 }}
+          >
+            <AssignmentsView
+              assignments={assignments}
+              selectedGrade={selectedGrade}
+              onGradeChange={handleGradeChange}
+              onAddAssignment={() => {
+                setEditingAssignment(null);
+                setAssignmentInitialCourse(null);
+                setIsAssignmentFormOpen(true);
+              }}
+              onEditAssignment={(item) => {
+                setEditingAssignment(item);
+                setAssignmentInitialCourse(null);
+                setIsAssignmentFormOpen(true);
+              }}
+              onToggleCompleted={handleToggleAssignmentCompleted}
+              onToggleReminder={handleToggleAssignmentReminder}
+              onDeleteAssignment={handleDeleteAssignment}
+              onClearCompleted={handleClearCompletedAssignments}
             />
           </motion.div>
         ) : activeTab === 'exams' ? (
@@ -596,7 +856,7 @@ export default function SchedulePage() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.18 }}
           >
             <ExamScheduleView
               exams={exams}
@@ -618,7 +878,7 @@ export default function SchedulePage() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.18 }}
           >
             <CourseNotesView
               notes={notes}
@@ -684,6 +944,20 @@ export default function SchedulePage() {
         onSaved={reloadData}
       />
 
+      <AssignmentFormModal
+        isOpen={isAssignmentFormOpen}
+        onClose={() => {
+          setIsAssignmentFormOpen(false);
+          setEditingAssignment(null);
+          setAssignmentInitialCourse(null);
+        }}
+        courses={courses}
+        defaultGrade={selectedGrade > 0 ? selectedGrade : 1}
+        initialCourse={assignmentInitialCourse}
+        initialAssignment={editingAssignment}
+        onSaved={reloadData}
+      />
+
       <ScheduleNotificationModal
         isOpen={isNotificationModalOpen}
         onClose={() => setIsNotificationModalOpen(false)}
@@ -707,14 +981,27 @@ export default function SchedulePage() {
 
       <AttendanceTrackerModal
         isOpen={isAttendanceModalOpen}
-        onClose={() => setIsAttendanceModalOpen(false)}
+        onClose={() => {
+          setIsAttendanceModalOpen(false);
+          setAttendanceInitialCourseId(null);
+        }}
         courses={courses}
+        activeGrade={selectedGrade}
+        initialCourseId={attendanceInitialCourseId}
       />
 
       <GpaCalculatorModal
         isOpen={isGpaModalOpen}
-        onClose={() => setIsGpaModalOpen(false)}
+        onClose={() => {
+          setIsGpaModalOpen(false);
+          setGpaModalInitialTab('simulator');
+        }}
         courses={courses}
+        initialTab={gpaModalInitialTab}
+        onNavigateBologna={() => {
+          setIsGpaModalOpen(false);
+          navigate('/bologna');
+        }}
       />
     </div>
   );

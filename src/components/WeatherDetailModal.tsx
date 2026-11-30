@@ -28,8 +28,9 @@ import {
   RefreshCw,
   Calendar,
   ShieldCheck
-} from 'lucide-react';
+} from './icons/AdaptiveIcon';
 import { useModalScrollLock } from '../lib/scrollLock';
+import CampusWeatherDiorama from './weather/CampusWeatherDiorama';
 
 export interface HourlyForecastItem {
   hourOffset: number;
@@ -336,7 +337,7 @@ export default function WeatherDetailModal({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="bg-[#182730] text-white border border-white/20 rounded-2xl sm:rounded-3xl w-full max-w-md sm:max-w-xl max-h-[96vh] flex flex-col shadow-2xl relative z-10 overflow-hidden modal-gpu-layer"
+            className="bg-[#182730] text-white border border-white/20 rounded-2xl sm:rounded-3xl w-full max-w-md sm:max-w-2xl max-h-[96vh] flex flex-col shadow-2xl relative z-10 overflow-hidden modal-gpu-layer"
             style={{ contain: 'layout' }}
             onTouchStart={(e) => e.stopPropagation()}
             onTouchMove={(e) => e.stopPropagation()}
@@ -502,6 +503,21 @@ export default function WeatherDetailModal({
               className="p-3 sm:p-3.5 space-y-3 overflow-y-auto overscroll-contain flex-1 scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent bg-[#182730]"
               style={{ WebkitOverflowScrolling: 'touch' }}
             >
+              {/* ================= 0. CANLI İZOMETRİK KAMPÜS HAVA DURUMU DİORAMI ================= */}
+              <CampusWeatherDiorama
+                weatherCode={activeWeatherCode}
+                isDay={activeIsDay}
+                windSpeed={activeWindSpeed}
+                windDirection={activeWindDirection}
+                rainChance={activeRainChance}
+                temperature={activeTemp}
+                timeStr={activeTimeStr}
+                sunrise={weather.sunrise}
+                sunset={weather.sunset}
+                activeLabel={activeLabel}
+                conditionLabel={isCurrentTime && weather.conditionText ? weather.conditionText : currentCondition.text}
+              />
+
               {/* ================= 1. SAATLİK TAHMİN (1, 2, 3, 4, 6, 8, 12, 24 SAAT) ================= */}
               {hourlyList.length > 0 && (
                 <div className="space-y-1.5">

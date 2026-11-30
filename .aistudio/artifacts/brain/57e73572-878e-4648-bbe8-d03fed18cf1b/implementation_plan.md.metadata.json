@@ -1,6 +1,0 @@
-{
-  "summary":  "Detay modalındaki görsel tekilleştirme (deduplication) sistemi tamamlandı. Kapak görseli ile gövde içi görsel, çoklu galeri switcher'ı ve ekli dosyalar arasındaki mükerrer gösterimler giderildi. Diğer sistemler (metinler, PDF ekleri, hava durumu, kampüs modülleri) eksiksiz korunarak çalışır durumda bırakıldı.",
-  "updatedAt":  "2026-10-25T20:15:47.406246268Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}

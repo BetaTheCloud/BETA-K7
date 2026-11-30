@@ -98,7 +98,7 @@ export async function renderScheduleToCanvas(
   ctx.font = 'bold 36px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.fillText('KİLİS 7 ARALIK ÜNİVERSİTESİ', marginX + 24, headerY + 34);
 
-  ctx.fillStyle = '#f4a261';
+  ctx.fillStyle = '#ff577f';
   ctx.font = 'bold 20px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
   ctx.fillText(`${title} • ${gradeLabel}`.toUpperCase(), marginX + 24, headerY + 65);
 
@@ -127,16 +127,43 @@ export async function renderScheduleToCanvas(
   const enrolled = courses.filter((c) => c.isEnrolled);
 
   if (isStory) {
-    // STORY FORMAT: Vertical day-by-day feed stack (very clear, easily readable on phone screen)
-    const activeDaysWithCourses = DAYS.filter((d) => enrolled.some((c) => c.day === d));
-    const renderDays = activeDaysWithCourses.length > 0 ? activeDaysWithCourses : DAYS;
-    const dayBlockHeight = (contentHeight - (renderDays.length - 1) * 20) / renderDays.length;
-
-    renderDays.forEach((day, dIdx) => {
-      const dayY = contentTop + dIdx * (dayBlockHeight + 20);
-      const dayCourses = enrolled
+    // STORY FORMAT (9:16): Proportional Dynamic Day Height Feed Stack
+    // Group courses by day and sort by startTime
+    const dayCourseMap = new Map<DayOfWeek, CourseItem[]>();
+    DAYS.forEach((day) => {
+      const dCourses = enrolled
         .filter((c) => c.day === day)
         .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
+      dayCourseMap.set(day, dCourses);
+    });
+
+    const activeDaysWithCourses = DAYS.filter((d) => (dayCourseMap.get(d)?.length ?? 0) > 0);
+    const renderDays = activeDaysWithCourses.length > 0 ? activeDaysWithCourses : DAYS;
+
+    // Proportional height allocation:
+    // Days with more courses receive more vertical space so no course is cut off and cards stay spacious!
+    const dayGap = 16;
+    const totalGaps = (renderDays.length - 1) * dayGap;
+    const usableHeight = contentHeight - totalGaps;
+
+    // Dynamic weight per day: 0 courses = 1.0, 1 course = 1.9, each extra course = +1.15
+    const dayWeights = renderDays.map((day) => {
+      const count = dayCourseMap.get(day)?.length ?? 0;
+      if (count === 0) return 1.0;
+      return 0.75 + count * 1.15;
+    });
+
+    const totalWeight = dayWeights.reduce((acc, w) => acc + w, 0);
+    const dayHeights = dayWeights.map((w) => (w / totalWeight) * usableHeight);
+
+    let currentDayY = contentTop;
+
+    renderDays.forEach((day, dIdx) => {
+      const dayY = currentDayY;
+      const dayBlockHeight = Math.round(dayHeights[dIdx]);
+      currentDayY += dayBlockHeight + dayGap;
+
+      const dayCourses = dayCourseMap.get(day) || [];
 
       // Day container card
       ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
@@ -167,11 +194,14 @@ export async function renderScheduleToCanvas(
         ctx.fillText('Bu güne planlanmış ders bulunmuyor.', marginX + 28, dayY + 80);
       } else {
         const itemYStart = dayY + 64;
-        const availableItemHeight = dayBlockHeight - 74;
-        const itemH = Math.min(84, (availableItemHeight - (dayCourses.length - 1) * 10) / dayCourses.length);
+        const availableItemHeight = dayBlockHeight - 76;
+        const cardGap = 10;
+        const calculatedItemH = (availableItemHeight - (dayCourses.length - 1) * cardGap) / dayCourses.length;
+        const itemH = Math.min(84, Math.max(68, calculatedItemH));
 
-        dayCourses.slice(0, 4).forEach((course, cIdx) => {
-          const itemY = itemYStart + cIdx * (itemH + 10);
+        // Render ALL courses with dynamic space, no slicing!
+        dayCourses.forEach((course, cIdx) => {
+          const itemY = itemYStart + cIdx * (itemH + cardGap);
 
           // Course item card
           ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
@@ -183,32 +213,49 @@ export async function renderScheduleToCanvas(
           roundRect(ctx, marginX + 18, itemY, 6, itemH, 3);
           ctx.fill();
 
-          // Time badge
+          // Safe, collision-free vertical baselines
+          const line1Y = Math.min(30, Math.floor(itemH * 0.40));
+          const line2Y = Math.max(line1Y + 30, Math.floor(itemH * 0.82));
+
+          // 1. Time badge (Line 1 - Left)
           ctx.fillStyle = '#f8fafc';
           ctx.font = 'bold 15px "Plus Jakarta Sans", system-ui, monospace';
           const timeText = `${course.startTime} - ${course.endTime}`;
-          ctx.fillText(timeText, marginX + 34, itemY + itemH * 0.42);
+          ctx.fillText(timeText, marginX + 34, itemY + line1Y);
+          const timeWidth = ctx.measureText(timeText).width;
 
-          // Course Code badge
-          ctx.fillStyle = 'rgba(244, 162, 97, 0.9)';
-          ctx.font = 'bold 14px "Plus Jakarta Sans", system-ui, sans-serif';
-          ctx.fillText(course.courseCode || 'DERS', marginX + 175, itemY + itemH * 0.42);
+          // 2. Course Code badge (Line 1 - Dynamically positioned after time text!)
+          if (course.courseCode) {
+            ctx.fillStyle = 'rgba(244, 162, 97, 0.9)';
+            ctx.font = 'bold 14px "Plus Jakarta Sans", system-ui, sans-serif';
+            ctx.fillText(course.courseCode, marginX + 34 + timeWidth + 14, itemY + line1Y);
+          }
 
-          // Course Name
+          // 3. Classroom (Line 1 - Right aligned, bold & institutional amber)
+          if (course.classroom) {
+            ctx.fillStyle = '#ff577f';
+            ctx.font = 'bold 14px "Plus Jakarta Sans", system-ui, sans-serif';
+            const cleanRoom = truncateText(ctx, course.classroom, 300);
+            const roomWidth = ctx.measureText(cleanRoom).width;
+            ctx.fillText(cleanRoom, width - marginX - roomWidth - 36, itemY + line1Y);
+          }
+
+          // 4. Instructor (Line 2 - Right aligned, bold & institutional amber)
+          let insWidth = 0;
+          if (course.instructor) {
+            ctx.fillStyle = '#ff577f';
+            ctx.font = 'bold 14px "Plus Jakarta Sans", system-ui, sans-serif';
+            const cleanIns = truncateText(ctx, course.instructor, 320);
+            insWidth = ctx.measureText(cleanIns).width;
+            ctx.fillText(cleanIns, width - marginX - insWidth - 36, itemY + line2Y);
+          }
+
+          // 5. Course Name (Line 2 - Left aligned, crisp white)
           ctx.fillStyle = '#ffffff';
           ctx.font = 'bold 17px "Plus Jakarta Sans", system-ui, sans-serif';
-          const maxCourseNameW = contentWidth - 250;
-          const cleanName = truncateText(ctx, course.courseName, maxCourseNameW);
-          ctx.fillText(cleanName, marginX + 34, itemY + itemH * 0.82);
-
-          // Classroom & Instructor on right side
-          ctx.fillStyle = '#cbd5e1';
-          ctx.font = '14px "Plus Jakarta Sans", system-ui, sans-serif';
-          const locText = [course.classroom, course.instructor].filter(Boolean).join(' • ');
-          const locWidth = ctx.measureText(locText).width;
-          if (locWidth < 380) {
-            ctx.fillText(locText, width - marginX - locWidth - 36, itemY + itemH * 0.82);
-          }
+          const availableNameWidth = (width - marginX - 36 - (insWidth > 0 ? insWidth + 24 : 0)) - (marginX + 34);
+          const cleanName = truncateText(ctx, course.courseName, Math.max(260, availableNameWidth));
+          ctx.fillText(cleanName, marginX + 34, itemY + line2Y);
         });
       }
     });
@@ -258,7 +305,7 @@ export async function renderScheduleToCanvas(
         ctx.fill();
 
         // Time pill
-        ctx.fillStyle = '#f4a261';
+        ctx.fillStyle = '#ff577f';
         ctx.font = 'bold 13px "Plus Jakarta Sans", system-ui, monospace';
         ctx.fillText(`${course.startTime} - ${course.endTime}`, colX + 22, currentItemY + 28);
 
@@ -300,9 +347,9 @@ export async function renderScheduleToCanvas(
   const footerY = height - (isStory ? 48 : 34);
   ctx.fillStyle = '#64748b';
   ctx.font = '14px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('K7AÜ Kampüs Dijital • ŞAHİN MÜHENDİSLİK', marginX, footerY);
+  ctx.fillText('K7AÜ Kampüs Dijital', marginX, footerY);
 
-  const footerRight = 'kilis.edu.tr • Öğrenci Ders Takip Portalı';
+  const footerRight = 'Öğrenci Ders Takip Portalı';
   const frW = ctx.measureText(footerRight).width;
   ctx.fillText(footerRight, width - marginX - frW, footerY);
 
@@ -315,16 +362,17 @@ export async function renderScheduleToCanvas(
 export async function downloadScheduleImage(
   courses: CourseItem[],
   format: ScheduleImageFormat = 'story',
-  title = 'Ders Programı'
+  title = 'Ders Programı',
+  gradeLabel = 'Akademik Dönem'
 ): Promise<void> {
-  const canvas = await renderScheduleToCanvas(courses, format, title);
+  const canvas = await renderScheduleToCanvas(courses, format, title, gradeLabel);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => {
       if (!blob) return resolve();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const filename = `K7AU_Ders_Programi_${format === 'story' ? 'Story' : 'Yatay'}.png`;
+      const filename = `K7AU_Ders_Programi_${format === 'story' ? 'Dikey_9x16' : 'Yatay_16x9'}.png`;
       a.href = url;
       a.download = filename;
       document.body.appendChild(a);
@@ -342,15 +390,16 @@ export async function downloadScheduleImage(
 export async function shareScheduleImage(
   courses: CourseItem[],
   format: ScheduleImageFormat = 'story',
-  title = 'Ders Programı'
+  title = 'Ders Programı',
+  gradeLabel = 'Akademik Dönem'
 ): Promise<boolean> {
-  const canvas = await renderScheduleToCanvas(courses, format, title);
+  const canvas = await renderScheduleToCanvas(courses, format, title, gradeLabel);
 
   return new Promise((resolve) => {
     canvas.toBlob(async (blob) => {
       if (!blob) return resolve(false);
 
-      const filename = `K7AU_Ders_Programi_${format}.png`;
+      const filename = `K7AU_Ders_Programi_${format === 'story' ? 'Dikey_9x16' : 'Yatay_16x9'}.png`;
       const file = new File([blob], filename, { type: 'image/png' });
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
