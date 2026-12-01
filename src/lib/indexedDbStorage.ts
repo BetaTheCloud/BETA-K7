@@ -351,21 +351,21 @@ export async function getStorageQuotaInfo(): Promise<StorageQuotaInfo> {
     idbGetAll('attendance'),
   ]);
 
-  const readLsCount = (key: string): number => {
+  const readLsCount = (key: string): number | null => {
     try {
       const raw = localStorage.getItem(key);
-      if (!raw) return 0;
+      if (raw === null) return null;
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed.length;
       if (parsed && typeof parsed === 'object') return Object.keys(parsed).length;
     } catch {}
-    return 0;
+    return null;
   };
 
-  const courseCount = readLsCount('k7_schedule_courses_v4') || courses.length;
-  const examCount = readLsCount('k7_schedule_exams_v4') || exams.length;
-  const noteCount = readLsCount('k7_course_notes_v1') || notes.length;
-  const attendanceCount = readLsCount('k7_attendance_v1') || attendance.length;
+  const courseCount = readLsCount('k7_schedule_courses_v4') ?? courses.length;
+  const examCount = readLsCount('k7_schedule_exams_v4') ?? exams.length;
+  const noteCount = readLsCount('k7_course_notes_v1') ?? notes.length;
+  const attendanceCount = readLsCount('k7_attendance_v1') ?? attendance.length;
 
   const usagePercentage = quotaBytes > 0 ? (usageBytes / quotaBytes) * 100 : 0;
 

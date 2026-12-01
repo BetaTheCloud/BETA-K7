@@ -56,6 +56,7 @@ import {
 import {
   getStoredCourseNotes,
   resetSampleCourseNotes,
+  clearAllCourseNotes,
   COURSE_NOTES_CHANGED_EVENT,
 } from '../lib/scheduleNotesStorage';
 import {
@@ -64,6 +65,7 @@ import {
   toggleAssignmentReminder,
   deleteAssignment,
   clearCompletedAssignments,
+  clearAllAssignments,
   resetSampleAssignments,
   ASSIGNMENTS_CHANGED_EVENT,
 } from '../lib/scheduleAssignmentsStorage';
@@ -154,7 +156,9 @@ export default function SchedulePage() {
   const [isGpaModalOpen, setIsGpaModalOpen] = useState(false);
   const [gpaModalInitialTab, setGpaModalInitialTab] = useState<'simulator' | 'gpa'>('simulator');
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
-  const [confirmingClearAll, setConfirmingClearAll] = useState(false);
+  const [confirmingClearTarget, setConfirmingClearTarget] = useState<
+    'schedule' | 'notes' | 'assignments' | null
+  >(null);
   const toolsButtonRef = useRef<HTMLButtonElement>(null);
   const [toolsMenuPos, setToolsMenuPos] = useState<{
     left: number;
@@ -215,7 +219,7 @@ export default function SchedulePage() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsToolsMenuOpen(false);
-        setConfirmingClearAll(false);
+        setConfirmingClearTarget(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -252,10 +256,22 @@ export default function SchedulePage() {
     setActiveGrade(grade);
   };
 
-  const handleClearAll = () => {
+  const handleClearScheduleOnly = () => {
     clearAllScheduleData();
     reloadData();
-    toast.success('Program temizlendi.');
+    toast.success('Ders programı ve sınav takvimi temizlendi.');
+  };
+
+  const handleClearNotesOnly = () => {
+    clearAllCourseNotes();
+    reloadData();
+    toast.success('Tüm ders notları silindi.');
+  };
+
+  const handleClearAssignmentsOnly = () => {
+    clearAllAssignments();
+    reloadData();
+    toast.success('Tüm ödev ve projeler temizlendi.');
   };
 
   const handleDeleteCourse = (id: string) => {
@@ -409,7 +425,7 @@ export default function SchedulePage() {
                 aria-haspopup="menu"
                 aria-expanded={isToolsMenuOpen}
                 onClick={() => {
-                  setConfirmingClearAll(false);
+                  setConfirmingClearTarget(null);
                   if (!isToolsMenuOpen) {
                     updateToolsMenuPosition();
                     setIsToolsMenuOpen(true);
@@ -438,7 +454,7 @@ export default function SchedulePage() {
                           className="fixed inset-0 z-[110] bg-black/15 dark:bg-black/30"
                           onClick={() => {
                             setIsToolsMenuOpen(false);
-                            setConfirmingClearAll(false);
+                            setConfirmingClearTarget(null);
                           }}
                         />
 
@@ -548,6 +564,7 @@ export default function SchedulePage() {
                       <button
                         type="button"
                         onClick={() => {
+                          setConfirmingClearTarget(null);
                           setIsToolsMenuOpen(false);
                           resetSampleSchedule();
                           resetSampleCourseNotes();
@@ -559,32 +576,44 @@ export default function SchedulePage() {
                       >
                         <RefreshCw className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                         <div className="flex-1">
-                          <div className="font-semibold">Örnek Programı Yükle</div>
-                          <div className="text-[10px] text-stone-600 dark:text-stone-300">Test verilerini geri getir</div>
+                          <div className="font-semibold">Örnek Verileri Yükle</div>
+                          <div className="text-[10px] text-stone-600 dark:text-stone-300">İsteğe bağlı test verisi ekle</div>
                         </div>
                       </button>
 
+                      {(courses.length > 0 || exams.length > 0 || notes.length > 0 || assignments.length > 0) && (
+                        <>
+                          <div className="border-t border-stone-100 dark:border-white/5 my-1" />
+                          <div className="px-3 py-1">
+                            <span className="text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
+                              Veri Temizleme (Ayrı Ayrı)
+                            </span>
+                          </div>
+                        </>
+                      )}
+
+                      {/* 1. Ders Programını ve Sınavları Temizle */}
                       {(courses.length > 0 || exams.length > 0) && (
-                        confirmingClearAll ? (
+                        confirmingClearTarget === 'schedule' ? (
                           <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-500/30 space-y-2">
                             <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 leading-snug">
-                              Tüm kayıtlı dersler ve sınavlar silinsin mi?
+                              Tüm ders programı ve sınavlar silinsin mi? (Ders notlarınız korunur)
                             </p>
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setConfirmingClearAll(false);
+                                  setConfirmingClearTarget(null);
                                   setIsToolsMenuOpen(false);
-                                  handleClearAll();
+                                  handleClearScheduleOnly();
                                 }}
                                 className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
                               >
-                                Evet, Sıfırla
+                                Evet, Programı Sil
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setConfirmingClearAll(false)}
+                                onClick={() => setConfirmingClearTarget(null)}
                                 className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-white/10 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-white/10 text-[11px] font-semibold transition-colors cursor-pointer"
                               >
                                 Vazgeç
@@ -594,13 +623,105 @@ export default function SchedulePage() {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => setConfirmingClearAll(true)}
+                            onClick={() => setConfirmingClearTarget('schedule')}
                             className="w-full px-3 py-2 text-left rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-center gap-2.5 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                             <div className="flex-1">
-                              <div className="font-semibold">Programı Sıfırla</div>
-                              <div className="text-[10px] text-stone-600 dark:text-stone-300">Tüm ders ve sınavları temizle</div>
+                              <div className="font-semibold">Ders Programını Sil</div>
+                              <div className="text-[10px] text-stone-600 dark:text-stone-300">
+                                {courses.length} ders ve {exams.length} sınavı temizle
+                              </div>
+                            </div>
+                          </button>
+                        )
+                      )}
+
+                      {/* 2. Ders Notlarını Temizle */}
+                      {notes.length > 0 && (
+                        confirmingClearTarget === 'notes' ? (
+                          <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-500/30 space-y-2">
+                            <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 leading-snug">
+                              Kayıtlı {notes.length} ders notunun tamamı silinsin mi? (Ders programınız korunur)
+                            </p>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmingClearTarget(null);
+                                  setIsToolsMenuOpen(false);
+                                  handleClearNotesOnly();
+                                }}
+                                className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                              >
+                                Evet, Notları Sil
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmingClearTarget(null)}
+                                className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-white/10 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-white/10 text-[11px] font-semibold transition-colors cursor-pointer"
+                              >
+                                Vazgeç
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingClearTarget('notes')}
+                            className="w-full px-3 py-2 text-left rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-center gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <FileText className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                            <div className="flex-1">
+                              <div className="font-semibold">Ders Notlarını Sil</div>
+                              <div className="text-[10px] text-stone-600 dark:text-stone-300">
+                                Kayıtlı {notes.length} ders notunu temizle
+                              </div>
+                            </div>
+                          </button>
+                        )
+                      )}
+
+                      {/* 3. Ödev ve Projeleri Temizle */}
+                      {assignments.length > 0 && (
+                        confirmingClearTarget === 'assignments' ? (
+                          <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-500/30 space-y-2">
+                            <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 leading-snug">
+                              Kayıtlı {assignments.length} ödev ve projenin tamamı silinsin mi?
+                            </p>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmingClearTarget(null);
+                                  setIsToolsMenuOpen(false);
+                                  handleClearAssignmentsOnly();
+                                }}
+                                className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                              >
+                                Evet, Ödevleri Sil
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmingClearTarget(null)}
+                                className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-white/10 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-white/10 text-[11px] font-semibold transition-colors cursor-pointer"
+                              >
+                                Vazgeç
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingClearTarget('assignments')}
+                            className="w-full px-3 py-2 text-left rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-center gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <FileCheck className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                            <div className="flex-1">
+                              <div className="font-semibold">Ödev & Projeleri Sil</div>
+                              <div className="text-[10px] text-stone-600 dark:text-stone-300">
+                                Kayıtlı {assignments.length} görevi temizle
+                              </div>
                             </div>
                           </button>
                         )
@@ -848,6 +969,7 @@ export default function SchedulePage() {
               onToggleReminder={handleToggleAssignmentReminder}
               onDeleteAssignment={handleDeleteAssignment}
               onClearCompleted={handleClearCompletedAssignments}
+              onClearAll={handleClearAssignmentsOnly}
             />
           </motion.div>
         ) : activeTab === 'exams' ? (

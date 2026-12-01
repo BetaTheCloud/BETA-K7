@@ -1,7 +1,9 @@
 import { CourseNoteItem, CourseItem, DayOfWeek } from '../types/schedule';
+import { idbClearStore, idbPutMany } from './indexedDbStorage';
 
 export const COURSE_NOTES_STORAGE_KEY = 'k7_course_notes_v1';
 export const COURSE_NOTES_CHANGED_EVENT = 'k7_course_notes_changed';
+const NOTES_NO_AUTOSEED_MIGRATION_KEY = 'k7_course_notes_no_autoseed_v1';
 
 const TURKISH_DAYS: DayOfWeek[] = [
   'Pazar',
@@ -139,43 +141,99 @@ export const INITIAL_COURSE_NOTES_SEED: CourseNoteItem[] = [
   },
 ];
 
+let notesMigrationChecked = false;
+
+function syncNotesStoreToIndexedDb(items: CourseNoteItem[]): void {
+  idbClearStore('notes')
+    .then(() => {
+      if (items.length > 0) {
+        return idbPutMany('notes', items);
+      }
+    })
+    .catch(() => {});
+}
+
+/**
+ * One-time migration: strips legacy auto-seeded sample notes from localStorage
+ * while keeping any user-created notes intact.
+ */
+function ensureNoLegacyAutoSeededNotes(): void {
+  if (typeof window === 'undefined' || notesMigrationChecked) return;
+  notesMigrationChecked = true;
+  try {
+    if (localStorage.getItem(NOTES_NO_AUTOSEED_MIGRATION_KEY) === '1') return;
+
+    const sampleNoteIds = new Set(INITIAL_COURSE_NOTES_SEED.map((n) => n.id));
+    const raw = localStorage.getItem(COURSE_NOTES_STORAGE_KEY);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const userNotes = parsed.filter(
+            (n: any) => n && typeof n === 'object' && n.id && !sampleNoteIds.has(n.id)
+          );
+          if (userNotes.length !== parsed.length) {
+            localStorage.setItem(COURSE_NOTES_STORAGE_KEY, JSON.stringify(userNotes));
+            syncNotesStoreToIndexedDb(userNotes);
+          }
+        }
+      } catch {}
+    }
+
+    localStorage.setItem(NOTES_NO_AUTOSEED_MIGRATION_KEY, '1');
+  } catch {}
+}
+
 /**
  * Retrieves all stored course notes from localStorage.
- * Initializes with sample seed notes if empty.
+ * Returns an empty array when no notes are stored (never auto-seeds samples).
  */
 export function getStoredCourseNotes(): CourseNoteItem[] {
-  if (typeof window === 'undefined') return INITIAL_COURSE_NOTES_SEED;
+  if (typeof window === 'undefined') return [];
+  ensureNoLegacyAutoSeededNotes();
   try {
     const raw = localStorage.getItem(COURSE_NOTES_STORAGE_KEY);
-    if (!raw) {
-      // Seed initial sample notes so student can test immediately
-      localStorage.setItem(COURSE_NOTES_STORAGE_KEY, JSON.stringify(INITIAL_COURSE_NOTES_SEED));
-      return INITIAL_COURSE_NOTES_SEED;
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      if (parsed.length === 0) {
-        // Also seed if empty array
-        localStorage.setItem(COURSE_NOTES_STORAGE_KEY, JSON.stringify(INITIAL_COURSE_NOTES_SEED));
-        return INITIAL_COURSE_NOTES_SEED;
-      }
-      return parsed.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
+      return parsed
+        .filter((n: any) => n && typeof n === 'object' && n.id)
+        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
     }
   } catch (err) {
     console.warn('Error reading course notes from localStorage:', err);
+  }
+  return [];
+}
+
+/**
+ * Explicitly loads sample course notes when requested by the user.
+ */
+export function resetSampleCourseNotes(): CourseNoteItem[] {
+  if (typeof window !== 'undefined') {
+    notesMigrationChecked = true;
+    localStorage.setItem(NOTES_NO_AUTOSEED_MIGRATION_KEY, '1');
+    localStorage.setItem(COURSE_NOTES_STORAGE_KEY, JSON.stringify(INITIAL_COURSE_NOTES_SEED));
+    syncNotesStoreToIndexedDb(INITIAL_COURSE_NOTES_SEED);
+    window.dispatchEvent(new CustomEvent(COURSE_NOTES_CHANGED_EVENT));
   }
   return INITIAL_COURSE_NOTES_SEED;
 }
 
 /**
- * Force reload or reset sample course notes
+ * Clears all stored course notes independently of the course schedule.
  */
-export function resetSampleCourseNotes(): CourseNoteItem[] {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(COURSE_NOTES_STORAGE_KEY, JSON.stringify(INITIAL_COURSE_NOTES_SEED));
+export function clearAllCourseNotes(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    notesMigrationChecked = true;
+    localStorage.setItem(NOTES_NO_AUTOSEED_MIGRATION_KEY, '1');
+    localStorage.setItem(COURSE_NOTES_STORAGE_KEY, JSON.stringify([]));
+    idbClearStore('notes').catch(() => {});
     window.dispatchEvent(new CustomEvent(COURSE_NOTES_CHANGED_EVENT));
+  } catch (err) {
+    console.warn('Error clearing all course notes:', err);
   }
-  return INITIAL_COURSE_NOTES_SEED;
 }
 
 /**
@@ -219,7 +277,10 @@ export function saveCourseNote(
   }
 
   try {
+    notesMigrationChecked = true;
+    localStorage.setItem(NOTES_NO_AUTOSEED_MIGRATION_KEY, '1');
     localStorage.setItem(COURSE_NOTES_STORAGE_KEY, JSON.stringify(allNotes));
+    syncNotesStoreToIndexedDb(allNotes);
     window.dispatchEvent(new CustomEvent(COURSE_NOTES_CHANGED_EVENT));
   } catch (err) {
     console.warn('Error saving course note to localStorage:', err);
@@ -235,7 +296,10 @@ export function deleteCourseNote(noteId: string): void {
   const allNotes = getStoredCourseNotes();
   const filtered = allNotes.filter((n) => n.id !== noteId);
   try {
+    notesMigrationChecked = true;
+    localStorage.setItem(NOTES_NO_AUTOSEED_MIGRATION_KEY, '1');
     localStorage.setItem(COURSE_NOTES_STORAGE_KEY, JSON.stringify(filtered));
+    syncNotesStoreToIndexedDb(filtered);
     window.dispatchEvent(new CustomEvent(COURSE_NOTES_CHANGED_EVENT));
   } catch (err) {
     console.warn('Error deleting course note:', err);

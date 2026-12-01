@@ -5,6 +5,7 @@
 
 import { CourseItem, ExamItem, DayOfWeek, ExamType } from '../types/schedule';
 import { formatIsoDateOffset } from './utils';
+import { idbClearStore, idbPutMany } from './indexedDbStorage';
 
 export type { CourseItem, ExamItem, DayOfWeek, ExamType };
 export type CourseScheduleItem = CourseItem;
@@ -26,6 +27,7 @@ export const SCHEDULE_UPDATED_EVENT = 'k7_schedule_updated';
 const COURSES_STORAGE_KEY = 'k7_schedule_courses_v4';
 const EXAMS_STORAGE_KEY = 'k7_schedule_exams_v4';
 const ACTIVE_GRADE_STORAGE_KEY = 'k7_schedule_active_grade';
+const SCHEDULE_NO_AUTOSEED_MIGRATION_KEY = 'k7_schedule_no_autoseed_v1';
 
 // Sample course schedule for Kilis 7 Aralık Üniversitesi (Mühendislik-Mimarlık Fakültesi / Bilgisayar Mühendisliği)
 export const INITIAL_COURSES_SEED: CourseItem[] = [
@@ -502,33 +504,83 @@ export function setActiveGrade(grade: number): void {
   }
 }
 
+let scheduleMigrationChecked = false;
+
+function syncScheduleStoreToIndexedDb(storeName: 'courses' | 'exams', items: any[]): void {
+  idbClearStore(storeName)
+    .then(() => {
+      if (items.length > 0) {
+        return idbPutMany(storeName, items);
+      }
+    })
+    .catch(() => {});
+}
+
+/**
+ * One-time migration: strips legacy auto-seeded sample courses/exams from localStorage
+ * while preserving any user-created courses or exams. Once marked, explicitly loaded
+ * samples via "Örnek Programı Yükle" stay until the user deletes them.
+ */
+function ensureNoLegacyAutoSeededSchedule(): void {
+  if (typeof window === 'undefined' || scheduleMigrationChecked) return;
+  scheduleMigrationChecked = true;
+  try {
+    if (localStorage.getItem(SCHEDULE_NO_AUTOSEED_MIGRATION_KEY) === '1') return;
+
+    const sampleCourseIds = new Set(INITIAL_COURSES_SEED.map((c) => c.id));
+    const sampleExamIds = new Set(INITIAL_EXAMS_SEED.map((e) => e.id));
+
+    const rawCourses = localStorage.getItem(COURSES_STORAGE_KEY);
+    if (rawCourses) {
+      try {
+        const parsed = JSON.parse(rawCourses);
+        if (Array.isArray(parsed)) {
+          const userCourses = parsed.filter(
+            (c: any) => c && typeof c === 'object' && c.id && !sampleCourseIds.has(c.id)
+          );
+          if (userCourses.length !== parsed.length) {
+            localStorage.setItem(COURSES_STORAGE_KEY, JSON.stringify(userCourses));
+            syncScheduleStoreToIndexedDb('courses', userCourses);
+          }
+        }
+      } catch {}
+    }
+
+    const rawExams = localStorage.getItem(EXAMS_STORAGE_KEY);
+    if (rawExams) {
+      try {
+        const parsed = JSON.parse(rawExams);
+        if (Array.isArray(parsed)) {
+          const userExams = parsed.filter(
+            (e: any) => e && typeof e === 'object' && e.id && !sampleExamIds.has(e.id)
+          );
+          if (userExams.length !== parsed.length) {
+            localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(userExams));
+            syncScheduleStoreToIndexedDb('exams', userExams);
+          }
+        }
+      } catch {}
+    }
+
+    localStorage.setItem(SCHEDULE_NO_AUTOSEED_MIGRATION_KEY, '1');
+  } catch {}
+}
+
 // --- Courses Management ---
 export function getStoredCourses(): CourseItem[] {
-  if (typeof window === 'undefined') return INITIAL_COURSES_SEED;
+  if (typeof window === 'undefined') return [];
+  ensureNoLegacyAutoSeededSchedule();
   try {
-    let raw = localStorage.getItem(COURSES_STORAGE_KEY);
-    if (!raw) {
-      // Seed sample courses so student can immediately test
-      localStorage.setItem(COURSES_STORAGE_KEY, JSON.stringify(INITIAL_COURSES_SEED));
-      return INITIAL_COURSES_SEED;
-    }
+    const raw = localStorage.getItem(COURSES_STORAGE_KEY);
+    if (!raw) return [];
 
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      localStorage.setItem(COURSES_STORAGE_KEY, JSON.stringify(INITIAL_COURSES_SEED));
-      return INITIAL_COURSES_SEED;
-    }
+    if (!Array.isArray(parsed)) return [];
 
-    const validCourses = parsed.filter((c: any) => c && typeof c === 'object' && c.id && c.courseName);
-    if (validCourses.length === 0) {
-      localStorage.setItem(COURSES_STORAGE_KEY, JSON.stringify(INITIAL_COURSES_SEED));
-      return INITIAL_COURSES_SEED;
-    }
-
-    return validCourses;
+    return parsed.filter((c: any) => c && typeof c === 'object' && c.id && c.courseName);
   } catch (err) {
     console.warn('Dersler okunamadı:', err);
-    return INITIAL_COURSES_SEED;
+    return [];
   }
 }
 
@@ -536,8 +588,12 @@ export const getCourses = getStoredCourses;
 
 export function resetSampleSchedule(): CourseItem[] {
   if (typeof window !== 'undefined') {
+    scheduleMigrationChecked = true;
+    localStorage.setItem(SCHEDULE_NO_AUTOSEED_MIGRATION_KEY, '1');
     localStorage.setItem(COURSES_STORAGE_KEY, JSON.stringify(INITIAL_COURSES_SEED));
     localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(INITIAL_EXAMS_SEED));
+    syncScheduleStoreToIndexedDb('courses', INITIAL_COURSES_SEED);
+    syncScheduleStoreToIndexedDb('exams', INITIAL_EXAMS_SEED);
     setActiveGrade(1);
     notifyScheduleChange();
   }
@@ -548,10 +604,13 @@ export function saveStoredCourses(courses: CourseItem[]): void {
   if (typeof window === 'undefined') return;
   try {
     const cleaned = courses.filter((c) => c && c.id);
+    scheduleMigrationChecked = true;
+    localStorage.setItem(SCHEDULE_NO_AUTOSEED_MIGRATION_KEY, '1');
     localStorage.setItem(COURSES_STORAGE_KEY, JSON.stringify(cleaned));
     // Clean up older keys
     localStorage.removeItem('k7_schedule_courses_v3');
     localStorage.removeItem('k7_student_courses_v2');
+    syncScheduleStoreToIndexedDb('courses', cleaned);
     notifyScheduleChange();
   } catch (err) {
     console.error('Dersler kaydedilemedi:', err);
@@ -643,30 +702,21 @@ function normalizeExam(e: any): ExamItem {
 }
 
 export function getStoredExams(): ExamItem[] {
-  if (typeof window === 'undefined') return INITIAL_EXAMS_SEED;
+  if (typeof window === 'undefined') return [];
+  ensureNoLegacyAutoSeededSchedule();
   try {
-    let raw = localStorage.getItem(EXAMS_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(INITIAL_EXAMS_SEED));
-      return INITIAL_EXAMS_SEED;
-    }
+    const raw = localStorage.getItem(EXAMS_STORAGE_KEY);
+    if (!raw) return [];
 
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(INITIAL_EXAMS_SEED));
-      return INITIAL_EXAMS_SEED;
-    }
+    if (!Array.isArray(parsed)) return [];
 
-    const validExams = parsed.filter((e: any) => e && typeof e === 'object' && e.id);
-    if (validExams.length === 0) {
-      localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(INITIAL_EXAMS_SEED));
-      return INITIAL_EXAMS_SEED;
-    }
-
-    return validExams.map(normalizeExam);
+    return parsed
+      .filter((e: any) => e && typeof e === 'object' && e.id)
+      .map(normalizeExam);
   } catch (err) {
     console.warn('Sınavlar okunamadı:', err);
-    return INITIAL_EXAMS_SEED;
+    return [];
   }
 }
 
@@ -678,10 +728,13 @@ export function saveStoredExams(exams: ExamItem[]): void {
     const cleaned = exams
       .filter((e) => e && e.id)
       .map(normalizeExam);
+    scheduleMigrationChecked = true;
+    localStorage.setItem(SCHEDULE_NO_AUTOSEED_MIGRATION_KEY, '1');
     localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(cleaned));
     // Clean up older keys
     localStorage.removeItem('k7_schedule_exams_v3');
     localStorage.removeItem('k7_student_exams_v2');
+    syncScheduleStoreToIndexedDb('exams', cleaned);
     notifyScheduleChange();
   } catch (err) {
     console.error('Sınavlar kaydedilemedi:', err);
@@ -826,12 +879,18 @@ export function getOverlappingCourses(course: CourseItem, allCourses: CourseItem
 export function clearAllScheduleData(): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.removeItem(COURSES_STORAGE_KEY);
-    localStorage.removeItem(EXAMS_STORAGE_KEY);
+    scheduleMigrationChecked = true;
+    localStorage.setItem(SCHEDULE_NO_AUTOSEED_MIGRATION_KEY, '1');
+    localStorage.setItem(COURSES_STORAGE_KEY, JSON.stringify([]));
+    localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify([]));
     localStorage.removeItem('k7_schedule_courses_v3');
     localStorage.removeItem('k7_schedule_exams_v3');
     localStorage.removeItem('k7_student_courses_v2');
     localStorage.removeItem('k7_student_exams_v2');
+    localStorage.removeItem('k7_courses_v1');
+    localStorage.removeItem('k7_exams_v1');
+    idbClearStore('courses').catch(() => {});
+    idbClearStore('exams').catch(() => {});
     notifyScheduleChange();
   } catch (err) {
     console.error('Takvim verileri temizlenemedi:', err);

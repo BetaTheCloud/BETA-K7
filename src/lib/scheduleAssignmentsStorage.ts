@@ -13,6 +13,7 @@ import { formatIsoDateOffset } from './utils';
 
 const ASSIGNMENTS_STORAGE_KEY = 'k7_schedule_assignments_v1';
 const ASSIGNMENTS_INIT_KEY = 'k7_schedule_assignments_init_v1';
+const ASSIGNMENTS_NO_AUTOSEED_MIGRATION_KEY = 'k7_assignments_no_autoseed_v1';
 
 export const ASSIGNMENTS_CHANGED_EVENT = 'k7_schedule_assignments_changed';
 
@@ -141,19 +142,41 @@ function normalizeAssignment(raw: Partial<AssignmentItem>): AssignmentItem {
   };
 }
 
-export function getStoredAssignments(): AssignmentItem[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const initialized = localStorage.getItem(ASSIGNMENTS_INIT_KEY);
-    const raw = localStorage.getItem(ASSIGNMENTS_STORAGE_KEY);
+let assignmentsMigrationChecked = false;
+const LEGACY_SAMPLE_ASSIGNMENT_IDS = new Set(['k7-asg-201', 'k7-asg-101', 'k7-asg-301']);
 
-    if (!raw && !initialized) {
-      const seed = createSampleAssignmentsSeed();
-      localStorage.setItem(ASSIGNMENTS_STORAGE_KEY, JSON.stringify(seed));
-      localStorage.setItem(ASSIGNMENTS_INIT_KEY, '1');
-      return seed;
+function ensureNoLegacyAutoSeededAssignments(): void {
+  if (typeof window === 'undefined' || assignmentsMigrationChecked) return;
+  assignmentsMigrationChecked = true;
+  try {
+    if (localStorage.getItem(ASSIGNMENTS_NO_AUTOSEED_MIGRATION_KEY) === '1') return;
+
+    const raw = localStorage.getItem(ASSIGNMENTS_STORAGE_KEY);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const userItems = parsed.filter(
+            (item: any) =>
+              item && typeof item === 'object' && item.id && !LEGACY_SAMPLE_ASSIGNMENT_IDS.has(item.id)
+          );
+          if (userItems.length !== parsed.length) {
+            localStorage.setItem(ASSIGNMENTS_STORAGE_KEY, JSON.stringify(userItems));
+          }
+        }
+      } catch {}
     }
 
+    localStorage.setItem(ASSIGNMENTS_INIT_KEY, '1');
+    localStorage.setItem(ASSIGNMENTS_NO_AUTOSEED_MIGRATION_KEY, '1');
+  } catch {}
+}
+
+export function getStoredAssignments(): AssignmentItem[] {
+  if (typeof window === 'undefined') return [];
+  ensureNoLegacyAutoSeededAssignments();
+  try {
+    const raw = localStorage.getItem(ASSIGNMENTS_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -169,6 +192,8 @@ export function saveStoredAssignments(items: AssignmentItem[]): void {
   if (typeof window === 'undefined') return;
   try {
     const normalized = items.filter((i) => i && i.id).map(normalizeAssignment);
+    assignmentsMigrationChecked = true;
+    localStorage.setItem(ASSIGNMENTS_NO_AUTOSEED_MIGRATION_KEY, '1');
     localStorage.setItem(ASSIGNMENTS_STORAGE_KEY, JSON.stringify(normalized));
     localStorage.setItem(ASSIGNMENTS_INIT_KEY, '1');
     notifyAssignmentsChanged();
@@ -261,6 +286,10 @@ export function clearCompletedAssignments(): number {
     saveStoredAssignments(remaining);
   }
   return removed;
+}
+
+export function clearAllAssignments(): void {
+  saveStoredAssignments([]);
 }
 
 export function resetSampleAssignments(): AssignmentItem[] {
