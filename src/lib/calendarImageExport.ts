@@ -7,6 +7,7 @@
 
 import { CalendarEvent } from '../types';
 import { getCurrentAcademicYear } from './utils';
+import { saveImageBlobToDevice, ImageSaveResult } from './downloadImage';
 
 export type CalendarImageFormat = 'story' | 'landscape';
 
@@ -387,26 +388,29 @@ export async function renderAcademicCalendarToCanvas(
   return canvas;
 }
 
+function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), 'image/png');
+  });
+}
+
 export async function downloadCalendarImage(
   events: CalendarEvent[],
   options: CalendarImageExportOptions = {}
-): Promise<void> {
+): Promise<ImageSaveResult> {
   const format = options.format || 'story';
   const canvas = await renderAcademicCalendarToCanvas(events, options);
+  const blob = await canvasToPngBlob(canvas);
+  if (!blob) {
+    return { success: false, error: 'Akademik takvim görseli oluşturulamadı.' };
+  }
 
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => {
-      if (!blob) return resolve();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `K7AU_Akademik_Takvim_${format === 'story' ? 'Dikey' : 'Yatay'}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-      resolve();
-    }, 'image/png');
+  const filename = `K7AU_Akademik_Takvim_${format === 'story' ? 'Dikey' : 'Yatay'}.png`;
+  return saveImageBlobToDevice(blob, {
+    filename,
+    title: 'K7AÜ Akademik Takvim',
+    text: 'Kilis 7 Aralık Üniversitesi Akademik Takvimi',
+    preferShare: false
   });
 }
 
@@ -416,29 +420,15 @@ export async function shareCalendarImage(
 ): Promise<boolean> {
   const format = options.format || 'story';
   const canvas = await renderAcademicCalendarToCanvas(events, options);
+  const blob = await canvasToPngBlob(canvas);
+  if (!blob) return false;
 
-  return new Promise((resolve) => {
-    canvas.toBlob(async (blob) => {
-      if (!blob) return resolve(false);
-
-      const filename = `K7AU_Akademik_Takvim_${format === 'story' ? 'Dikey' : 'Yatay'}.png`;
-      const file = new File([blob], filename, { type: 'image/png' });
-
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            title: 'K7AÜ Akademik Takvim',
-            text: 'Kilis 7 Aralık Üniversitesi Akademik Takvimi',
-            files: [file]
-          });
-          resolve(true);
-        } catch {
-          resolve(false);
-        }
-      } else {
-        await downloadCalendarImage(events, options);
-        resolve(true);
-      }
-    }, 'image/png');
+  const filename = `K7AU_Akademik_Takvim_${format === 'story' ? 'Dikey' : 'Yatay'}.png`;
+  const res = await saveImageBlobToDevice(blob, {
+    filename,
+    title: 'K7AÜ Akademik Takvim',
+    text: 'Kilis 7 Aralık Üniversitesi Akademik Takvimi',
+    preferShare: true
   });
+  return res.success && res.method !== 'cancelled';
 }

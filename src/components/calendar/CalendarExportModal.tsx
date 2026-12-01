@@ -111,12 +111,18 @@ export default function CalendarExportModal({
     if (scopedEvents.length === 0) return;
     setBusyAction('png-download');
     try {
-      await downloadCalendarImage(scopedEvents, {
+      const res = await downloadCalendarImage(scopedEvents, {
         format: imageFormat,
         scopeLabel,
         academicYearLabel
       });
-      toast.success('Akademik takvim görseli (PNG) indirildi.');
+      if (!res.success) {
+        toast.error(res.error || 'Görsel kaydedilirken bir hata oluştu.');
+        return;
+      }
+      if (res.method !== 'cancelled') {
+        toast.success(res.message || 'Akademik takvim görseli (PNG) kaydedildi.');
+      }
     } catch {
       toast.error('Görsel oluşturulurken bir hata oluştu.');
     } finally {

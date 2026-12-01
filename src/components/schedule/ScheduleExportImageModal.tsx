@@ -69,11 +69,20 @@ export default function ScheduleExportImageModal({
     setIsExporting(true);
     const toastId = toast.loading('Yüksek çözünürlüklü program görseli hazırlanıyor...');
     try {
-      await downloadScheduleImage(gradeCourses, selectedFormat, 'Ders Programı', gradeLabel);
+      const res = await downloadScheduleImage(gradeCourses, selectedFormat, 'Ders Programı', gradeLabel);
+      if (!res.success) {
+        toast.error(res.error || 'Görsel kaydedilirken bir sorun meydana geldi.', { id: toastId });
+        return;
+      }
+      if (res.method === 'cancelled') {
+        toast.dismiss(toastId);
+        return;
+      }
       toast.success(
-        selectedFormat === 'story'
-          ? 'Dikey Ajanda Planı (9:16) PNG görseli cihazınıza indirildi.'
-          : 'Yatay Haftalık Çizelge (16:9) PNG görseli cihazınıza indirildi.',
+        res.message ||
+          (selectedFormat === 'story'
+            ? 'Dikey Ajanda Planı (9:16) PNG görseli cihazınıza kaydedildi.'
+            : 'Yatay Haftalık Çizelge (16:9) PNG görseli cihazınıza kaydedildi.'),
         { id: toastId }
       );
       onClose();

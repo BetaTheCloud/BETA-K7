@@ -263,8 +263,17 @@ export async function exportLocalBackupFile(options?: {
   if (Capacitor.isNativePlatform()) {
     let savedDocUri: string | null = null;
 
-    // 1. Save persistent copy to Documents/K7AU-Yedekler so it survives uninstalling the APK
+    // 1. Request Android storage permission if needed (Android 10 and below) and save to Documents/K7AU-Yedekler
     try {
+      try {
+        const perm = await Filesystem.checkPermissions();
+        if (perm?.publicStorage !== 'granted') {
+          await Filesystem.requestPermissions();
+        }
+      } catch {
+        // Android 11+ Scoped Storage allows writing app-owned files to Documents without legacy permission
+      }
+
       const writeRes = await Filesystem.writeFile({
         path: `K7AU-Yedekler/${filename}`,
         data: jsonContent,

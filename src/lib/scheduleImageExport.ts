@@ -6,6 +6,7 @@
  */
 
 import { CourseItem, DayOfWeek } from '../types/schedule';
+import { saveImageBlobToDevice, ImageSaveResult } from './downloadImage';
 
 export type ScheduleImageFormat = 'story' | 'landscape';
 
@@ -356,36 +357,39 @@ export async function renderScheduleToCanvas(
   return canvas;
 }
 
+function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), 'image/png');
+  });
+}
+
 /**
- * Downloads the rendered schedule canvas as a PNG file directly to device storage.
+ * Downloads or saves the rendered schedule canvas as a PNG directly to the phone's gallery (Android APK)
+ * or browser downloads folder (Web).
  */
 export async function downloadScheduleImage(
   courses: CourseItem[],
   format: ScheduleImageFormat = 'story',
   title = 'Ders Programı',
   gradeLabel = 'Akademik Dönem'
-): Promise<void> {
+): Promise<ImageSaveResult> {
   const canvas = await renderScheduleToCanvas(courses, format, title, gradeLabel);
+  const blob = await canvasToPngBlob(canvas);
+  if (!blob) {
+    return { success: false, error: 'Program görseli oluşturulamadı.' };
+  }
 
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => {
-      if (!blob) return resolve();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const filename = `K7AU_Ders_Programi_${format === 'story' ? 'Dikey_9x16' : 'Yatay_16x9'}.png`;
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-      resolve();
-    }, 'image/png');
+  const filename = `K7AU_Ders_Programi_${format === 'story' ? 'Dikey_9x16' : 'Yatay_16x9'}.png`;
+  return saveImageBlobToDevice(blob, {
+    filename,
+    title: `K7AÜ ${title} (${gradeLabel})`,
+    text: 'Kilis 7 Aralık Üniversitesi haftalık ders programım',
+    preferShare: false
   });
 }
 
 /**
- * Shares the rendered schedule image via mobile native share dialog (Instagram, WhatsApp, Files)
+ * Shares the rendered schedule image via native Android Share Sheet (Capacitor) or Web Share API.
  */
 export async function shareScheduleImage(
   courses: CourseItem[],
@@ -394,30 +398,15 @@ export async function shareScheduleImage(
   gradeLabel = 'Akademik Dönem'
 ): Promise<boolean> {
   const canvas = await renderScheduleToCanvas(courses, format, title, gradeLabel);
+  const blob = await canvasToPngBlob(canvas);
+  if (!blob) return false;
 
-  return new Promise((resolve) => {
-    canvas.toBlob(async (blob) => {
-      if (!blob) return resolve(false);
-
-      const filename = `K7AU_Ders_Programi_${format === 'story' ? 'Dikey_9x16' : 'Yatay_16x9'}.png`;
-      const file = new File([blob], filename, { type: 'image/png' });
-
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            title: 'K7AÜ Ders Programım',
-            text: 'Kilis 7 Aralık Üniversitesi haftalık ders programım',
-            files: [file]
-          });
-          resolve(true);
-        } catch {
-          resolve(false);
-        }
-      } else {
-        // Fallback to direct download
-        await downloadScheduleImage(courses, format, title);
-        resolve(true);
-      }
-    }, 'image/png');
+  const filename = `K7AU_Ders_Programi_${format === 'story' ? 'Dikey_9x16' : 'Yatay_16x9'}.png`;
+  const res = await saveImageBlobToDevice(blob, {
+    filename,
+    title: 'K7AÜ Ders Programım',
+    text: 'Kilis 7 Aralık Üniversitesi haftalık ders programım',
+    preferShare: true
   });
+  return res.success && res.method !== 'cancelled';
 }

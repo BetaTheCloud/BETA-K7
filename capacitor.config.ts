@@ -23,6 +23,9 @@ const config: CapacitorConfig = {
     LocalNotifications: {
       smallIcon: 'ic_stat_icon',
       iconColor: '#8a2a43'
+    },
+    Media: {
+      androidGalleryMode: true
     }
   }
 };
