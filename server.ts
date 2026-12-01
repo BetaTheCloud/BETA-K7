@@ -1,6 +1,5 @@
 import express from 'express';
 import path from 'path';
-import { createServer as createViteServer } from 'vite';
 import cors from 'cors';
 import { registerBolognaRoutes } from './server/routes/bologna';
 import {
@@ -100,14 +99,16 @@ self.addEventListener('activate', (event) => {
 }`);
     });
 
-    const vitePromise = createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: false,
-        ws: false
-      },
-      appType: 'spa'
-    });
+    const vitePromise = import('vite').then(({ createServer: createViteServer }) =>
+      createViteServer({
+        server: {
+          middlewareMode: true,
+          hmr: false,
+          ws: false
+        },
+        appType: 'spa'
+      })
+    );
 
     vitePromise.catch((err) => {
       console.error('Vite middleware initialization failed:', err);
