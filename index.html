@@ -1,12 +1,41 @@
 <!doctype html>
-<html lang="tr" class="dark">
+<html lang="tr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+          var savedMode = localStorage.getItem('k7_theme_mode') || localStorage.getItem('theme');
+          var mode = (savedMode === 'light' || savedMode === 'dark')
+            ? savedMode
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          var savedPalette = localStorage.getItem('k7_theme_palette');
+          var validPalettes = { k7au: 1, heritage: 1, sapphire: 1, amber: 1, minimal: 1 };
+          var palette = (savedPalette && validPalettes[savedPalette]) ? savedPalette : 'k7au';
+          root.classList.remove('light', 'dark', 'palette-k7au', 'palette-heritage', 'palette-sapphire', 'palette-amber', 'palette-minimal');
+          root.classList.add(mode, 'palette-' + palette);
+          root.setAttribute('data-theme-mode', mode);
+          root.setAttribute('data-theme-palette', palette);
+
+          var savedFont = localStorage.getItem('k7_app_font_theme');
+          var fonts = {
+            jakarta: ['"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif', '"Outfit", "Plus Jakarta Sans", "Inter", sans-serif'],
+            inter: ['"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif', '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'],
+            outfit: ['"Outfit", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif', '"Outfit", -apple-system, BlinkMacSystemFont, sans-serif'],
+            lexend: ['"Lexend", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif', '"Lexend", "Outfit", sans-serif'],
+            urbanist: ['"Urbanist", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif', '"Urbanist", "Outfit", sans-serif']
+          };
+          var f = fonts[savedFont] || fonts.jakarta;
+          root.style.setProperty('--font-sans', f[0]);
+          root.style.setProperty('--font-display', f[1]);
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend:wght@400;500;600;700&family=Outfit:wght@500..800&family=Plus+Jakarta+Sans:wght@400..800&family=Urbanist:wght@400..800&subset=latin,latin-ext&display=swap" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend:wght@400;500;600;700&family=Outfit:wght@500..800&family=Plus+Jakarta+Sans:wght@400..800&family=Urbanist:wght@400..800&subset=latin,latin-ext&display=swap"></noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend:wght@400;500;600;700&family=Outfit:wght@500..800&family=Plus+Jakarta+Sans:wght@400..800&family=Urbanist:wght@400..800&subset=latin,latin-ext&display=swap">
     <title>K7AÜ</title>
     <meta name="description" content="Kilis 7 Aralık Üniversitesi öğrencileri ve personeli için duyuru, haber, akademik takvim ve kapsamlı kampüs rehberi uygulaması." />
     <meta property="og:title" content="K7AÜ" />

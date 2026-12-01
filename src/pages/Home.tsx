@@ -70,12 +70,14 @@ import {
   resetHomeWidgetConfigs,
   WidgetConfig,
   WidgetId,
-  WIDGETS_CHANGED_EVENT
+  WIDGETS_CHANGED_EVENT,
+  WIDGETS_STORAGE_KEY
 } from '../lib/widgetStorage';
 import {
   QuickServiceConfig,
   getQuickServicesConfigs,
-  QUICK_SERVICES_CHANGED_EVENT
+  QUICK_SERVICES_CHANGED_EVENT,
+  QUICK_SERVICES_STORAGE_KEY
 } from '../lib/quickServicesStorage';
 import { parseDateToTimestamp, getTodayMenuInfo, TodayMenuInfo, cleanDuplicateTitle, formatTurkishDate } from '../lib/utils';
 import { getPinnedUnit } from '../lib/pinnedStorage';
@@ -191,7 +193,7 @@ export default function Home() {
     };
   }, []);
 
-  // Sync widget configuration events
+  // Sync widget configuration events & cross-tab storage updates
   useEffect(() => {
     const handleWidgetsChange = (e: any) => {
       if (e.detail && Array.isArray(e.detail)) {
@@ -200,13 +202,20 @@ export default function Home() {
         setWidgetConfigs(getHomeWidgetConfigs());
       }
     };
+    const handleStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === WIDGETS_STORAGE_KEY) {
+        setWidgetConfigs(getHomeWidgetConfigs());
+      }
+    };
     window.addEventListener(WIDGETS_CHANGED_EVENT, handleWidgetsChange);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener(WIDGETS_CHANGED_EVENT, handleWidgetsChange);
+      window.removeEventListener('storage', handleStorage);
     };
   }, []);
 
-  // Sync quick services configuration events
+  // Sync quick services configuration events & cross-tab storage updates
   useEffect(() => {
     const handleQuickServicesChange = (e: any) => {
       if (e.detail && Array.isArray(e.detail)) {
@@ -215,9 +224,16 @@ export default function Home() {
         setQuickServices(getQuickServicesConfigs());
       }
     };
+    const handleStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === QUICK_SERVICES_STORAGE_KEY) {
+        setQuickServices(getQuickServicesConfigs());
+      }
+    };
     window.addEventListener(QUICK_SERVICES_CHANGED_EVENT, handleQuickServicesChange);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener(QUICK_SERVICES_CHANGED_EVENT, handleQuickServicesChange);
+      window.removeEventListener('storage', handleStorage);
     };
   }, []);
 
@@ -230,25 +246,21 @@ export default function Home() {
   }, [navigate]);
 
   const handleInlineMove = (id: WidgetId, direction: 'up' | 'down') => {
-    setWidgetConfigs((prev) => {
-      const updated = moveVisibleWidget(prev, id, direction);
-      saveHomeWidgetConfigs(updated);
-      return updated;
-    });
+    const updated = moveVisibleWidget(widgetConfigs, id, direction);
+    setWidgetConfigs(updated);
+    saveHomeWidgetConfigs(updated);
   };
 
   const handleInlineHide = (id: WidgetId, title: string) => {
-    setWidgetConfigs((prev) => {
-      const visibleCount = prev.filter((c) => c.visible).length;
-      if (visibleCount <= 1) {
-        toast.error('En az bir widget görünür kalmalıdır!');
-        return prev;
-      }
-      const updated = toggleWidgetVisibility(prev, id);
-      saveHomeWidgetConfigs(updated);
-      toast.success(`"${title}" widget'ı gizlendi`);
-      return updated;
-    });
+    const visibleCount = widgetConfigs.filter((c) => c.visible).length;
+    if (visibleCount <= 1) {
+      toast.error('En az bir widget görünür kalmalıdır!');
+      return;
+    }
+    const updated = toggleWidgetVisibility(widgetConfigs, id);
+    setWidgetConfigs(updated);
+    saveHomeWidgetConfigs(updated);
+    toast.success(`"${title}" widget'ı gizlendi`);
   };
 
   const handleResetWidgets = () => {

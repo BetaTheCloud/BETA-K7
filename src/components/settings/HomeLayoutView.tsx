@@ -57,26 +57,22 @@ export default function HomeLayoutView({
   const visibleWidgetsCount = widgetConfigs.filter((w) => w.visible).length;
 
   const handleMoveShortcut = (id: QuickServiceId, direction: 'up' | 'down') => {
-    setQuickServiceConfigs((prev) => {
-      const updated = moveQuickService(prev, id, direction);
-      saveQuickServicesConfigs(updated);
-      return updated;
-    });
+    const updated = moveQuickService(quickServiceConfigs, id, direction);
+    setQuickServiceConfigs(updated);
+    saveQuickServicesConfigs(updated);
   };
 
   const handleToggleShortcut = (id: QuickServiceId) => {
-    setQuickServiceConfigs((prev) => {
-      const target = prev.find((s) => s.id === id);
-      if (!target) return prev;
-      const activeCount = prev.filter((s) => s.visible).length;
-      if (target.visible && activeCount <= 2) {
-        toast.error('En az 2 hızlı kısayol açık kalmalıdır.');
-        return prev;
-      }
-      const updated = toggleQuickServiceVisibility(prev, id);
-      saveQuickServicesConfigs(updated);
-      return updated;
-    });
+    const target = quickServiceConfigs.find((s) => s.id === id);
+    if (!target) return;
+    const activeCount = quickServiceConfigs.filter((s) => s.visible).length;
+    if (target.visible && activeCount <= 2) {
+      toast.error('En az 2 hızlı kısayol açık kalmalıdır.');
+      return;
+    }
+    const updated = toggleQuickServiceVisibility(quickServiceConfigs, id);
+    setQuickServiceConfigs(updated);
+    saveQuickServicesConfigs(updated);
   };
 
   const handleResetShortcuts = () => {
@@ -86,26 +82,22 @@ export default function HomeLayoutView({
   };
 
   const handleMoveWidget = (id: WidgetId, direction: 'up' | 'down') => {
-    setWidgetConfigs((prev) => {
-      const updated = moveWidget(prev, id, direction);
-      saveHomeWidgetConfigs(updated);
-      return updated;
-    });
+    const updated = moveWidget(widgetConfigs, id, direction);
+    setWidgetConfigs(updated);
+    saveHomeWidgetConfigs(updated);
   };
 
   const handleToggleWidget = (id: WidgetId) => {
-    setWidgetConfigs((prev) => {
-      const target = prev.find((w) => w.id === id);
-      if (!target) return prev;
-      const activeCount = prev.filter((w) => w.visible).length;
-      if (target.visible && activeCount <= 1) {
-        toast.error('En az 1 ana sayfa bölümü açık kalmalıdır.');
-        return prev;
-      }
-      const updated = toggleWidgetVisibility(prev, id);
-      saveHomeWidgetConfigs(updated);
-      return updated;
-    });
+    const target = widgetConfigs.find((w) => w.id === id);
+    if (!target) return;
+    const activeCount = widgetConfigs.filter((w) => w.visible).length;
+    if (target.visible && activeCount <= 1) {
+      toast.error('En az 1 ana sayfa bölümü açık kalmalıdır.');
+      return;
+    }
+    const updated = toggleWidgetVisibility(widgetConfigs, id);
+    setWidgetConfigs(updated);
+    saveHomeWidgetConfigs(updated);
   };
 
   const handleResetWidgets = () => {

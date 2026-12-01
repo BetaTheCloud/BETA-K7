@@ -1304,7 +1304,31 @@ export function setStoredWithTTL<T>(key: string, value: T): void {
         data: value,
         timestamp: Date.now()
       };
-      localStorage.setItem(key, JSON.stringify(envelope));
+      const serialized = JSON.stringify(envelope);
+      // Never let a single oversized remote API cache exhaust localStorage quota needed by user settings
+      if (serialized.length > 600_000) {
+        return;
+      }
+      try {
+        localStorage.setItem(key, serialized);
+      } catch {
+        // Evict only other dispensable k7_cached_* keys and retry once
+        try {
+          const otherCaches: string[] = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith('k7_cached_') && k !== key) {
+              otherCaches.push(k);
+            }
+          }
+          for (const k of otherCaches) {
+            localStorage.removeItem(k);
+          }
+          localStorage.setItem(key, serialized);
+        } catch {
+          // Skip caching this remote payload rather than filling quota
+        }
+      }
     }
   } catch (e) {
     // Ignore storage quota

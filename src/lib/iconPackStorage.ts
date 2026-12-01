@@ -5,6 +5,7 @@
  */
 
 import { useState, useEffect } from 'react';
+import { readPreference, writePreference } from './preferencesPersistence';
 
 export type IconPackId = 'lucide' | 'material' | 'tabler' | 'heroicons';
 
@@ -56,20 +57,16 @@ export const STORAGE_KEY_ICON_PACK = 'k7_selected_icon_pack';
 export const ICON_PACK_CHANGED_EVENT = 'k7_icon_pack_changed';
 
 export function getStoredIconPack(): IconPackId {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY_ICON_PACK);
-    if (saved === 'lucide' || saved === 'material' || saved === 'tabler' || saved === 'heroicons') {
-      return saved;
-    }
-  } catch (e) {
-    console.warn('İkon paketi okunamadı:', e);
+  const saved = readPreference(STORAGE_KEY_ICON_PACK);
+  if (saved === 'lucide' || saved === 'material' || saved === 'tabler' || saved === 'heroicons') {
+    return saved;
   }
   return 'lucide';
 }
 
 export function setStoredIconPack(pack: IconPackId): void {
   try {
-    localStorage.setItem(STORAGE_KEY_ICON_PACK, pack);
+    writePreference(STORAGE_KEY_ICON_PACK, pack);
     window.dispatchEvent(new CustomEvent(ICON_PACK_CHANGED_EVENT, { detail: pack }));
   } catch (e) {
     console.error('İkon paketi kaydedilemedi:', e);
@@ -88,10 +85,17 @@ export function useIconPack(): [IconPackId, (pack: IconPackId) => void] {
         setCurrentPack(getStoredIconPack());
       }
     };
+    const handleStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === STORAGE_KEY_ICON_PACK) {
+        setCurrentPack(getStoredIconPack());
+      }
+    };
 
     window.addEventListener(ICON_PACK_CHANGED_EVENT, handlePackChange);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener(ICON_PACK_CHANGED_EVENT, handlePackChange);
+      window.removeEventListener('storage', handleStorage);
     };
   }, []);
 

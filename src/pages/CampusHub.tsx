@@ -1,20 +1,17 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import {
-  PhoneCall,
-  Calendar,
-  Bus,
-  FileText,
-  BookOpen,
-  Trophy,
-  Hotel,
-  MapPin,
-  Compass,
-  Users,
+import AdaptiveIcon, {
   Layers,
-  ArrowLeft
+  ArrowLeft,
+  SlidersHorizontal,
 } from '../components/icons/AdaptiveIcon';
+import {
+  CAMPUS_SERVICES_CHANGED_EVENT,
+  CAMPUS_SERVICES_STORAGE_KEY,
+  CampusServiceConfig,
+  getCampusServicesConfigs,
+} from '../lib/campusServicesStorage';
 import { AUTHENTIC_FORMS_DATA } from '../data/formsData';
 import { ACADEMIC_STAFF_DATA } from '../data/staffData';
 import {
@@ -72,6 +69,26 @@ export default function CampusHub() {
   };
 
   const [activeTab, setActiveTab] = useState<CampusTabKey>(getTabFromLocation());
+  const [campusServices, setCampusServices] = useState<CampusServiceConfig[]>(() =>
+    getCampusServicesConfigs()
+  );
+
+  useEffect(() => {
+    const syncServices = () => {
+      setCampusServices(getCampusServicesConfigs());
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === CAMPUS_SERVICES_STORAGE_KEY) {
+        syncServices();
+      }
+    };
+    window.addEventListener(CAMPUS_SERVICES_CHANGED_EVENT, syncServices);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(CAMPUS_SERVICES_CHANGED_EVENT, syncServices);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
 
   // Instant fallback-backed states so screen is never blank!
   const [events, setEvents] = useState<CampusEvent[]>(FALLBACK_EVENTS);
@@ -166,18 +183,28 @@ export default function CampusHub() {
     };
   }, []);
 
-  const tabs: { key: CampusTabKey; label: string; icon: any; color: string }[] = [
-    { key: 'all', label: 'Genel Bakış', icon: Compass, color: 'text-stone-700 dark:text-stone-300' },
-    { key: 'phonebook', label: 'Telefon Rehberi', icon: PhoneCall, color: 'text-amber-600 dark:text-amber-400' },
-    { key: 'directory', label: 'Personel', icon: Users, color: 'text-amber-600 dark:text-amber-400' },
-    { key: 'events', label: 'Etkinlikler', icon: Calendar, color: 'text-rose-600 dark:text-rose-400' },
-    { key: 'transport', label: 'Ulaşım', icon: Bus, color: 'text-blue-600 dark:text-blue-400' },
-    { key: 'forms', label: 'Dilekçe & Form', icon: FileText, color: 'text-amber-600 dark:text-amber-400' },
-    { key: 'library', label: 'Kütüphane', icon: BookOpen, color: 'text-indigo-600 dark:text-indigo-400' },
-    { key: 'sports', label: 'Spor', icon: Trophy, color: 'text-green-600 dark:text-green-400' },
-    { key: 'hotel', label: 'Uygulama Oteli', icon: Hotel, color: 'text-cyan-600 dark:text-cyan-400' },
-    { key: 'map', label: 'Harita', icon: MapPin, color: 'text-red-600 dark:text-red-400' }
-  ];
+  const tabs = useMemo(() => {
+    const orderedVisibleTabs = campusServices
+      .filter((s): s is CampusServiceConfig & { tabKey: Exclude<CampusTabKey, 'all'> } =>
+        Boolean(s.visible && s.tabKey)
+      )
+      .map((s) => ({
+        key: s.tabKey as CampusTabKey,
+        label: s.tabLabel,
+        iconName: s.iconName,
+        color: s.tabColorClass,
+      }));
+
+    return [
+      {
+        key: 'all' as CampusTabKey,
+        label: 'Genel Bakış',
+        iconName: 'Compass',
+        color: 'text-stone-700 dark:text-stone-300',
+      },
+      ...orderedVisibleTabs,
+    ];
+  }, [campusServices]);
 
   return (
     <motion.div
@@ -188,7 +215,7 @@ export default function CampusHub() {
       className="space-y-6 max-w-6xl mx-auto pb-10"
     >
       {/* Top Back Navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <button
           onClick={() => {
             if (activeTab !== 'all') {
@@ -203,23 +230,38 @@ export default function CampusHub() {
           <span>{activeTab !== 'all' ? 'Tüm Kampüs Menüsüne Dön' : 'Geri Ana Sayfaya Dön'}</span>
         </button>
 
-        {activeTab !== 'all' && (
-          <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          {activeTab !== 'all' ? (
+            <>
+              <button
+                onClick={() => handleTabChange('all')}
+                className="text-xs text-amber-600 dark:text-amber-400 hover:underline font-semibold cursor-pointer"
+              >
+                Tüm Kategoriler
+              </button>
+              <span className="text-stone-300 dark:text-white/20">•</span>
+              <button
+                onClick={() => navigate('/')}
+                className="text-xs text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-white font-medium cursor-pointer"
+              >
+                Ana Sayfa
+              </button>
+            </>
+          ) : (
             <button
-              onClick={() => handleTabChange('all')}
-              className="text-xs text-amber-600 dark:text-amber-400 hover:underline font-semibold cursor-pointer"
+              type="button"
+              onClick={() => {
+                window.dispatchEvent(
+                  new CustomEvent('k7_open_settings', { detail: { tab: 'campus_services' } })
+                );
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#fcfbf9] dark:bg-[#264653] hover:bg-stone-100 dark:hover:bg-white/10 text-stone-700 dark:text-stone-200 text-xs font-semibold transition-all border border-[#e6e2d6] dark:border-white/10 active:scale-95 cursor-pointer shadow-2xs whitespace-nowrap"
             >
-              Tüm Kategoriler
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--brand-fg)]" />
+              <span>Sıralamayı Düzenle</span>
             </button>
-            <span className="text-stone-300 dark:text-white/20">•</span>
-            <button
-              onClick={() => navigate('/')}
-              className="text-xs text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-white font-medium cursor-pointer"
-            >
-              Ana Sayfa
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Top Banner */}
@@ -242,7 +284,6 @@ export default function CampusHub() {
       {/* Horizontal Scrollable Tabs */}
       <HorizontalScrollWrapper>
         {tabs.map((t) => {
-          const Icon = t.icon;
           const isActive = activeTab === t.key;
           return (
             <button
@@ -254,7 +295,7 @@ export default function CampusHub() {
                   : 'bg-[#fcfbf9] dark:bg-[#264653] text-stone-600 dark:text-white/70 hover:bg-stone-100 dark:hover:bg-white/10 border border-[#e6e2d6] dark:border-white/10'
               }`}
             >
-              <Icon className="w-4 h-4" strokeWidth={1.75} />
+              <AdaptiveIcon name={t.iconName} className="w-4 h-4" strokeWidth={1.75} />
               <span>{t.label}</span>
             </button>
           );
@@ -266,6 +307,7 @@ export default function CampusHub() {
         <AnimatePresence mode="wait">
           {activeTab === 'all' && (
             <CampusOverviewTab
+              services={campusServices}
               onSelectTab={handleTabChange}
               onNavigateSchedule={() => navigate('/schedule')}
             />

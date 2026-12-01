@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { deletePreference, readPreference, writePreference } from './preferencesPersistence';
+
 export type WidgetId =
   | 'hero_weather'
   | 'search_bar'
@@ -125,7 +127,7 @@ export const DEFAULT_WIDGET_CONFIGS: WidgetConfig[] = [
   }
 ];
 
-const STORAGE_KEY = 'k7_home_widgets_v5';
+export const WIDGETS_STORAGE_KEY = 'k7_home_widgets_v5';
 const PREV_STORAGE_KEY = 'k7_home_widgets_v4';
 export const WIDGETS_CHANGED_EVENT = 'k7_home_widgets_changed';
 
@@ -133,7 +135,7 @@ export function getHomeWidgetConfigs(): WidgetConfig[] {
   if (typeof window === 'undefined') return DEFAULT_WIDGET_CONFIGS;
 
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readPreference(WIDGETS_STORAGE_KEY);
     if (!raw) return DEFAULT_WIDGET_CONFIGS;
 
     const parsed: Partial<WidgetConfig>[] = JSON.parse(raw);
@@ -191,9 +193,9 @@ export function getHomeWidgetConfigs(): WidgetConfig[] {
 export function saveHomeWidgetConfigs(configs: WidgetConfig[]): void {
   if (typeof window === 'undefined') return;
   try {
-    // Re-index order seamlessly
+    // Re-index order seamlessly and persist via quota-safe dual storage
     const ordered = configs.map((c, i) => ({ ...c, order: i }));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(ordered));
+    writePreference(WIDGETS_STORAGE_KEY, JSON.stringify(ordered));
     // Remove older storage versions to prevent legacy fallback pollution
     try {
       localStorage.removeItem(PREV_STORAGE_KEY);
@@ -211,7 +213,7 @@ export function saveHomeWidgetConfigs(configs: WidgetConfig[]): void {
 export function resetHomeWidgetConfigs(): WidgetConfig[] {
   if (typeof window === 'undefined') return DEFAULT_WIDGET_CONFIGS;
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    deletePreference(WIDGETS_STORAGE_KEY);
     localStorage.removeItem(PREV_STORAGE_KEY);
     localStorage.removeItem('k7_home_widgets_v3');
     localStorage.removeItem('k7_home_widgets_v2');

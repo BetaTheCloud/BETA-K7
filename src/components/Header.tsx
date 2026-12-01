@@ -23,6 +23,8 @@ const VALID_SETTINGS_TABS = new Set<SettingsInitialTab>([
   'quick_services',
   'widgets',
   'home_layout',
+  'bottom_nav',
+  'campus_services',
   'font',
   'icons',
   'notifications',

@@ -13,10 +13,12 @@ import {
   Database,
   HelpCircle,
   Info,
+  Layers,
   LayoutGrid,
   Lock,
   MoonStar,
   Palette,
+  Smartphone,
   SunMedium,
   Unlock,
   X,
@@ -34,6 +36,16 @@ import {
   getQuickServicesConfigs,
 } from '../lib/quickServicesStorage';
 import {
+  BottomNavItemConfig,
+  BOTTOM_NAV_MAX_VISIBLE,
+  getBottomNavConfigs,
+} from '../lib/bottomNavStorage';
+import {
+  CampusServiceConfig,
+  getCampusServicesConfigs,
+} from '../lib/campusServicesStorage';
+import {
+  FONT_CHANGED_EVENT,
   FONT_THEMES,
   FontThemeId,
   getStoredFontTheme,
@@ -51,6 +63,10 @@ import {
 } from './settings/SettingsPrimitives';
 import AppearanceView from './settings/AppearanceView';
 import HomeLayoutView, { HomeLayoutSubTab } from './settings/HomeLayoutView';
+import {
+  BottomNavLayoutView,
+  CampusServicesLayoutView,
+} from './settings/NavigationLayoutView';
 import NotificationsView from './settings/NotificationsView';
 import { ServerView, StorageView } from './settings/StorageAndServerViews';
 
@@ -61,6 +77,8 @@ export type SettingsInitialTab =
   | 'quick_services'
   | 'widgets'
   | 'home_layout'
+  | 'bottom_nav'
+  | 'campus_services'
   | 'font'
   | 'icons'
   | 'notifications'
@@ -79,6 +97,8 @@ type SettingsView =
   | 'root'
   | 'appearance'
   | 'home_layout'
+  | 'bottom_nav'
+  | 'campus_services'
   | 'notifications'
   | 'storage'
   | 'about'
@@ -88,6 +108,8 @@ const VIEW_TITLES: Record<SettingsView, string> = {
   root: 'Ayarlar',
   appearance: 'Görünüm',
   home_layout: 'Ana Sayfa Düzeni',
+  bottom_nav: 'Alt Bar Menüsü',
+  campus_services: 'Tüm Servisler Menüsü',
   notifications: 'Bildirimler',
   storage: 'Veri ve Depolama',
   about: 'Uygulama Hakkında',
@@ -109,6 +131,10 @@ function mapInitialTabToView(tab?: SettingsInitialTab): {
       return { view: 'home_layout', homeSubTab: 'quick_services' };
     case 'widgets':
       return { view: 'home_layout', homeSubTab: 'widgets' };
+    case 'bottom_nav':
+      return { view: 'bottom_nav', homeSubTab: 'quick_services' };
+    case 'campus_services':
+      return { view: 'campus_services', homeSubTab: 'quick_services' };
     case 'notifications':
       return { view: 'notifications', homeSubTab: 'quick_services' };
     case 'storage':
@@ -142,12 +168,18 @@ export default function AppSettingsModal({
   const [selectedFont, setSelectedFont] = useState<FontThemeId>(() => getStoredFontTheme());
   const [selectedIconPack, setSelectedIconPack] = useIconPack();
 
-  // Home layout state
+  // Home & Navigation layout state
   const [widgetConfigs, setWidgetConfigs] = useState<WidgetConfig[]>(() =>
     getHomeWidgetConfigs()
   );
   const [quickServiceConfigs, setQuickServiceConfigs] = useState<QuickServiceConfig[]>(
     () => getQuickServicesConfigs()
+  );
+  const [bottomNavConfigs, setBottomNavConfigs] = useState<BottomNavItemConfig[]>(() =>
+    getBottomNavConfigs()
+  );
+  const [campusServiceConfigs, setCampusServiceConfigs] = useState<CampusServiceConfig[]>(
+    () => getCampusServicesConfigs()
   );
 
   // Storage & Server state
@@ -180,9 +212,21 @@ export default function AppSettingsModal({
     setSelectedFont(getStoredFontTheme());
     setWidgetConfigs(getHomeWidgetConfigs());
     setQuickServiceConfigs(getQuickServicesConfigs());
+    setBottomNavConfigs(getBottomNavConfigs());
+    setCampusServiceConfigs(getCampusServicesConfigs());
     setNotifTick((t) => t + 1);
     loadQuota();
   }, [isOpen, initialTab, loadQuota]);
+
+  // Keep open settings dialog live-synced if preferences recover from IndexedDB or update externally
+  useEffect(() => {
+    if (!isOpen) return;
+    const syncFont = () => setSelectedFont(getStoredFontTheme());
+    window.addEventListener(FONT_CHANGED_EVENT, syncFont);
+    return () => {
+      window.removeEventListener(FONT_CHANGED_EVENT, syncFont);
+    };
+  }, [isOpen]);
 
   // Step-back on Escape key
   useEffect(() => {
@@ -213,6 +257,20 @@ export default function AppSettingsModal({
     const widgets = widgetConfigs.filter((w) => w.visible).length;
     return `${shortcuts} kısayol · ${widgets} bölüm aktif`;
   }, [quickServiceConfigs, widgetConfigs]);
+
+  const bottomNavSummary = useMemo(() => {
+    const active = bottomNavConfigs.filter((item) => item.visible);
+    const preview = active
+      .slice(0, 3)
+      .map((item) => item.label)
+      .join(', ');
+    return `${active.length}/${BOTTOM_NAV_MAX_VISIBLE} sekme · ${preview}${active.length > 3 ? '…' : ''}`;
+  }, [bottomNavConfigs]);
+
+  const campusServicesSummary = useMemo(() => {
+    const activeCount = campusServiceConfigs.filter((s) => s.visible).length;
+    return `${activeCount}/${campusServiceConfigs.length} servis aktif · Kampüs sıralaması`;
+  }, [campusServiceConfigs]);
 
   const notificationsSummary = useMemo(() => {
     void notifTick;
@@ -355,6 +413,20 @@ export default function AppSettingsModal({
                       }}
                       showChevron
                     />
+                    <SettingsRow
+                      icon={<Smartphone className="w-4.5 h-4.5" />}
+                      title="Alt Bar Menüsü"
+                      subtitle={bottomNavSummary}
+                      onClick={() => setActiveView('bottom_nav')}
+                      showChevron
+                    />
+                    <SettingsRow
+                      icon={<Layers className="w-4.5 h-4.5" />}
+                      title="Tüm Servisler Menüsü"
+                      subtitle={campusServicesSummary}
+                      onClick={() => setActiveView('campus_services')}
+                      showChevron
+                    />
                   </SettingsSection>
 
                   {/* Group 2: Notifications & Data */}
@@ -436,6 +508,20 @@ export default function AppSettingsModal({
                 />
               )}
 
+              {activeView === 'bottom_nav' && (
+                <BottomNavLayoutView
+                  bottomNavConfigs={bottomNavConfigs}
+                  setBottomNavConfigs={setBottomNavConfigs}
+                />
+              )}
+
+              {activeView === 'campus_services' && (
+                <CampusServicesLayoutView
+                  campusServiceConfigs={campusServiceConfigs}
+                  setCampusServiceConfigs={setCampusServiceConfigs}
+                />
+              )}
+
               {activeView === 'notifications' && (
                 <NotificationsView onConfigChange={() => setNotifTick((t) => t + 1)} />
               )}
@@ -448,6 +534,8 @@ export default function AppSettingsModal({
                     setSelectedFont(getStoredFontTheme());
                     setWidgetConfigs(getHomeWidgetConfigs());
                     setQuickServiceConfigs(getQuickServicesConfigs());
+                    setBottomNavConfigs(getBottomNavConfigs());
+                    setCampusServiceConfigs(getCampusServicesConfigs());
                     setNotifTick((t) => t + 1);
                   }}
                 />

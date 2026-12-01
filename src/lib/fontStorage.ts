@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { readPreference, writePreference } from './preferencesPersistence';
+
 export type FontThemeId = 'jakarta' | 'inter' | 'outfit' | 'lexend' | 'urbanist';
 
 export interface FontTheme {
@@ -75,35 +77,38 @@ const STORAGE_KEY = 'k7_app_font_theme';
 export const FONT_CHANGED_EVENT = 'k7_font_changed';
 
 export function getStoredFontTheme(): FontThemeId {
-  try {
-    if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved && FONT_THEMES.some((f) => f.id === saved)) {
-        return saved as FontThemeId;
-      }
-    }
-  } catch (err) {
-    console.warn('Font storage read error:', err);
+  const saved = readPreference(STORAGE_KEY);
+  if (saved && FONT_THEMES.some((f) => f.id === saved)) {
+    return saved as FontThemeId;
   }
   return 'jakarta';
 }
 
-export function applyFontTheme(fontId: FontThemeId): void {
+/**
+ * Applies a font theme to the DOM ONLY without writing to storage.
+ * Safe for startup boot before IndexedDB recovery runs.
+ */
+export function applyFontThemeToDocument(fontId: FontThemeId): void {
   const theme = FONT_THEMES.find((f) => f.id === fontId) || FONT_THEMES[0];
   try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STORAGE_KEY, fontId);
-    }
-    
     if (typeof document !== 'undefined') {
-      // Set CSS root custom variables
       document.documentElement.style.setProperty('--font-sans', theme.fontSans);
       document.documentElement.style.setProperty('--font-display', theme.fontDisplay);
-      document.body.style.fontFamily = theme.fontSans;
+      if (document.body) {
+        document.body.style.fontFamily = theme.fontSans;
+      }
     }
+  } catch (err) {
+    console.warn('Font DOM apply error:', err);
+  }
+}
+
+export function applyFontTheme(fontId: FontThemeId): void {
+  try {
+    writePreference(STORAGE_KEY, fontId);
+    applyFontThemeToDocument(fontId);
 
     if (typeof window !== 'undefined') {
-      // Dispatch global event so components can update if needed
       window.dispatchEvent(new CustomEvent(FONT_CHANGED_EVENT, { detail: { fontId } }));
     }
   } catch (err) {

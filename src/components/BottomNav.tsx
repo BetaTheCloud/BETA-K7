@@ -3,21 +3,51 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
-import { Home, Megaphone, Newspaper, LayoutGrid, GraduationCap } from './icons/AdaptiveIcon';
+import AdaptiveIcon from './icons/AdaptiveIcon';
+import {
+  BOTTOM_NAV_CHANGED_EVENT,
+  BOTTOM_NAV_STORAGE_KEY,
+  BottomNavItemConfig,
+  getBottomNavConfigs,
+} from '../lib/bottomNavStorage';
 import { cn } from '../lib/utils';
+
+const GRID_COLS_CLASS: Record<number, string> = {
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+  5: 'grid-cols-5',
+};
 
 export default function BottomNav() {
   const prefersReducedMotion = useReducedMotion();
+  const [navConfigs, setNavConfigs] = useState<BottomNavItemConfig[]>(() =>
+    getBottomNavConfigs()
+  );
 
-  const navItems = [
-    { to: '/', label: 'Ana Sayfa', icon: Home },
-    { to: '/news', label: 'Haberler', icon: Newspaper },
-    { to: '/campus', label: 'Kampüs', icon: LayoutGrid },
-    { to: '/announcements', label: 'Duyurular', icon: Megaphone },
-    { to: '/schedule', label: 'Derslerim', icon: GraduationCap },
-  ];
+  useEffect(() => {
+    const syncConfigs = () => {
+      setNavConfigs(getBottomNavConfigs());
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === BOTTOM_NAV_STORAGE_KEY) {
+        syncConfigs();
+      }
+    };
+
+    window.addEventListener(BOTTOM_NAV_CHANGED_EVENT, syncConfigs);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(BOTTOM_NAV_CHANGED_EVENT, syncConfigs);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  const visibleItems = navConfigs.filter((item) => item.visible);
+  const gridColsClass = GRID_COLS_CLASS[visibleItems.length] || 'grid-cols-5';
 
   const springTransition = prefersReducedMotion
     ? { duration: 0 }
@@ -29,10 +59,10 @@ export default function BottomNav() {
       className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pointer-events-none"
     >
       <div className="pointer-events-auto max-w-md mx-auto rounded-[22px] bg-[var(--app-header-bg)] backdrop-blur-2xl border border-[var(--app-border)] shadow-[0_12px_36px_-8px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[0_14px_40px_-6px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors overflow-hidden">
-        <div className="grid grid-cols-5 h-[62px] px-1.5">
-          {navItems.map((item) => (
+        <div className={cn('grid h-[62px] px-1.5', gridColsClass)}>
+          {visibleItems.map((item) => (
             <NavLink
-              key={item.to}
+              key={item.id}
               to={item.to}
               end={item.to === '/'}
               className="relative flex flex-col items-center justify-center h-full px-1 select-none group active:scale-95 transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--brand-fg)] rounded-[18px]"
@@ -60,7 +90,8 @@ export default function BottomNav() {
                         className="absolute inset-0 rounded-[10px] bg-[var(--brand-active-bg)] shadow-[0_4px_14px_-2px_var(--brand-ring)] ring-1 ring-white/20 dark:ring-white/15"
                       />
                     )}
-                    <item.icon
+                    <AdaptiveIcon
+                      name={item.iconName}
                       className={cn(
                         'relative z-10 w-[18px] h-[18px] transition-all duration-150',
                         isActive
@@ -73,7 +104,7 @@ export default function BottomNav() {
                   {/* Crisp single-line label */}
                   <span
                     className={cn(
-                      'relative z-10 text-[10.5px] leading-none tracking-tight whitespace-nowrap mt-1 transition-colors duration-150',
+                      'relative z-10 text-[10.5px] leading-none tracking-tight whitespace-nowrap mt-1 transition-colors duration-150 max-w-full truncate',
                       isActive
                         ? 'font-bold text-stone-900 dark:text-white'
                         : 'font-medium text-stone-500 dark:text-white/55 group-hover:text-stone-800 dark:group-hover:text-white'

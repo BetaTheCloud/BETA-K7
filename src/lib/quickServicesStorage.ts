@@ -4,6 +4,8 @@
  * Kilis 7 Aralık Üniversitesi - Hızlı Kampüs Servisleri Depolama & Widget Yönetimi
  */
 
+import { deletePreference, readPreference, writePreference } from './preferencesPersistence';
+
 export type QuickServiceId =
   | 'bologna'
   | 'staff'
@@ -154,7 +156,7 @@ export const DEFAULT_QUICK_SERVICES: QuickServiceConfig[] = [
   }
 ];
 
-const STORAGE_KEY = 'k7_quick_services_v4';
+export const QUICK_SERVICES_STORAGE_KEY = 'k7_quick_services_v4';
 const PREV_STORAGE_KEY = 'k7_quick_services_v3';
 export const QUICK_SERVICES_CHANGED_EVENT = 'k7_quick_services_changed';
 
@@ -196,7 +198,7 @@ export function getQuickServicesConfigs(): QuickServiceConfig[] {
   if (typeof window === 'undefined') return DEFAULT_QUICK_SERVICES;
 
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readPreference(QUICK_SERVICES_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -255,7 +257,7 @@ export function saveQuickServicesConfigs(configs: QuickServiceConfig[]): void {
       visible: c.visible,
       order: idx
     }));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    writePreference(QUICK_SERVICES_STORAGE_KEY, JSON.stringify(normalized));
     window.dispatchEvent(new CustomEvent(QUICK_SERVICES_CHANGED_EVENT, { detail: configs }));
   } catch (e) {
     console.warn('Could not save quick services configs:', e);
@@ -295,7 +297,7 @@ export function toggleQuickServiceVisibility(
 export function resetQuickServicesConfigs(): QuickServiceConfig[] {
   if (typeof window !== 'undefined') {
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      deletePreference(QUICK_SERVICES_STORAGE_KEY);
       localStorage.removeItem(PREV_STORAGE_KEY);
       window.dispatchEvent(new CustomEvent(QUICK_SERVICES_CHANGED_EVENT, { detail: DEFAULT_QUICK_SERVICES }));
     } catch {}

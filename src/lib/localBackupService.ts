@@ -10,8 +10,9 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { applyThemeToDocument, THEME_CHANGED_EVENT, THEME_PALETTES, ThemeMode, ThemePalette } from '../hooks/useTheme';
-import { applyFontTheme, FONT_THEMES, FontThemeId } from './fontStorage';
+import { applyFontThemeToDocument, FONT_CHANGED_EVENT, FONT_THEMES, FontThemeId } from './fontStorage';
 import { forceSyncAllToIndexedDb } from './indexedDbStorage';
+import { evictDispensableApiCaches, syncAllPreferencesToIndexedDb } from './preferencesPersistence';
 
 export const BACKUP_APP_ID = 'k7au-campus';
 export const BACKUP_SCHEMA_VERSION = 1;
@@ -42,6 +43,8 @@ export const SETTINGS_BACKUP_KEYS = [
   'k7_selected_icon_pack',
   'k7_home_widgets_v5',
   'k7_quick_services_v4',
+  'k7_bottom_nav_v1',
+  'k7_campus_services_v1',
   'k7_pinned_unit',
   'k7_schedule_notification_config_v1',
   'k7_meal_notification_config_v1',
@@ -468,7 +471,12 @@ export async function restoreLocalBackup(
   for (const key of keysToApply) {
     try {
       if (Object.prototype.hasOwnProperty.call(payload.data, key)) {
-        localStorage.setItem(key, payload.data[key]);
+        try {
+          localStorage.setItem(key, payload.data[key]);
+        } catch {
+          evictDispensableApiCaches();
+          localStorage.setItem(key, payload.data[key]);
+        }
         restoredKeys += 1;
       } else {
         // Remove stale entries in selected category that did not exist in the backup
@@ -479,9 +487,12 @@ export async function restoreLocalBackup(
     }
   }
 
-  // Re-sync IndexedDB stores cleanly if academic data was restored
+  // Re-sync IndexedDB stores cleanly if academic data or settings were restored
   if (options.restoreAcademic) {
     await forceSyncAllToIndexedDb().catch(() => {});
+  }
+  if (options.restoreSettings) {
+    await syncAllPreferencesToIndexedDb(true).catch(() => {});
   }
 
   // Immediately apply visual settings and broadcast custom events so open screens refresh live
@@ -498,12 +509,15 @@ export async function restoreLocalBackup(
       const savedFont = localStorage.getItem('k7_app_font_theme') as FontThemeId | null;
       const fontId: FontThemeId =
         savedFont && FONT_THEMES.some((f) => f.id === savedFont) ? savedFont : 'jakarta';
-      applyFontTheme(fontId);
+      applyFontThemeToDocument(fontId);
+      window.dispatchEvent(new CustomEvent(FONT_CHANGED_EVENT, { detail: { fontId } }));
 
       const settingsEvents = [
         'k7_icon_pack_changed',
         'k7_home_widgets_changed',
         'k7_quick_services_changed',
+        'k7_bottom_nav_changed',
+        'k7_campus_services_changed',
         'k7_pinned_unit_changed',
         'k7_calendar_source_changed',
         'k7_weather_provider_changed',

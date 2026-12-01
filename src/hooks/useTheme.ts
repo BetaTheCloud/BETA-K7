@@ -5,6 +5,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
+import { readPreference, writePreference } from '../lib/preferencesPersistence';
 
 export type ThemeMode = 'light' | 'dark';
 export type ThemePalette = 'k7au' | 'heritage' | 'sapphire' | 'amber' | 'minimal';
@@ -237,16 +238,14 @@ export const THEME_PALETTES: ThemePaletteInfo[] = [
   }
 ];
 
-const THEME_MODE_STORAGE_KEY = 'k7_theme_mode';
-const THEME_PALETTE_STORAGE_KEY = 'k7_theme_palette';
+export const THEME_MODE_STORAGE_KEY = 'k7_theme_mode';
+export const THEME_PALETTE_STORAGE_KEY = 'k7_theme_palette';
 export const THEME_CHANGED_EVENT = 'k7_theme_changed';
 
-function getInitialMode(): ThemeMode {
+export function getStoredThemeMode(): ThemeMode {
   if (typeof window === 'undefined') return 'dark';
-  try {
-    const saved = localStorage.getItem(THEME_MODE_STORAGE_KEY) || localStorage.getItem('theme');
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch {}
+  const saved = readPreference(THEME_MODE_STORAGE_KEY) || readPreference('theme');
+  if (saved === 'light' || saved === 'dark') return saved;
   try {
     return window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light';
   } catch {
@@ -254,13 +253,54 @@ function getInitialMode(): ThemeMode {
   }
 }
 
-function getInitialPalette(): ThemePalette {
+export function getStoredThemePalette(): ThemePalette {
   if (typeof window === 'undefined') return 'k7au';
-  try {
-    const saved = localStorage.getItem(THEME_PALETTE_STORAGE_KEY) as ThemePalette;
-    if (THEME_PALETTES.some((p) => p.id === saved)) return saved;
-  } catch {}
+  const saved = readPreference(THEME_PALETTE_STORAGE_KEY) as ThemePalette | null;
+  if (saved && THEME_PALETTES.some((p) => p.id === saved)) return saved;
   return 'k7au'; // Varsayılan Resmi K7AÜ Bordo & Füme
+}
+
+/**
+ * Applies the currently stored theme & palette to the document DOM WITHOUT
+ * mutating localStorage or broadcasting events (safe to call on app startup).
+ */
+export function syncThemeToDocumentFromStorage(): { mode: ThemeMode; palette: ThemePalette } {
+  const mode = getStoredThemeMode();
+  const palette = getStoredThemePalette();
+  applyThemeToDocument(mode, palette);
+  return { mode, palette };
+}
+
+function commitThemeUpdate(nextMode: ThemeMode, nextPalette: ThemePalette): void {
+  applyThemeToDocument(nextMode, nextPalette);
+  writePreference(THEME_MODE_STORAGE_KEY, nextMode);
+  writePreference('theme', nextMode);
+  writePreference(THEME_PALETTE_STORAGE_KEY, nextPalette);
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent(THEME_CHANGED_EVENT, {
+        detail: { mode: nextMode, palette: nextPalette },
+      })
+    );
+  }
+}
+
+export function setStoredThemeMode(mode: ThemeMode): void {
+  const currentPalette = getStoredThemePalette();
+  commitThemeUpdate(mode, currentPalette);
+}
+
+export function setStoredThemePalette(palette: ThemePalette): void {
+  const currentMode = getStoredThemeMode();
+  commitThemeUpdate(currentMode, palette);
+}
+
+export function toggleStoredThemeMode(): ThemeMode {
+  const nextMode: ThemeMode = getStoredThemeMode() === 'light' ? 'dark' : 'light';
+  const currentPalette = getStoredThemePalette();
+  commitThemeUpdate(nextMode, currentPalette);
+  return nextMode;
 }
 
 export function applyThemeToDocument(mode: ThemeMode, palette: ThemePalette) {
@@ -310,51 +350,64 @@ export function applyThemeToDocument(mode: ThemeMode, palette: ThemePalette) {
 }
 
 export function useTheme() {
-  const [theme, setThemeState] = useState<ThemeMode>(getInitialMode);
-  const [palette, setPaletteState] = useState<ThemePalette>(getInitialPalette);
+  const [theme, setThemeState] = useState<ThemeMode>(getStoredThemeMode);
+  const [palette, setPaletteState] = useState<ThemePalette>(getStoredThemePalette);
 
-  // Apply to DOM & persist
+  // Subscribe cleanly to authoritative theme events & cross-tab storage updates
+  // (Never write to localStorage inside useEffect — prevents multi-instance overwrite races!)
   useEffect(() => {
-    applyThemeToDocument(theme, palette);
-    try {
-      localStorage.setItem(THEME_MODE_STORAGE_KEY, theme);
-      localStorage.setItem('theme', theme);
-      localStorage.setItem(THEME_PALETTE_STORAGE_KEY, palette);
-    } catch {}
+    const syncStateFromStorage = () => {
+      const nextMode = getStoredThemeMode();
+      const nextPalette = getStoredThemePalette();
+      setThemeState(nextMode);
+      setPaletteState(nextPalette);
+    };
 
-    window.dispatchEvent(
-      new CustomEvent(THEME_CHANGED_EVENT, {
-        detail: { mode: theme, palette }
-      })
-    );
-  }, [theme, palette]);
-
-  // Listen for changes from other components
-  useEffect(() => {
-    const handleThemeChange = (e: any) => {
-      if (e.detail) {
-        if (e.detail.mode && (e.detail.mode === 'light' || e.detail.mode === 'dark')) {
-          setThemeState(e.detail.mode);
+    const handleThemeChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ mode?: ThemeMode; palette?: ThemePalette }>).detail;
+      if (detail) {
+        if (detail.mode === 'light' || detail.mode === 'dark') {
+          setThemeState(detail.mode);
         }
-        if (e.detail.palette && THEME_PALETTES.some((p) => p.id === e.detail.palette)) {
-          setPaletteState(e.detail.palette);
+        if (detail.palette && THEME_PALETTES.some((p) => p.id === detail.palette)) {
+          setPaletteState(detail.palette);
         }
+      } else {
+        syncStateFromStorage();
       }
     };
+
+    const handleStorage = (e: StorageEvent) => {
+      if (
+        !e.key ||
+        e.key === THEME_MODE_STORAGE_KEY ||
+        e.key === THEME_PALETTE_STORAGE_KEY ||
+        e.key === 'theme'
+      ) {
+        const next = syncThemeToDocumentFromStorage();
+        setThemeState(next.mode);
+        setPaletteState(next.palette);
+      }
+    };
+
     window.addEventListener(THEME_CHANGED_EVENT, handleThemeChange);
-    return () => window.removeEventListener(THEME_CHANGED_EVENT, handleThemeChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(THEME_CHANGED_EVENT, handleThemeChange);
+      window.removeEventListener('storage', handleStorage);
+    };
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setThemeState((prev) => (prev === 'light' ? 'dark' : 'light'));
+    toggleStoredThemeMode();
   }, []);
 
   const setTheme = useCallback((mode: ThemeMode) => {
-    setThemeState(mode);
+    setStoredThemeMode(mode);
   }, []);
 
   const setPalette = useCallback((p: ThemePalette) => {
-    setPaletteState(p);
+    setStoredThemePalette(p);
   }, []);
 
   return {
