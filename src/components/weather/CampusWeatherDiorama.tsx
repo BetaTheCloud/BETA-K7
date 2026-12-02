@@ -1,6 +1,20 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { SlidersHorizontal, RotateCcw, Maximize2, Smartphone, X, Umbrella, Droplets, Wind, ChevronRight } from '../icons/AdaptiveIcon';
+import {
+  SlidersHorizontal,
+  RotateCcw,
+  Maximize2,
+  Smartphone,
+  X,
+  Umbrella,
+  Droplets,
+  Wind,
+  ChevronRight,
+  Volume2,
+  VolumeX,
+} from '../icons/AdaptiveIcon';
+import { generateDioramaSurfaceMap, generateDioramaRoadLightMap } from '../../lib/dioramaSurfaceMap';
+import { DioramaAudioEngine } from '../../lib/dioramaAudio';
 import {
   DIORAMA_VERTEX_SHADER,
   DIORAMA_FRAGMENT_SHADER,
@@ -28,9 +42,13 @@ export interface CampusWeatherDioramaProps {
   sunset?: string;
   activeLabel?: string;
   conditionLabel?: string;
-  variant?: 'modal' | 'hero';
+  variant?: 'modal' | 'hero' | 'stage';
   paused?: boolean;
   onOpenDetails?: () => void;
+  stageTopLeft?: React.ReactNode;
+  stageTopRightExtra?: React.ReactNode;
+  stageBottomContent?: React.ReactNode;
+  stageFadeColor?: string;
 }
 
 const SEASON_LABELS: Record<DioramaSeason, string> = {
@@ -109,7 +127,64 @@ interface LightningBolt {
   alpha: number;
 }
 
-function compileShader(gl: WebGLRenderingContext, type: number, source: string): WebGLShader | null {
+interface SoaringBird {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  span: number;
+  depth: number;
+  flapPhase: number;
+  flapSpeed: number;
+  glidePhase: number;
+}
+
+interface ShootingStar {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  maxAge: number;
+  length: number;
+}
+
+function parseClockMinutes(str?: string): number {
+  if (str) {
+    const timePart = str.includes('T') ? str.split('T')[1] : str;
+    const match = timePart.match(/(\d{1,2}):(\d{2})/);
+    if (match) {
+      const h = Number(match[1]);
+      const m = Number(match[2]);
+      if (!isNaN(h) && !isNaN(m)) {
+        return ((h * 60 + m) % 1440 + 1440) % 1440;
+      }
+    }
+  }
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+}
+
+function formatClockFromMinutes(totalMinutes: number): string {
+  const wrapped = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+  const h = Math.floor(wrapped / 60);
+  const m = wrapped % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function describePhaseFromMinutes(totalMinutes: number): string {
+  const h = (((totalMinutes % 1440) + 1440) % 1440) / 60;
+  if (h >= 5.2 && h < 7.2) return 'Şafak';
+  if (h >= 7.2 && h < 11.5) return 'Sabah';
+  if (h >= 11.5 && h < 16.5) return 'Gündüz';
+  if (h >= 16.5 && h < 19.6) return 'Gün Batımı';
+  if (h >= 19.6 && h < 22.5) return 'Akşam';
+  return 'Gece';
+}
+
+type AnyWebGLContext = WebGLRenderingContext | WebGL2RenderingContext;
+
+function compileShader(gl: AnyWebGLContext, type: number, source: string): WebGLShader | null {
   const shader = gl.createShader(type);
   if (!shader) return null;
   gl.shaderSource(shader, source);
@@ -122,7 +197,7 @@ function compileShader(gl: WebGLRenderingContext, type: number, source: string):
   return shader;
 }
 
-function createProgram(gl: WebGLRenderingContext): WebGLProgram | null {
+function createProgram(gl: AnyWebGLContext): WebGLProgram | null {
   const vs = compileShader(gl, gl.VERTEX_SHADER, DIORAMA_VERTEX_SHADER);
   const fs = compileShader(gl, gl.FRAGMENT_SHADER, DIORAMA_FRAGMENT_SHADER);
   if (!vs || !fs) return null;
@@ -191,6 +266,10 @@ export default function CampusWeatherDiorama({
   variant = 'modal',
   paused = false,
   onOpenDetails,
+  stageTopLeft,
+  stageTopRightExtra,
+  stageBottomContent,
+  stageFadeColor = '#0b1422',
 }: CampusWeatherDioramaProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const glCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -204,13 +283,42 @@ export default function CampusWeatherDiorama({
   const [simWeather, setSimWeather] = useState<DioramaWeatherPreset | null>(null);
   const [simTime, setSimTime] = useState<DioramaTimeOfDay | null>(null);
   const [simSeason, setSimSeason] = useState<DioramaSeason | null>(null);
+  const [scrubMinutes, setScrubMinutes] = useState<number | null>(null);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
   const [webglFallback, setWebglFallback] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
+
+  const audioRef = useRef<DioramaAudioEngine | null>(null);
+  const fogClearRef = useRef({ x: 0.5, y: 0.5, strength: 0 });
+  const pendingRipplesRef = useRef<{ x: number; y: number }[]>([]);
+  const isScrubbingRef = useRef(false);
+  const gyroBaseRef = useRef<{ beta: number; gamma: number } | null>(null);
+  const gyroPermRequestedRef = useRef(false);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startMinutes: number;
+    mode: 'pending' | 'scrub' | 'scroll';
+  } | null>(null);
 
   useEffect(() => {
     pausedRef.current = paused;
     syncLoopRef.current?.();
-  }, [paused]);
+    if (paused && audioRef.current) {
+      audioRef.current.setEnabled(false);
+    } else if (!paused && soundEnabled && audioRef.current) {
+      audioRef.current.setEnabled(true);
+    }
+  }, [paused, soundEnabled]);
+
+  useEffect(() => {
+    return () => {
+      audioRef.current?.dispose();
+      audioRef.current = null;
+    };
+  }, []);
 
   // Fullscreen & mobile landscape rotation states
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -277,11 +385,14 @@ export default function CampusWeatherDiorama({
     };
   }, [isFullscreen, closeFullscreen]);
 
-  const isSimulating = simWeather !== null || simTime !== null || simSeason !== null;
+  const isSimulating =
+    simWeather !== null || simTime !== null || simSeason !== null || scrubMinutes !== null;
 
   const effectiveSeason: DioramaSeason = simSeason ?? realSeason;
   const effectiveWeatherCode = simWeather ? presetToWmo(simWeather) : weatherCode;
   const effectivePreset = simWeather ?? wmoToPreset(weatherCode);
+  const scrubbedClockStr = scrubMinutes !== null ? formatClockFromMinutes(scrubMinutes) : undefined;
+  const effectiveTimeStr = scrubMinutes !== null ? scrubbedClockStr : simTime ? undefined : timeStr;
 
   const targetParams = useMemo(
     () =>
@@ -291,13 +402,26 @@ export default function CampusWeatherDiorama({
         windSpeed: simWeather === 'storm' ? Math.max(windSpeed || 12, 34) : windSpeed,
         windDirection,
         rainChance,
-        timeStr: simTime ? undefined : timeStr,
+        timeStr: effectiveTimeStr,
         sunrise,
         sunset,
         season: effectiveSeason,
-        overrideTime: simTime,
+        overrideTime: scrubMinutes !== null ? null : simTime,
       }),
-    [effectiveWeatherCode, isDay, windSpeed, windDirection, rainChance, timeStr, sunrise, sunset, effectiveSeason, simTime, simWeather]
+    [
+      effectiveWeatherCode,
+      isDay,
+      windSpeed,
+      windDirection,
+      rainChance,
+      effectiveTimeStr,
+      sunrise,
+      sunset,
+      effectiveSeason,
+      simTime,
+      simWeather,
+      scrubMinutes,
+    ]
   );
 
   const targetParamsRef = useRef<DioramaRenderParams>(targetParams);
@@ -307,36 +431,237 @@ export default function CampusWeatherDiorama({
 
   useEffect(() => {
     targetParamsRef.current = targetParams;
+    if (audioRef.current) {
+      audioRef.current.update({
+        windSpeedKmh: targetParams.windSpeedKmh,
+        rainAmount: targetParams.rainAmount,
+        snowAmount: targetParams.snowAmount,
+        stormAmount: targetParams.stormAmount,
+        daylight: targetParams.daylight,
+      });
+    }
   }, [targetParams]);
 
-  // Reset simulation controls back to live data
+  const toggleSound = useCallback((e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      if (next && !audioRef.current) {
+        audioRef.current = new DioramaAudioEngine();
+      }
+      const p = targetParamsRef.current;
+      audioRef.current?.update({
+        windSpeedKmh: p.windSpeedKmh,
+        rainAmount: p.rainAmount,
+        snowAmount: p.snowAmount,
+        stormAmount: p.stormAmount,
+        daylight: p.daylight,
+      });
+      audioRef.current?.setEnabled(next);
+      return next;
+    });
+  }, []);
+
+  // Reset simulation controls & scrubbed sky time back to live data
   const resetSimulation = () => {
     setSimWeather(null);
     setSimTime(null);
     setSimSeason(null);
+    setScrubMinutes(null);
+    setIsScrubbing(false);
+    isScrubbingRef.current = false;
   };
 
-  // Interactive subtle pointer parallax (automatically maps coordinates when rotated 90deg in landscape mode)
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const el = containerRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    let nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
-    let ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-    if (isFullscreen && isLandscapeRotated) {
-      const rx = ny;
-      const ry = -nx;
-      nx = rx;
-      ny = ry;
-    }
-    targetTiltRef.current = {
-      x: Math.max(-1, Math.min(1, nx)),
-      y: Math.max(-1, Math.min(1, ny)),
+  // Smooth mobile gyroscope 2.5D parallax (calibrates naturally to user's holding angle)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return;
+    const isTouch =
+      window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (!isTouch) return;
+
+    gyroBaseRef.current = null;
+    const onOrientation = (ev: DeviceOrientationEvent) => {
+      if (pausedRef.current || (!isFullscreen && !inViewRef.current)) return;
+      if (ev.beta === null || ev.gamma === null) return;
+      const beta = ev.beta;
+      const gamma = ev.gamma;
+
+      if (!gyroBaseRef.current) {
+        gyroBaseRef.current = { beta, gamma };
+        return;
+      }
+
+      // Guard against Euler gimbal wrap-around jumps when phone rotates steeply
+      const dBeta = beta - gyroBaseRef.current.beta;
+      const dGamma = gamma - gyroBaseRef.current.gamma;
+      if (Math.abs(dBeta) > 65 || Math.abs(dGamma) > 65) {
+        gyroBaseRef.current = { beta, gamma };
+        return;
+      }
+
+      // Gently adapt neutral resting pose over time so tilt never feels stuck
+      gyroBaseRef.current.beta += dBeta * 0.018;
+      gyroBaseRef.current.gamma += dGamma * 0.018;
+
+      let gx = (gamma - gyroBaseRef.current.gamma) / 32;
+      let gy = (beta - gyroBaseRef.current.beta) / 28;
+      if (isFullscreen && isLandscapeRotated) {
+        const rx = gy;
+        const ry = -gx;
+        gx = rx;
+        gy = ry;
+      }
+      targetTiltRef.current = {
+        x: Math.max(-1, Math.min(1, gx)),
+        y: Math.max(-1, Math.min(1, gy)),
+      };
     };
+
+    window.addEventListener('deviceorientation', onOrientation, true);
+    return () => {
+      window.removeEventListener('deviceorientation', onOrientation, true);
+    };
+  }, [isFullscreen, isLandscapeRotated]);
+
+  const ensureGyroPermission = useCallback(() => {
+    if (gyroPermRequestedRef.current || typeof window === 'undefined') return;
+    const DOE = window.DeviceOrientationEvent as unknown as {
+      requestPermission?: () => Promise<'granted' | 'denied'>;
+    };
+    if (DOE && typeof DOE.requestPermission === 'function') {
+      gyroPermRequestedRef.current = true;
+      DOE.requestPermission().catch(() => {});
+    }
+  }, []);
+
+  // Compute diorama-local normalized coordinates (u: 0..1 left-to-right, vTop: 0..1 top-to-bottom)
+  const clientToDioramaUv = useCallback(
+    (clientX: number, clientY: number) => {
+      const el = containerRef.current;
+      if (!el) return { u: 0.5, vTop: 0.5, visualW: 320 };
+      const rect = el.getBoundingClientRect();
+      const rawU = (clientX - rect.left) / Math.max(1, rect.width);
+      const rawV = (clientY - rect.top) / Math.max(1, rect.height);
+      if (isFullscreen && isLandscapeRotated) {
+        // Container is rotated +90deg clockwise around center
+        return {
+          u: Math.max(0, Math.min(1, rawV)),
+          vTop: Math.max(0, Math.min(1, 1 - rawU)),
+          visualW: Math.max(220, rect.height),
+        };
+      }
+      return {
+        u: Math.max(0, Math.min(1, rawU)),
+        vTop: Math.max(0, Math.min(1, rawV)),
+        visualW: Math.max(220, rect.width),
+      };
+    },
+    [isFullscreen, isLandscapeRotated]
+  );
+
+  const canScrubStage = isFullscreen || variant !== 'hero';
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!canScrubStage) return;
+    const targetEl = e.target as HTMLElement | null;
+    if (targetEl?.closest('button, input, a, [data-diorama-ui="true"]')) return;
+
+    ensureGyroPermission();
+
+    const startMinutes =
+      scrubMinutes !== null ? scrubMinutes : parseClockMinutes(timeStr);
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startMinutes,
+      mode: 'pending',
+    };
+  };
+
+  // Interactive 2.5D pointer parallax, fog parting & horizontal 24h sun scrubbing (never hijacks vertical page scroll)
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    const isDraggingThis = !!(drag && drag.pointerId === e.pointerId);
+
+    // Avoid unnecessary layout reads during passive finger scrolling
+    if (e.pointerType !== 'mouse' && !isDraggingThis) return;
+
+    const { u, vTop, visualW } = clientToDioramaUv(e.clientX, e.clientY);
+
+    if (e.pointerType === 'mouse' && !isDraggingThis) {
+      targetTiltRef.current = {
+        x: Math.max(-1, Math.min(1, (u - 0.5) * 2)),
+        y: Math.max(-1, Math.min(1, (vTop - 0.5) * 2)),
+      };
+    }
+
+    // Foggy weather: gently part low-altitude mist around pointer/finger
+    if (targetParamsRef.current.fogAmount > 0.1) {
+      fogClearRef.current = { x: u, y: 1 - vTop, strength: 1.0 };
+    }
+
+    if (!isDraggingThis || !drag || !canScrubStage) return;
+
+    const rawDx = e.clientX - drag.startX;
+    const rawDy = e.clientY - drag.startY;
+    const visualDx = isFullscreen && isLandscapeRotated ? rawDy : rawDx;
+    const visualDy = isFullscreen && isLandscapeRotated ? -rawDx : rawDy;
+
+    if (drag.mode === 'pending') {
+      const absH = Math.abs(visualDx);
+      const absV = Math.abs(visualDy);
+      if (!isFullscreen && absV > 9 && absV > absH * 1.1) {
+        drag.mode = 'scroll';
+        return;
+      }
+      if (absH > 10 && absH > absV * 1.35) {
+        drag.mode = 'scrub';
+        isScrubbingRef.current = true;
+        setIsScrubbing(true);
+        setSimTime(null);
+      } else {
+        return;
+      }
+    }
+
+    if (drag.mode === 'scrub') {
+      const deltaMinutes = (visualDx / visualW) * 540;
+      const nextMin = (((drag.startMinutes + deltaMinutes) % 1440) + 1440) % 1440;
+      setScrubMinutes(nextMin);
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+
+    if (drag.mode === 'pending' && canScrubStage) {
+      const { u, vTop } = clientToDioramaUv(e.clientX, e.clientY);
+      // Rainy weather: tap spawns concentric isometric water splash ripples right at the touch point
+      if (targetParamsRef.current.rainAmount > 0.03) {
+        pendingRipplesRef.current.push({ x: u, y: vTop });
+      }
+      // Foggy weather: tap gently parts the mist at the touch point
+      if (targetParamsRef.current.fogAmount > 0.1) {
+        fogClearRef.current = { x: u, y: 1 - vTop, strength: 1.0 };
+      }
+    }
+
+    dragRef.current = null;
+    if (isScrubbingRef.current) {
+      isScrubbingRef.current = false;
+      setIsScrubbing(false);
+    }
   };
 
   const handlePointerLeave = () => {
     targetTiltRef.current = { x: 0, y: 0 };
+    if (dragRef.current && dragRef.current.mode === 'scrub') {
+      dragRef.current = null;
+      isScrubbingRef.current = false;
+      setIsScrubbing(false);
+    }
   };
 
   useEffect(() => {
@@ -350,16 +675,44 @@ export default function CampusWeatherDiorama({
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Initialize WebGL context
-    const gl =
-      (glCanvas.getContext('webgl', { alpha: false, antialias: true, powerPreference: 'default' }) as WebGLRenderingContext | null) ||
-      (glCanvas.getContext('experimental-webgl', { alpha: false, antialias: true }) as WebGLRenderingContext | null);
+    const isTouchDevice =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(pointer: coarse)').matches;
+
+    // Initialize WebGL context (fullscreen quad needs no MSAA/depth/stencil — huge mobile GPU win)
+    const glOpts: WebGLContextAttributes = {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      preserveDrawingBuffer: false,
+      powerPreference: 'default',
+    };
+    // Prefer WebGL2 for native NPOT trilinear mipmaps (eliminates widget downscale aliasing/blur)
+    const gl2 = glCanvas.getContext('webgl2', glOpts) as WebGL2RenderingContext | null;
+    const isWebGL2 = !!gl2;
+    const gl: AnyWebGLContext | null =
+      gl2 ||
+      (glCanvas.getContext('webgl', glOpts) as WebGLRenderingContext | null) ||
+      (glCanvas.getContext('experimental-webgl', glOpts) as WebGLRenderingContext | null);
 
     let program: WebGLProgram | null = null;
     let islandTexture: WebGLTexture | null = null;
+    let surfaceTexture: WebGLTexture | null = null;
+    let roadLightTexture: WebGLTexture | null = null;
     let texReady = 0;
+    let surfaceReady = 0;
+    let roadLightReady = 0;
+    let lastDrawTs = 0;
 
     let uniforms: Record<string, WebGLUniformLocation | null> = {};
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      setWebglFallback(true);
+    };
+    glCanvas.addEventListener('webglcontextlost', onContextLost, false);
 
     if (gl) {
       program = createProgram(gl);
@@ -381,9 +734,14 @@ export default function CampusWeatherDiorama({
         const names = [
           'uIslandTex',
           'uTexReady',
+          'uSurfaceMap',
+          'uSurfaceReady',
+          'uRoadLightMap',
+          'uRoadLightReady',
           'uResolution',
           'uTime',
           'uWindOffset',
+          'uWindStrength',
           'uTilt',
           'uCloudCoverage',
           'uCloudDensity',
@@ -398,6 +756,8 @@ export default function CampusWeatherDiorama({
           'uSunElevation',
           'uLightning',
           'uSeason',
+          'uNightStagger',
+          'uFogClear',
         ];
         names.forEach((n) => {
           uniforms[n] = gl.getUniformLocation(program!, n);
@@ -411,6 +771,32 @@ export default function CampusWeatherDiorama({
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         // 1x1 transparent placeholder while image loads
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+
+        // 2.5D Surface Map texture (R: normalX, G: normalY, B: smooth elevation, A: foliage wind mask)
+        surfaceTexture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, surfaceTexture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 115, 0]));
+
+        // Pre-baked miniature campus road streetlight map (R: pool, G: upward beam, B: bulb core)
+        roadLightTexture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, roadLightTexture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
+        const roadLightCanvas = generateDioramaRoadLightMap();
+        if (roadLightCanvas) {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, roadLightCanvas);
+          roadLightReady = 1;
+        } else {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+        }
       } else {
         setWebglFallback(true);
       }
@@ -418,7 +804,7 @@ export default function CampusWeatherDiorama({
       setWebglFallback(true);
     }
 
-    // Load transparent isometric campus cutout
+    // Load transparent isometric campus cutout with trilinear mipmaps & anisotropic filtering for razor-sharp widget clarity
     let cancelled = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -427,9 +813,56 @@ export default function CampusWeatherDiorama({
       if (cancelled) return;
       if (gl && islandTexture) {
         gl.bindTexture(gl.TEXTURE_2D, islandTexture);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        // Premultiplied alpha prevents dark halos across trilinear mipmap levels (unpremultiplied cleanly in shader)
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
+
+        let uploadSource: TexImageSource = img;
+        if (!isWebGL2 && typeof document !== 'undefined') {
+          // WebGL1 requires Power-Of-Two dimensions for mipmap generation
+          const potCanvas = document.createElement('canvas');
+          potCanvas.width = 2048;
+          potCanvas.height = 1024;
+          const pCtx = potCanvas.getContext('2d');
+          if (pCtx) {
+            pCtx.imageSmoothingEnabled = true;
+            pCtx.imageSmoothingQuality = 'high';
+            pCtx.drawImage(img, 0, 0, potCanvas.width, potCanvas.height);
+            uploadSource = potCanvas;
+          }
+        }
+
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadSource);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+        // Enable anisotropic filtering for crisp oblique isometric roofs & roads
+        const anisoExt =
+          gl.getExtension('EXT_texture_filter_anisotropic') ||
+          gl.getExtension('MOZ_EXT_texture_filter_anisotropic') ||
+          gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+        if (anisoExt) {
+          const maxAniso = gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
+          gl.texParameterf(
+            gl.TEXTURE_2D,
+            anisoExt.TEXTURE_MAX_ANISOTROPY_EXT,
+            Math.min(8, maxAniso)
+          );
+        }
+
+        // Generate & upload session-cached 2.5D architectural surface map (non-premultiplied RGBA)
+        if (surfaceTexture) {
+          const surfCanvas = generateDioramaSurfaceMap(img);
+          if (surfCanvas) {
+            gl.bindTexture(gl.TEXTURE_2D, surfaceTexture);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, surfCanvas);
+            surfaceReady = 1;
+          }
+        }
+
         texReady = 1;
+        lastDrawTs = 0;
       }
       setImageLoaded(true);
     };
@@ -481,29 +914,73 @@ export default function CampusWeatherDiorama({
     let lightningGlow = 0;
     let nextLightningIn = 1.8 + Math.random() * 2.4;
 
+    // Distant soaring birds (3 tiny photorealistic aerial-perspective silhouettes drifting in clear daylight sky)
+    const birds: SoaringBird[] = [
+      { x: 0.16, y: 0.18, vx: 0.017, vy: -0.0018, span: 4.1, depth: 0.95, flapPhase: 0.4, flapSpeed: 4.2, glidePhase: 0.0 },
+      { x: 0.21, y: 0.22, vx: 0.015, vy: -0.0012, span: 3.3, depth: 0.72, flapPhase: 2.1, flapSpeed: 4.6, glidePhase: 2.1 },
+      { x: 0.68, y: 0.14, vx: 0.013, vy: 0.0009, span: 2.9, depth: 0.58, flapPhase: 4.0, flapSpeed: 5.0, glidePhase: 4.2 },
+    ];
+
+    // Rare hairline shooting star for clear starry nights
+    let activeMeteor: ShootingStar | null = null;
+    let nextMeteorIn = 7.5 + Math.random() * 8.5;
+
     let width = 1;
     let height = 1;
     let dpr = 1;
+
+    // Pre-rendered soft bokeh snowflake sprite (avoids 110+ createRadialGradient allocations per frame)
+    let snowSprite: HTMLCanvasElement | null = null;
+    if (typeof document !== 'undefined') {
+      snowSprite = document.createElement('canvas');
+      snowSprite.width = 24;
+      snowSprite.height = 24;
+      const sCtx = snowSprite.getContext('2d');
+      if (sCtx) {
+        const g = sCtx.createRadialGradient(12, 12, 0, 12, 12, 12);
+        g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        g.addColorStop(0.55, 'rgba(230, 242, 255, 0.55)');
+        g.addColorStop(1, 'rgba(230, 242, 255, 0)');
+        sCtx.fillStyle = g;
+        sCtx.fillRect(0, 0, 24, 24);
+      }
+    }
 
     const resize = () => {
       // clientWidth / clientHeight always report exact unrotated layout dimensions even under rotate(90deg)
       const cw = container.clientWidth;
       const ch = container.clientHeight;
-      width = Math.max(1, Math.floor(cw || container.getBoundingClientRect().width));
-      height = Math.max(1, Math.floor(ch || container.getBoundingClientRect().height));
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextW = Math.max(1, Math.floor(cw || container.getBoundingClientRect().width));
+      const nextH = Math.max(1, Math.floor(ch || container.getBoundingClientRect().height));
+      dpr = Math.min(window.devicePixelRatio || 1, 2.5);
 
-      // WebGL capped slightly lower in inline hero card for buttery-smooth mobile scrolling
-      const glScale = Math.min(dpr, variant === 'hero' && !isFullscreen ? 1.25 : 1.5);
-      glCanvas.width = Math.max(1, Math.floor(width * glScale));
-      glCanvas.height = Math.max(1, Math.floor(height * glScale));
-      if (gl) {
-        gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      // Full native Retina sharpness even in widget/stage mode (shader is optimized + scroll pauses GPU)
+      const maxGlScale = isFullscreen ? 2.0 : 2.25;
+      const glScale = Math.min(dpr, maxGlScale);
+      const nextGlW = Math.max(1, Math.floor(nextW * glScale));
+      const nextGlH = Math.max(1, Math.floor(nextH * glScale));
+
+      const fxScale = Math.min(dpr, 2.0);
+      const nextFxW = Math.max(1, Math.floor(nextW * fxScale));
+      const nextFxH = Math.max(1, Math.floor(nextH * fxScale));
+
+      width = nextW;
+      height = nextH;
+
+      // Only reallocate canvas backing buffers when pixel dimensions actually changed!
+      if (glCanvas.width !== nextGlW || glCanvas.height !== nextGlH) {
+        glCanvas.width = nextGlW;
+        glCanvas.height = nextGlH;
+        if (gl) {
+          gl.viewport(0, 0, nextGlW, nextGlH);
+        }
+        lastDrawTs = 0;
       }
 
-      const fxScale = variant === 'hero' && !isFullscreen ? Math.min(dpr, 1.5) : dpr;
-      fxCanvas.width = Math.max(1, Math.floor(width * fxScale));
-      fxCanvas.height = Math.max(1, Math.floor(height * fxScale));
+      if (fxCanvas.width !== nextFxW || fxCanvas.height !== nextFxH) {
+        fxCanvas.width = nextFxW;
+        fxCanvas.height = nextFxH;
+      }
       if (fxCtx) {
         fxCtx.setTransform(fxScale, 0, 0, fxScale, 0, 0);
       }
@@ -512,7 +989,6 @@ export default function CampusWeatherDiorama({
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(container);
-    window.addEventListener('resize', resize);
 
     let rafId = 0;
     let lastTs = performance.now();
@@ -520,6 +996,8 @@ export default function CampusWeatherDiorama({
     let windOffsetX = 0;
     let windOffsetY = 0;
     let isTabHidden = document.visibilityState === 'hidden';
+    let scrollingUntil = 0;
+    let fxHasPixels = true;
 
     const shouldRun = () =>
       !isTabHidden && !pausedRef.current && (isFullscreen || inViewRef.current);
@@ -547,6 +1025,16 @@ export default function CampusWeatherDiorama({
     };
     syncLoopRef.current = syncLoop;
 
+    // Yield GPU compositor during active page scrolling so scrolling stays locked at 60/120fps
+    const onScrollActivity = () => {
+      if (isFullscreen || isScrubbingRef.current) return;
+      scrollingUntil = performance.now() + 140;
+    };
+    if (!isFullscreen) {
+      window.addEventListener('scroll', onScrollActivity, { passive: true, capture: true });
+      window.addEventListener('touchmove', onScrollActivity, { passive: true });
+    }
+
     // Auto-sleep GPU/CPU when inline diorama scrolls out of viewport
     let io: IntersectionObserver | null = null;
     if (!isFullscreen && typeof IntersectionObserver !== 'undefined') {
@@ -573,18 +1061,33 @@ export default function CampusWeatherDiorama({
     const AUTUMN_COLORS = ['#d97706', '#ea580c', '#b45309', '#f59e0b'];
     const SPRING_PETALS = ['rgba(255, 241, 242, 0.82)', 'rgba(254, 226, 226, 0.78)', 'rgba(255, 251, 235, 0.75)', 'rgba(252, 231, 243, 0.8)'];
 
+    // Inline mobile frame pacing (~30fps ambient, 60fps in fullscreen/desktop) keeps compositor silky-smooth
+    const minFrameMs = isFullscreen ? 0 : isTouchDevice ? 32 : 20;
+
     const renderFrame = (now: number) => {
       rafId = 0;
       if (!shouldRun()) return;
       rafId = requestAnimationFrame(renderFrame);
+
+      // Pause GPU draws briefly while user is actively scrolling (last rendered WebGL frame stays displayed!)
+      if (!isFullscreen && !isScrubbingRef.current && now < scrollingUntil && lastDrawTs > 0) {
+        lastTs = now;
+        return;
+      }
+
+      if (minFrameMs > 0 && !isScrubbingRef.current && lastDrawTs > 0 && now - lastDrawTs < minFrameMs) {
+        return;
+      }
+      lastDrawTs = now;
 
       const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       const dt = reducedMotion ? rawDt * 0.15 : rawDt;
       elapsed += dt;
 
-      // Smoothly interpolate render params for cinema-grade transitions between hours/modes
-      const lerpAlpha = 1 - Math.exp(-rawDt * 3.8);
+      // Smoothly interpolate render params for cinematic day/twilight/night transitions
+      const lerpSpeed = isScrubbingRef.current ? 7.5 : 2.1;
+      const lerpAlpha = 1 - Math.exp(-rawDt * lerpSpeed);
       const p = lerpParams(currentParamsRef.current, targetParamsRef.current, lerpAlpha);
       currentParamsRef.current = p;
 
@@ -592,16 +1095,24 @@ export default function CampusWeatherDiorama({
       currentTiltRef.current.x += (targetTiltRef.current.x - currentTiltRef.current.x) * tiltAlpha;
       currentTiltRef.current.y += (targetTiltRef.current.y - currentTiltRef.current.y) * tiltAlpha;
 
+      // Smoothly let parted fog drift back over ~3.5 seconds
+      if (fogClearRef.current.strength > 0.003) {
+        fogClearRef.current.strength *= Math.exp(-rawDt * 0.62);
+      } else {
+        fogClearRef.current.strength = 0;
+      }
+
       // Accumulate wind drift smoothly (prevents jumps when wind direction changes)
       windOffsetX += p.windVelX * dt * 1.45;
       windOffsetY += p.windVelY * dt * 1.45;
 
-      // Thunderstorm lightning clock
+      // Thunderstorm lightning clock + synchronized distant thunder audio
       if (p.stormAmount > 0.35 && !reducedMotion) {
         nextLightningIn -= rawDt;
         if (nextLightningIn <= 0) {
           activeBolt = createLightningBolt(width, height);
           lightningGlow = 0.92 + Math.random() * 0.25;
+          audioRef.current?.triggerThunder(lightningGlow);
           nextLightningIn = 3.2 + Math.random() * 4.4;
         }
       }
@@ -611,16 +1122,51 @@ export default function CampusWeatherDiorama({
         lightningGlow = 0;
       }
 
-      // ---- 1. RENDER GPU WEBGL VOLUMETRIC SKY + COTTON CLOUDS + ISLAND ----
+      // Clear starry night rare shooting star clock
+      const canShowMeteor =
+        p.daylight < 0.15 && p.cloudCoverage < 0.55 && p.fogAmount < 0.4 && !reducedMotion;
+      if (canShowMeteor && !activeMeteor) {
+        nextMeteorIn -= rawDt;
+        if (nextMeteorIn <= 0) {
+          const goRight = Math.random() > 0.35;
+          activeMeteor = {
+            x: goRight ? 0.14 + Math.random() * 0.45 : 0.42 + Math.random() * 0.44,
+            y: 0.06 + Math.random() * 0.16,
+            vx: (goRight ? 1 : -1) * (0.28 + Math.random() * 0.16),
+            vy: 0.14 + Math.random() * 0.09,
+            age: 0,
+            maxAge: 0.48 + Math.random() * 0.18,
+            length: 26 + Math.random() * 22,
+          };
+          nextMeteorIn = 9.0 + Math.random() * 8.5;
+        }
+      }
+
+      // ---- 1. RENDER GPU WEBGL VOLUMETRIC SKY + COTTON CLOUDS + 2.5D ISLAND ----
       if (gl && program) {
         gl.useProgram(program);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, islandTexture);
         gl.uniform1i(uniforms.uIslandTex, 0);
         gl.uniform1f(uniforms.uTexReady, texReady);
+
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, surfaceTexture);
+        gl.uniform1i(uniforms.uSurfaceMap, 1);
+        gl.uniform1f(uniforms.uSurfaceReady, surfaceReady);
+
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, roadLightTexture);
+        gl.uniform1i(uniforms.uRoadLightMap, 2);
+        gl.uniform1f(uniforms.uRoadLightReady, roadLightReady);
+
         gl.uniform2f(uniforms.uResolution, glCanvas.width, glCanvas.height);
         gl.uniform1f(uniforms.uTime, elapsed);
         gl.uniform2f(uniforms.uWindOffset, windOffsetX, windOffsetY);
+        gl.uniform1f(
+          uniforms.uWindStrength,
+          Math.min(1, Math.max(0, (p.windSpeedKmh - 4) / 45))
+        );
         gl.uniform2f(uniforms.uTilt, currentTiltRef.current.x, currentTiltRef.current.y);
 
         gl.uniform1f(uniforms.uCloudCoverage, p.cloudCoverage);
@@ -644,18 +1190,46 @@ export default function CampusWeatherDiorama({
           p.seasonAutumn,
           p.seasonWinter
         );
+        gl.uniform3f(
+          uniforms.uNightStagger,
+          p.staggerStreet,
+          p.staggerBuildings,
+          p.staggerSports
+        );
+        gl.uniform3f(
+          uniforms.uFogClear,
+          fogClearRef.current.x,
+          fogClearRef.current.y,
+          fogClearRef.current.strength
+        );
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
 
-      // ---- 2. RENDER HIGH-DPI CANVAS 2D ATMOSPHERIC PARTICLES ----
+      // ---- 2. RENDER HIGH-DPI CANVAS 2D ATMOSPHERIC PARTICLES & SKY MICRO-LIFE ----
       if (fxCtx) {
-        fxCtx.clearRect(0, 0, width, height);
+        const hasSunRays = p.sunRayStrength > 0.04 && p.daylight > 0.25 && p.fogAmount < 0.45;
+        const hasRain = p.rainAmount > 0.03;
+        const hasBolt = !!(activeBolt && activeBolt.alpha > 0.02);
+        const hasSnow = p.snowAmount > 0.03;
+        const hasBirds =
+          p.daylight > 0.35 && p.rainAmount < 0.25 && p.snowAmount < 0.2 && p.fogAmount < 0.5 && !reducedMotion;
+        const hasMeteor = !!(activeMeteor && activeMeteor.age < activeMeteor.maxAge);
+        const autumnVisCheck = p.seasonAutumn * (1 - Math.max(p.rainAmount, p.snowAmount) * 0.85);
+        const springVisCheck = p.seasonSpring * (1 - Math.max(p.rainAmount, p.snowAmount) * 0.85) * Math.max(0.25, p.daylight);
+        const hasLeaves = autumnVisCheck > 0.08 || springVisCheck > 0.08;
+        const anyFxActive =
+          hasSunRays || hasRain || hasBolt || hasSnow || hasLeaves || hasBirds || hasMeteor;
+
+        if (anyFxActive || fxHasPixels) {
+          fxCtx.clearRect(0, 0, width, height);
+          fxHasPixels = anyFxActive;
+        }
 
         // A. Volumetric Crepuscular Sunbeams (God Rays) on clear/partly cloudy daylight
-        if (p.sunRayStrength > 0.04 && p.daylight > 0.25 && p.fogAmount < 0.45) {
+        if (hasSunRays) {
           const sunX = width * p.sunSide;
-          const sunY = height * (1 - (0.64 + p.sunElevation * 0.28));
+          const sunY = height * (1 - (0.50 + Math.max(-0.25, Math.min(0.95, p.sunElevation)) * 0.42));
           const rayAlpha = p.sunRayStrength * p.daylight * (1 - p.cloudDarkness * 0.85) * 0.14;
 
           fxCtx.save();
@@ -722,9 +1296,28 @@ export default function CampusWeatherDiorama({
             fxCtx.stroke();
           }
 
+          // Drain interactive tap-to-ripple coordinates (concentric isometric water rings)
+          while (pendingRipplesRef.current.length > 0) {
+            const tap = pendingRipplesRef.current.shift()!;
+            ripples.push({
+              x: tap.x * width,
+              y: tap.y * height,
+              age: 0,
+              maxAge: 0.62,
+              maxRx: 14,
+            });
+            ripples.push({
+              x: tap.x * width,
+              y: tap.y * height,
+              age: -0.1,
+              maxAge: 0.72,
+              maxRx: 21,
+            });
+          }
+
           // Spawn isometric surface splash ripples directly over the campus plateau silhouette
           const spawnRate = p.rainAmount * 22 * dt;
-          if (Math.random() < spawnRate && ripples.length < 28) {
+          if (Math.random() < spawnRate && ripples.length < 32) {
             // Elliptical campus plateau approximation matching ISO3 top surface
             const angle = Math.random() * Math.PI * 2;
             const rad = Math.sqrt(Math.random());
@@ -742,6 +1335,7 @@ export default function CampusWeatherDiorama({
           for (let i = ripples.length - 1; i >= 0; i--) {
             const r = ripples[i];
             r.age += dt;
+            if (r.age < 0) continue;
             if (r.age >= r.maxAge) {
               ripples.splice(i, 1);
               continue;
@@ -749,9 +1343,9 @@ export default function CampusWeatherDiorama({
             const t = r.age / r.maxAge;
             const curRx = 1.5 + t * r.maxRx;
             const curRy = curRx * 0.42; // Isometric elliptical flattening
-            const alpha = (1 - t) * 0.42 * p.rainAmount;
+            const alpha = (1 - t) * 0.48 * Math.max(0.45, p.rainAmount);
             fxCtx.strokeStyle = `rgba(220, 238, 255, ${alpha.toFixed(3)})`;
-            fxCtx.lineWidth = 0.9;
+            fxCtx.lineWidth = r.maxRx > 12 ? 1.05 : 0.9;
             fxCtx.beginPath();
             fxCtx.ellipse(r.x, r.y, curRx, curRy, 0, 0, Math.PI * 2);
             fxCtx.stroke();
@@ -810,15 +1404,17 @@ export default function CampusWeatherDiorama({
             const px = s.x * width;
             const py = s.y * height;
             const alpha = s.opacity * Math.min(1, p.snowAmount * 1.2);
+            const size = s.r * 3.2;
 
-            const grad = fxCtx.createRadialGradient(px, py, 0, px, py, s.r * 1.6);
-            grad.addColorStop(0, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
-            grad.addColorStop(0.6, `rgba(230, 242, 255, ${(alpha * 0.55).toFixed(3)})`);
-            grad.addColorStop(1, 'rgba(230, 242, 255, 0)');
-            fxCtx.fillStyle = grad;
-            fxCtx.beginPath();
-            fxCtx.arc(px, py, s.r * 1.6, 0, Math.PI * 2);
-            fxCtx.fill();
+            if (snowSprite) {
+              fxCtx.globalAlpha = alpha;
+              fxCtx.drawImage(snowSprite, px - size * 0.5, py - size * 0.5, size, size);
+            } else {
+              fxCtx.fillStyle = `rgba(245, 250, 255, ${alpha.toFixed(3)})`;
+              fxCtx.beginPath();
+              fxCtx.arc(px, py, s.r, 0, Math.PI * 2);
+              fxCtx.fill();
+            }
           }
           fxCtx.restore();
         }
@@ -867,6 +1463,82 @@ export default function CampusWeatherDiorama({
           }
           fxCtx.restore();
         }
+        // F. Distant Photorealistic Soaring Birds (subtle curved silhouettes with aerial perspective)
+        if (hasBirds) {
+          const birdVis =
+            Math.min(1, (p.daylight - 0.35) / 0.4) * (1 - p.rainAmount * 3.5) * (1 - p.fogAmount * 1.8);
+          if (birdVis > 0.05) {
+            fxCtx.save();
+            fxCtx.lineCap = 'round';
+            for (let i = 0; i < birds.length; i++) {
+              const b = birds[i];
+              b.x += (b.vx + p.windVelX * 0.25) * dt;
+              b.y += (b.vy + Math.sin(elapsed * 0.55 + b.glidePhase) * 0.0028) * dt;
+              if (b.x > 1.08) {
+                b.x = -0.08;
+                b.y = 0.11 + Math.random() * 0.2;
+              } else if (b.x < -0.1) {
+                b.x = 1.06;
+              }
+              if (b.y < 0.08) b.y = 0.08;
+              if (b.y > 0.34) b.y = 0.34;
+
+              const bx = b.x * width;
+              const by = b.y * height;
+              // Alternate natural gentle wingbeats with smooth soaring glides
+              const glideEnv = Math.max(0, Math.sin(elapsed * 0.52 + b.glidePhase));
+              const flap = Math.sin(elapsed * b.flapSpeed + b.flapPhase) * (0.28 + glideEnv * 0.72);
+              const tipY = -flap * b.span * 0.46;
+              const midY = -b.span * 0.16 - flap * b.span * 0.14;
+              const alpha = birdVis * (0.22 + b.depth * 0.26);
+
+              const r = Math.round(34 + p.goldenHour * 26);
+              const g = Math.round(46 + p.goldenHour * 10);
+              const bl = Math.round(64 - p.goldenHour * 10);
+              fxCtx.strokeStyle = `rgba(${r}, ${g}, ${bl}, ${alpha.toFixed(3)})`;
+              fxCtx.lineWidth = Math.max(0.85, b.depth * 1.15);
+
+              fxCtx.beginPath();
+              fxCtx.moveTo(bx - b.span, by + tipY);
+              fxCtx.quadraticCurveTo(bx - b.span * 0.42, by + midY, bx, by);
+              fxCtx.quadraticCurveTo(bx + b.span * 0.42, by + midY, bx + b.span, by + tipY);
+              fxCtx.stroke();
+            }
+            fxCtx.restore();
+          }
+        }
+
+        // G. Rare Clear-Night Hairline Shooting Star
+        if (activeMeteor) {
+          activeMeteor.age += rawDt;
+          if (activeMeteor.age >= activeMeteor.maxAge || p.daylight > 0.25) {
+            activeMeteor = null;
+          } else {
+            const t = activeMeteor.age / activeMeteor.maxAge;
+            const env = Math.sin(t * Math.PI);
+            const headX = (activeMeteor.x + activeMeteor.vx * activeMeteor.age) * width;
+            const headY = (activeMeteor.y + activeMeteor.vy * activeMeteor.age) * height;
+            const speedLen = Math.hypot(activeMeteor.vx, activeMeteor.vy) || 1;
+            const tailLen = activeMeteor.length * (0.45 + 0.55 * env);
+            const tailX = headX - (activeMeteor.vx / speedLen) * tailLen;
+            const tailY = headY - (activeMeteor.vy / speedLen) * tailLen;
+
+            fxCtx.save();
+            fxCtx.globalCompositeOperation = 'screen';
+            const grad = fxCtx.createLinearGradient(headX, headY, tailX, tailY);
+            grad.addColorStop(0, `rgba(248, 252, 255, ${(0.88 * env).toFixed(3)})`);
+            grad.addColorStop(0.35, `rgba(186, 220, 255, ${(0.42 * env).toFixed(3)})`);
+            grad.addColorStop(1, 'rgba(186, 220, 255, 0)');
+            fxCtx.strokeStyle = grad;
+            fxCtx.lineWidth = 1.15;
+            fxCtx.lineCap = 'round';
+            fxCtx.beginPath();
+            fxCtx.moveTo(headX, headY);
+            fxCtx.lineTo(tailX, tailY);
+            fxCtx.stroke();
+            fxCtx.restore();
+          }
+        }
       }
     };
 
@@ -878,10 +1550,16 @@ export default function CampusWeatherDiorama({
       stopLoop();
       ro.disconnect();
       if (io) io.disconnect();
-      window.removeEventListener('resize', resize);
+      if (!isFullscreen) {
+        window.removeEventListener('scroll', onScrollActivity, true);
+        window.removeEventListener('touchmove', onScrollActivity);
+      }
       document.removeEventListener('visibilitychange', onVisibility);
+      glCanvas.removeEventListener('webglcontextlost', onContextLost, false);
       if (gl) {
         if (islandTexture) gl.deleteTexture(islandTexture);
+        if (surfaceTexture) gl.deleteTexture(surfaceTexture);
+        if (roadLightTexture) gl.deleteTexture(roadLightTexture);
         if (program) gl.deleteProgram(program);
       }
     };
@@ -897,7 +1575,9 @@ export default function CampusWeatherDiorama({
       className={
         overlayMode
           ? 'rounded-xl bg-slate-950/75 backdrop-blur-md border border-white/15 p-2.5 space-y-2 shadow-2xl'
-          : 'rounded-xl bg-[#14232d] border border-white/10 p-2.5 space-y-2'
+          : variant === 'stage'
+            ? 'mx-4 sm:mx-6 mt-3 rounded-2xl bg-white/[0.06] backdrop-blur-md border border-white/[0.1] p-3 space-y-2'
+            : 'rounded-xl bg-[#14232d] border border-white/10 p-2.5 space-y-2'
       }
     >
       {/* Weather Preset Buttons */}
@@ -927,12 +1607,15 @@ export default function CampusWeatherDiorama({
         <div className="flex items-center gap-1">
           <span className="text-[10px] font-semibold text-stone-400 mr-1">Saat</span>
           {TIME_OPTIONS.map((t) => {
-            const active = simTime === t.id;
+            const active = simTime === t.id && scrubMinutes === null;
             return (
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setSimTime(t.id)}
+                onClick={() => {
+                  setScrubMinutes(null);
+                  setSimTime(t.id);
+                }}
                 className={`px-2 py-1 rounded-md text-[10px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? 'bg-sky-400 text-slate-950'
@@ -1017,12 +1700,127 @@ export default function CampusWeatherDiorama({
   );
 
   const isHero = variant === 'hero';
+  const isStage = variant === 'stage';
 
   return (
-    <div className={isHero ? '' : 'space-y-2'}>
+    <div className={isHero || isStage ? '' : 'space-y-2'}>
       {/* Inline Stage (yields cleanly to placeholder while Fullscreen Portal owns the live WebGL stage) */}
       {!isFullscreen ? (
-        isHero ? (
+        isStage ? (
+          <div
+            ref={containerRef}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onPointerLeave={handlePointerLeave}
+            className={`relative w-full h-[284px] sm:h-[328px] overflow-hidden bg-[#0a1421] select-none touch-pan-y ${
+              isScrubbing ? 'cursor-grabbing' : 'cursor-grab'
+            }`}
+            style={{ contain: 'layout paint' }}
+            aria-label="Kilis 7 Aralık Üniversitesi Merkez Kampüs Canlı Hava Durumu Dioramı"
+          >
+            {renderCanvasLayers()}
+
+            {/* Floating Sky Scrub Indicator (only shown while dragging time or holding a scrubbed hour) */}
+            {scrubMinutes !== null && (
+              <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/75 border border-white/15 text-[11px] font-semibold text-white/95 shadow-md tabular-nums">
+                <span>{scrubbedClockStr}</span>
+                <span className="text-white/40" aria-hidden="true">·</span>
+                <span className="text-amber-300">{describePhaseFromMinutes(scrubMinutes)}</span>
+              </div>
+            )}
+
+            {/* Subtle top sky contrast scrim */}
+            <div
+              className="absolute inset-x-0 top-0 z-10 px-4 sm:px-6 pt-3.5 pb-10 pointer-events-none flex items-center justify-between gap-2"
+              style={{
+                background: 'linear-gradient(to bottom, rgba(6, 12, 22, 0.68) 0%, rgba(6, 12, 22, 0.25) 60%, transparent 100%)',
+              }}
+            >
+              <div className="min-w-0 pointer-events-auto">{stageTopLeft}</div>
+
+              <div className="flex items-center gap-1.5 shrink-0 pointer-events-auto">
+                {isSimulating && (
+                  <button
+                    type="button"
+                    onClick={resetSimulation}
+                    className="h-9 px-2.5 rounded-xl bg-amber-400/95 hover:bg-amber-300 text-slate-950 text-[11px] font-semibold flex items-center gap-1 shadow-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    title="Canlı meteoroloji verisine dön"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span className="hidden xs:inline">Canlı</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  className={`h-9 w-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                    soundEnabled
+                      ? 'bg-sky-400/95 text-slate-950 border-sky-300 shadow-md'
+                      : 'bg-slate-950/65 hover:bg-slate-950/85 text-white/95 border-white/15'
+                  }`}
+                  aria-label={soundEnabled ? 'Atmosfer sesini kapat' : 'Atmosfer sesini aç'}
+                  aria-pressed={soundEnabled}
+                  title={soundEnabled ? 'Atmosfer Sesi Açık' : 'Atmosfer Sesi Kapalı'}
+                >
+                  {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSimBar((v) => !v)}
+                  className={`h-9 px-2.5 rounded-xl text-[11px] font-medium flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    showSimBar
+                      ? 'bg-white text-slate-900 border-white shadow-md'
+                      : 'bg-slate-950/65 hover:bg-slate-950/85 text-white/95 border-white/15'
+                  }`}
+                  aria-expanded={showSimBar}
+                  title="Hava, saat ve mevsim önizleme kontrollerini aç/kapat"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Önizle</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openFullscreen()}
+                  className="h-9 w-9 sm:w-auto sm:px-2.5 rounded-xl bg-slate-950/65 hover:bg-slate-950/85 text-white/95 border border-white/15 text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  aria-label="Dioramı tam ekran veya yatay modda aç"
+                  title={isPortraitViewport ? 'Yatay Tam Ekran Modu' : 'Tam Ekran Modu'}
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Tam Ekran</span>
+                </button>
+                {stageTopRightExtra}
+              </div>
+            </div>
+
+            {/* Seamless bottom horizon fade blending diorama into modal canvas */}
+            <div
+              className="absolute inset-x-0 bottom-0 z-10 px-4 sm:px-6 pt-16 pb-4 pointer-events-none"
+              style={{
+                background: `linear-gradient(to top, ${stageFadeColor} 0%, ${stageFadeColor}e6 28%, ${stageFadeColor}66 64%, transparent 100%)`,
+              }}
+            >
+              {stageBottomContent ? (
+                <div className="pointer-events-auto">{stageBottomContent}</div>
+              ) : (
+                <div className="flex items-end justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs text-white/85 font-medium truncate">
+                      <span>{activeWeatherLabel}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{SEASON_LABELS[effectiveSeason]}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">
+                        {isSimulating ? 'Önizleme' : `${activeLabel}${timeStr ? ` (${timeStr})` : ''}`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : isHero ? (
           <div
             ref={containerRef}
             role="button"
@@ -1037,6 +1835,7 @@ export default function CampusWeatherDiorama({
             onPointerMove={handlePointerMove}
             onPointerLeave={handlePointerLeave}
             className="group relative w-full h-[228px] sm:h-[268px] md:h-[290px] rounded-2xl sm:rounded-3xl overflow-hidden border border-stone-300/75 dark:border-white/15 bg-[#0f1d28] shadow-lg select-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70"
+            style={{ contain: 'layout paint' }}
             aria-label="Kilis 7 Aralık Üniversitesi canlı hava durumu dioramı, detaylı saatlik tahmin için dokunun"
           >
             {renderCanvasLayers()}
@@ -1057,7 +1856,7 @@ export default function CampusWeatherDiorama({
                 <button
                   type="button"
                   onClick={() => openFullscreen()}
-                  className="px-2.5 py-1.5 rounded-xl bg-slate-950/55 hover:bg-slate-950/80 text-white/95 border border-white/20 backdrop-blur-md text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-950/70 hover:bg-slate-950/90 text-white/95 border border-white/20 text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                   aria-label="Dioramı tam ekran veya yatay modda aç"
                   title={isPortraitViewport ? 'Yatay Tam Ekran Modu' : 'Tam Ekran Modu'}
                 >
@@ -1068,7 +1867,7 @@ export default function CampusWeatherDiorama({
                   <button
                     type="button"
                     onClick={onOpenDetails}
-                    className="px-2.5 py-1.5 rounded-xl bg-slate-950/55 hover:bg-slate-950/80 text-white/95 border border-white/20 backdrop-blur-md text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-xl bg-slate-950/70 hover:bg-slate-950/90 text-white/95 border border-white/20 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                     aria-label="Detaylı saatlik hava durumu tahminini aç"
                     title="Saatlik tahmin ve kaynak seçimi"
                   >
@@ -1120,14 +1919,27 @@ export default function CampusWeatherDiorama({
         ) : (
           <div
             ref={containerRef}
+            onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
             onPointerLeave={handlePointerLeave}
-            className="relative w-full aspect-[16/9] min-h-[195px] sm:min-h-[250px] rounded-2xl overflow-hidden border border-white/15 bg-[#0f1d28] shadow-xl select-none"
+            className={`relative w-full aspect-[16/9] min-h-[195px] sm:min-h-[250px] rounded-2xl overflow-hidden border border-white/15 bg-[#0f1d28] shadow-xl select-none touch-pan-y ${
+              isScrubbing ? 'cursor-grabbing' : 'cursor-grab'
+            }`}
             aria-label="Kilis 7 Aralık Üniversitesi Merkez Kampüs Canlı Hava Durumu Dioramı"
           >
             {renderCanvasLayers()}
 
-            {/* Top-Right Compact Controls: Canlıya Dön · Önizle · Tam Ekran */}
+            {scrubMinutes !== null && (
+              <div className="absolute top-12 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/75 border border-white/15 text-[10px] font-semibold text-white/95 shadow-md tabular-nums">
+                <span>{scrubbedClockStr}</span>
+                <span className="text-white/40" aria-hidden="true">·</span>
+                <span className="text-amber-300">{describePhaseFromMinutes(scrubMinutes)}</span>
+              </div>
+            )}
+
+            {/* Top-Right Compact Controls: Canlıya Dön · Ses · Önizle · Tam Ekran */}
             <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
               {isSimulating && (
                 <button
@@ -1142,11 +1954,25 @@ export default function CampusWeatherDiorama({
               )}
               <button
                 type="button"
+                onClick={toggleSound}
+                className={`p-1.5 rounded-lg border transition-colors cursor-pointer flex items-center justify-center ${
+                  soundEnabled
+                    ? 'bg-sky-400/95 text-slate-950 border-sky-300 shadow-md'
+                    : 'bg-slate-950/65 hover:bg-slate-950/85 text-white/95 border-white/20'
+                }`}
+                aria-label={soundEnabled ? 'Atmosfer sesini kapat' : 'Atmosfer sesini aç'}
+                aria-pressed={soundEnabled}
+                title={soundEnabled ? 'Atmosfer Sesi Açık' : 'Atmosfer Sesi Kapalı'}
+              >
+                {soundEnabled ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3" />}
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowSimBar((v) => !v)}
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold flex items-center gap-1.5 backdrop-blur-md border transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer ${
                   showSimBar
                     ? 'bg-white text-slate-900 border-white shadow-md'
-                    : 'bg-slate-950/55 hover:bg-slate-950/75 text-white/95 border-white/20'
+                    : 'bg-slate-950/65 hover:bg-slate-950/85 text-white/95 border-white/20'
                 }`}
                 aria-expanded={showSimBar}
                 title="Hava, saat ve mevsim önizleme kontrollerini aç/kapat"
@@ -1157,7 +1983,7 @@ export default function CampusWeatherDiorama({
               <button
                 type="button"
                 onClick={() => openFullscreen()}
-                className="px-2 py-1 rounded-lg bg-slate-950/55 hover:bg-slate-950/80 text-white/95 border border-white/20 backdrop-blur-md text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                className="px-2 py-1 rounded-lg bg-slate-950/65 hover:bg-slate-950/85 text-white/95 border border-white/20 text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                 aria-label="Dioramı tam ekran veya yatay modda aç"
                 title={isPortraitViewport ? 'Yatay Tam Ekran Modu' : 'Tam Ekran Modu'}
               >
@@ -1192,9 +2018,11 @@ export default function CampusWeatherDiorama({
       ) : (
         <div
           className={`w-full border border-white/10 bg-[#0f1d28] flex flex-col items-center justify-center gap-2 text-center p-4 ${
-            isHero
-              ? 'h-[228px] sm:h-[268px] md:h-[290px] rounded-2xl sm:rounded-3xl'
-              : 'aspect-[16/9] min-h-[195px] sm:min-h-[250px] rounded-2xl'
+            isStage
+              ? 'h-[284px] sm:h-[328px]'
+              : isHero
+                ? 'h-[228px] sm:h-[268px] md:h-[290px] rounded-2xl sm:rounded-3xl'
+                : 'aspect-[16/9] min-h-[195px] sm:min-h-[250px] rounded-2xl'
           }`}
         >
           <span className="text-xs font-semibold text-white/80">
@@ -1210,7 +2038,7 @@ export default function CampusWeatherDiorama({
         </div>
       )}
 
-      {/* Inline Collapsible Simulation Strip (Modal Variant Only) */}
+      {/* Inline Collapsible Simulation Strip (Modal & Stage Variants) */}
       {!isHero && !isFullscreen && showSimBar && renderSimBar(false)}
 
       {/* Fullscreen & Mobile Landscape Portal Stage */}
@@ -1228,9 +2056,14 @@ export default function CampusWeatherDiorama({
           >
             <div
               ref={containerRef}
+              onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
               onPointerLeave={handlePointerLeave}
-              className="relative overflow-hidden bg-[#0a141f]"
+              className={`relative overflow-hidden bg-[#0a141f] touch-none ${
+                isScrubbing ? 'cursor-grabbing' : 'cursor-grab'
+              }`}
               style={
                 isLandscapeRotated
                   ? {
@@ -1248,6 +2081,20 @@ export default function CampusWeatherDiorama({
               }
             >
               {renderCanvasLayers()}
+
+              {/* Fullscreen Floating Sky Scrub Clock */}
+              {scrubMinutes !== null && (
+                <div
+                  className="absolute top-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-950/75 border border-white/20 text-xs font-semibold text-white shadow-xl tabular-nums"
+                  style={{
+                    marginTop: isLandscapeRotated ? 0 : 'env(safe-area-inset-top, 0px)',
+                  }}
+                >
+                  <span>{scrubbedClockStr}</span>
+                  <span className="text-white/40" aria-hidden="true">·</span>
+                  <span className="text-amber-300">{describePhaseFromMinutes(scrubMinutes)}</span>
+                </div>
+              )}
 
               {/* Fullscreen Top-Right Action Bar */}
               <div
@@ -1268,15 +2115,30 @@ export default function CampusWeatherDiorama({
                   </button>
                 )}
 
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  className={`p-2 rounded-xl border transition-colors cursor-pointer flex items-center justify-center shadow-lg ${
+                    soundEnabled
+                      ? 'bg-sky-400/95 text-slate-950 border-sky-300'
+                      : 'bg-slate-950/70 hover:bg-slate-950/85 text-white border-white/20'
+                  }`}
+                  aria-label={soundEnabled ? 'Atmosfer sesini kapat' : 'Atmosfer sesini aç'}
+                  aria-pressed={soundEnabled}
+                  title={soundEnabled ? 'Atmosfer Sesi Açık' : 'Atmosfer Sesi Kapalı'}
+                >
+                  {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                </button>
+
                 {/* Landscape / Portrait Rotation Toggle (ideal for vertical smartphones) */}
                 {(isPortraitViewport || isLandscapeRotated) && (
                   <button
                     type="button"
                     onClick={() => setIsLandscapeRotated((v) => !v)}
-                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 backdrop-blur-md border transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
                       isLandscapeRotated
                         ? 'bg-sky-400/95 text-slate-950 border-sky-300 shadow-lg'
-                        : 'bg-slate-950/60 hover:bg-slate-950/80 text-white border-white/20'
+                        : 'bg-slate-950/70 hover:bg-slate-950/85 text-white border-white/20'
                     }`}
                     title={isLandscapeRotated ? 'Dikey görünüme geç' : 'Yatay görünüme geç'}
                   >
@@ -1292,10 +2154,10 @@ export default function CampusWeatherDiorama({
                 <button
                   type="button"
                   onClick={() => setShowSimBar((v) => !v)}
-                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 backdrop-blur-md border transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
                     showSimBar
                       ? 'bg-white text-slate-900 border-white shadow-lg'
-                      : 'bg-slate-950/60 hover:bg-slate-950/80 text-white border-white/20'
+                      : 'bg-slate-950/70 hover:bg-slate-950/85 text-white border-white/20'
                   }`}
                   aria-expanded={showSimBar}
                   title="Hava, saat ve mevsim önizleme kontrolleri"
@@ -1307,7 +2169,7 @@ export default function CampusWeatherDiorama({
                 <button
                   type="button"
                   onClick={closeFullscreen}
-                  className="p-2 rounded-xl bg-slate-950/65 hover:bg-slate-950/85 text-white border border-white/20 backdrop-blur-md transition-colors cursor-pointer flex items-center justify-center shadow-lg"
+                  className="p-2 rounded-xl bg-slate-950/70 hover:bg-slate-950/85 text-white border border-white/20 transition-colors cursor-pointer flex items-center justify-center shadow-lg"
                   aria-label="Tam ekrandan çık"
                   title="Tam ekrandan çık (ESC)"
                 >

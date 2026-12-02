@@ -64,6 +64,7 @@ const Calendar = lazyWithRetry(() => import('./pages/Calendar'), 'calendar');
 const SchedulePage = lazyWithRetry(() => import('./pages/SchedulePage'), 'schedule');
 const Bologna = lazyWithRetry(() => import('./pages/Bologna'), 'bologna');
 const CampusHub = lazyWithRetry(() => import('./pages/CampusHub'), 'campus');
+const WeatherPage = lazyWithRetry(() => import('./pages/WeatherPage'), 'weather');
 
 function NotFoundView() {
   return (
@@ -163,6 +164,8 @@ export default function App() {
             <Route path="schedule" element={<PageSuspense><SchedulePage /></PageSuspense>} />
             <Route path="derslerim" element={<PageSuspense><SchedulePage /></PageSuspense>} />
             <Route path="bologna" element={<PageSuspense><Bologna /></PageSuspense>} />
+            <Route path="weather" element={<PageSuspense><WeatherPage /></PageSuspense>} />
+            <Route path="hava-durumu" element={<PageSuspense><WeatherPage /></PageSuspense>} />
             <Route path="*" element={<NotFoundView />} />
           </Route>
         </Routes>

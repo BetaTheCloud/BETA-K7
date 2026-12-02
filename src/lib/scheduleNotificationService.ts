@@ -229,6 +229,8 @@ export async function dispatchNotification(
             schedule: { at: new Date(Date.now() + 250) },
             channelId: shouldSound ? 'k7_schedule_channel' : 'k7_schedule_silent_channel',
             smallIcon: 'ic_stat_icon',
+            largeIcon: 'ic_notification_large',
+            iconColor: '#8a2a43',
             extra: { route: '/schedule' }
           }
         ]
@@ -537,6 +539,8 @@ export async function syncScheduledNotifications(): Promise<void> {
             },
             channelId,
             smallIcon: 'ic_stat_icon',
+            largeIcon: 'ic_notification_large',
+            iconColor: '#8a2a43',
             extra: { route: '/schedule', type: t.type, targetId: t.targetId }
           }));
 

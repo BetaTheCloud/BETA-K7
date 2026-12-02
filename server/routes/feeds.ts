@@ -2,6 +2,7 @@ import type { Express } from 'express';
 import * as cheerio from 'cheerio';
 import {
   axiosInstance,
+  fetchHtmlWithRetry,
   cleanDuplicateTitle,
   parseDateToTimestamp,
   processInChunks,
@@ -225,41 +226,123 @@ function getDefaultAcademicCalendar() {
 cachedAnnouncements = getDefaultAnnouncements();
 cachedNews = getDefaultNews();
 
+let announcementsRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let newsRetryTimer: ReturnType<typeof setTimeout> | null = null;
+
+function extractDateFromText(text: string): string {
+  const cleaned = (text || '').replace(/\s+/g, ' ').trim();
+  const dotMatch = cleaned.match(/\b(\d{1,2}[./-]\d{1,2}[./-]\d{4})\b/);
+  if (dotMatch) return dotMatch[1];
+  const trMatch = cleaned.match(/\b(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+\d{4})\b/);
+  if (trMatch) return trMatch[1];
+  return '';
+}
+
+function parseKilisListPage(
+  html: string,
+  category: string,
+  idPrefix: string
+): any[] {
+  const items: any[] = [];
+  const $ = cheerio.load(html);
+  $('a.full-link-item').each((i, el) => {
+    const titleEl = $(el).find('.title-wrapper .text, .title, h3, h4').first();
+    const title = cleanDuplicateTitle(titleEl.length ? titleEl.text() : $(el).text());
+    const dateStr = $(el).find('.link-footer .date .text').text().replace(/\s+/g, ' ').trim() || extractDateFromText($(el).text());
+    let href = $(el).attr('href') || '';
+    if (href && !href.startsWith('http')) {
+      href = `https://www.kilis.edu.tr${href.startsWith('/') ? '' : '/'}${href}`;
+    }
+
+    if (title && !items.some((a) => a.title === title || (href && a.url === href))) {
+      items.push({
+        id: `${idPrefix}-${i}`,
+        title,
+        date: dateStr || new Date().toISOString(),
+        content: '',
+        category,
+        url: href
+      });
+    }
+  });
+  return items;
+}
+
+function parseKilisHomepageFallback(
+  html: string,
+  pathSegment: 'duyuru' | 'haber',
+  category: string,
+  idPrefix: string
+): any[] {
+  const items: any[] = [];
+  const $ = cheerio.load(html);
+  $(`a[href*="/tr/${pathSegment}/"]`).each((i, el) => {
+    const titleEl = $(el).find('.text-box, .title-wrapper .text, .title, h3, h4').first();
+    const imgAlt = $(el).find('img').attr('alt') || '';
+    const rawTitle = titleEl.length ? titleEl.text() : (imgAlt || $(el).text());
+    const title = cleanDuplicateTitle(rawTitle);
+    const dateStr =
+      $(el).find('.date, .link-footer .date .text').first().text().replace(/\s+/g, ' ').trim() ||
+      extractDateFromText($(el).text());
+    let href = $(el).attr('href') || '';
+    if (href && !href.startsWith('http')) {
+      href = `https://www.kilis.edu.tr${href.startsWith('/') ? '' : '/'}${href}`;
+    }
+
+    if (title && title.length >= 5 && !items.some((a) => a.title === title || (href && a.url === href))) {
+      items.push({
+        id: `${idPrefix}-home-${i}`,
+        title,
+        date: dateStr || new Date().toISOString(),
+        content: '',
+        category,
+        url: href
+      });
+    }
+  });
+  return items;
+}
+
 async function scrapeAnnouncementsCore(includeFaculties = false): Promise<any[]> {
   const announcements: any[] = [];
   try {
-    const response = await axiosInstance.get('https://www.kilis.edu.tr/tr/duyurular', { timeout: 12000 });
-    const $ = cheerio.load(response.data);
-    $('a.full-link-item').each((i, el) => {
-      let titleEl = $(el).find('.title-wrapper .text, .title, h3, h4').first();
-      let title = cleanDuplicateTitle(titleEl.length ? titleEl.text() : $(el).text());
-      let dateStr = $(el).find('.link-footer .date .text').text().replace(/\s+/g, ' ').trim();
-      let href = $(el).attr('href') || '';
-      if (href && !href.startsWith('http')) {
-        href = `https://www.kilis.edu.tr${href.startsWith('/') ? '' : '/'}${href}`;
-      }
-      
-      if (title && !announcements.some(a => a.title === title || (href && a.url === href))) {
-        announcements.push({
-          id: `ann-main-${i}`,
-          title: title,
-          date: dateStr || new Date().toISOString(),
-          content: '',
-          category: 'Ana Duyurular',
-          url: href
-        });
-      }
+    const response = await fetchHtmlWithRetry('https://www.kilis.edu.tr/tr/duyurular', {
+      retries: 2,
+      timeouts: [15000, 22000, 25000]
     });
+    announcements.push(...parseKilisListPage(response.data, 'Ana Duyurular', 'ann-main'));
+  } catch {
+    // Primary announcements list endpoint timed out or reset; fall back to homepage below
+  }
 
-    // Save main announcements immediately so they become instantly available!
-    if (announcements.length > 0) {
-      cachedAnnouncements = [...announcements];
-      cachedAnnouncementsTime = Date.now();
-      hasSuccessfullyScrapedAnnouncements = true;
-      lastSuccessfulScrapeTimestamp = Date.now();
+  if (announcements.length === 0) {
+    try {
+      const homeRes = await fetchHtmlWithRetry('https://www.kilis.edu.tr/tr', {
+        retries: 1,
+        timeouts: [15000, 20000]
+      });
+      announcements.push(...parseKilisHomepageFallback(homeRes.data, 'duyuru', 'Ana Duyurular', 'ann-main'));
+    } catch {
+      // Silently serve cached/default announcements and schedule a quiet background retry if not yet live
+      if (!hasSuccessfullyScrapedAnnouncements && !announcementsRetryTimer) {
+        announcementsRetryTimer = setTimeout(() => {
+          announcementsRetryTimer = null;
+          triggerAnnouncementsScrape(false).catch(() => {});
+        }, 30000);
+      }
     }
-  } catch (e) {
-    console.warn('Main announcements scrape failed/timed out');
+  }
+
+  // Save main announcements immediately so they become instantly available!
+  if (announcements.length > 0) {
+    cachedAnnouncements = [...announcements];
+    cachedAnnouncementsTime = Date.now();
+    hasSuccessfullyScrapedAnnouncements = true;
+    lastSuccessfulScrapeTimestamp = Date.now();
+    if (announcementsRetryTimer) {
+      clearTimeout(announcementsRetryTimer);
+      announcementsRetryTimer = null;
+    }
   }
 
   if (includeFaculties) {
@@ -310,38 +393,43 @@ export function triggerAnnouncementsScrape(includeFaculties = false): Promise<an
 async function scrapeNewsCore(includeFaculties = false): Promise<any[]> {
   const news: any[] = [];
   try {
-    const response = await axiosInstance.get('https://www.kilis.edu.tr/tr/haberler', { timeout: 12000 });
-    const $ = cheerio.load(response.data);
-    $('a.full-link-item').each((i, el) => {
-      let titleEl = $(el).find('.title-wrapper .text, .title, h3, h4').first();
-      let title = cleanDuplicateTitle(titleEl.length ? titleEl.text() : $(el).text());
-      let dateStr = $(el).find('.link-footer .date .text').text().replace(/\s+/g, ' ').trim();
-      let href = $(el).attr('href') || '';
-      if (href && !href.startsWith('http')) {
-        href = `https://www.kilis.edu.tr${href.startsWith('/') ? '' : '/'}${href}`;
-      }
-      
-      if (title && !news.some(n => n.title === title || (href && n.url === href))) {
-        news.push({
-          id: `news-main-${i}`,
-          title: title,
-          date: dateStr || new Date().toISOString(),
-          content: '',
-          category: 'Üniversite Haberleri',
-          url: href
-        });
-      }
+    const response = await fetchHtmlWithRetry('https://www.kilis.edu.tr/tr/haberler', {
+      retries: 2,
+      timeouts: [15000, 22000, 25000]
     });
+    news.push(...parseKilisListPage(response.data, 'Üniversite Haberleri', 'news-main'));
+  } catch {
+    // Primary news list endpoint timed out or reset; fall back to homepage below
+  }
 
-    // Save main news immediately so they become instantly available!
-    if (news.length > 0) {
-      cachedNews = [...news];
-      cachedNewsTime = Date.now();
-      hasSuccessfullyScrapedNews = true;
-      lastSuccessfulScrapeTimestamp = Date.now();
+  if (news.length === 0) {
+    try {
+      const homeRes = await fetchHtmlWithRetry('https://www.kilis.edu.tr/tr', {
+        retries: 1,
+        timeouts: [15000, 20000]
+      });
+      news.push(...parseKilisHomepageFallback(homeRes.data, 'haber', 'Üniversite Haberleri', 'news-main'));
+    } catch {
+      // Silently serve cached/default news and schedule a quiet background retry if not yet live
+      if (!hasSuccessfullyScrapedNews && !newsRetryTimer) {
+        newsRetryTimer = setTimeout(() => {
+          newsRetryTimer = null;
+          triggerNewsScrape(false).catch(() => {});
+        }, 30000);
+      }
     }
-  } catch (e) {
-    console.warn('Main news scrape failed/timed out');
+  }
+
+  // Save main news immediately so they become instantly available!
+  if (news.length > 0) {
+    cachedNews = [...news];
+    cachedNewsTime = Date.now();
+    hasSuccessfullyScrapedNews = true;
+    lastSuccessfulScrapeTimestamp = Date.now();
+    if (newsRetryTimer) {
+      clearTimeout(newsRetryTimer);
+      newsRetryTimer = null;
+    }
   }
 
   if (includeFaculties) {

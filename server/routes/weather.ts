@@ -6,30 +6,196 @@ export function registerWeatherRoutes(app: Express) {
 // ============================================================================
 // --- HAVA DURUMU SİSTEMİ (MGM RESMİ İSTASYON & OPEN-METEO ÇİFT KAYNAK) ---
 // ============================================================================
-const MGM_HADİSE_MAP: Record<string, { code: number; text: string }> = {
+const MGM_HADISE_MAP: Record<string, { code: number; text: string }> = {
   'A': { code: 0, text: 'Açık' },
+  'ACIK': { code: 0, text: 'Açık' },
+  'AÇIK': { code: 0, text: 'Açık' },
+  'G': { code: 0, text: 'Güneşli' },
+  'SCK': { code: 0, text: 'Sıcak' },
   'AB': { code: 1, text: 'Az Bulutlu' },
+  'AZB': { code: 1, text: 'Az Bulutlu' },
+  'SGK': { code: 1, text: 'Soğuk' },
+  'R': { code: 1, text: 'Rüzgarlı' },
+  'RZG': { code: 1, text: 'Rüzgarlı' },
+  'KR': { code: 1, text: 'Kuvvetli Rüzgarlı' },
+  'KRF': { code: 1, text: 'Kuvvetli Rüzgarlı' },
   'PB': { code: 2, text: 'Parçalı Bulutlu' },
+  'PRCB': { code: 2, text: 'Parçalı Bulutlu' },
   'CB': { code: 3, text: 'Çok Bulutlu' },
+  'CKB': { code: 3, text: 'Çok Bulutlu' },
+  'KPL': { code: 3, text: 'Kapalı' },
+  'P': { code: 45, text: 'Puslu' },
+  'PUS': { code: 45, text: 'Puslu' },
+  'SC': { code: 45, text: 'Sisli' },
+  'SIS': { code: 45, text: 'Sisli' },
+  'SİS': { code: 45, text: 'Sisli' },
+  'D': { code: 45, text: 'Dumanlı' },
+  'DMN': { code: 45, text: 'Dumanlı' },
+  'KF': { code: 45, text: 'Kum veya Toz Fırtınası' },
+  'TOZ': { code: 45, text: 'Toz Taşınımı' },
   'HY': { code: 51, text: 'Hafif Yağmurlu' },
+  'HYG': { code: 51, text: 'Hafif Yağmurlu' },
   'Y': { code: 61, text: 'Yağmurlu' },
+  'YGR': { code: 61, text: 'Yağmurlu' },
   'KY': { code: 65, text: 'Kuvvetli Yağmurlu' },
-  'KGY': { code: 95, text: 'Kuvvetli Gökgürültülü Sağanak' },
-  'GSY': { code: 95, text: 'Gökgürültülü Sağanak Yağışlı' },
-  'MSY': { code: 80, text: 'Mevzi Sağanak Yağışlı' },
-  'SY': { code: 80, text: 'Sağanak Yağışlı' },
+  'KYG': { code: 65, text: 'Kuvvetli Yağmurlu' },
+  'KKY': { code: 66, text: 'Karla Karışık Yağmurlu' },
   'K': { code: 71, text: 'Karlı' },
+  'KAR': { code: 71, text: 'Karlı' },
   'HKY': { code: 71, text: 'Hafif Kar Yağışlı' },
   'YKY': { code: 75, text: 'Yoğun Kar Yağışlı' },
-  'KKY': { code: 66, text: 'Karla Karışık Yağmurlu' },
+  'MSY': { code: 80, text: 'Mevzi Sağanak Yağışlı' },
+  'HSY': { code: 80, text: 'Hafif Sağanak Yağışlı' },
+  'SY': { code: 80, text: 'Sağanak Yağışlı' },
+  'SGN': { code: 80, text: 'Sağanak Yağışlı' },
+  'KSY': { code: 82, text: 'Kuvvetli Sağanak Yağışlı' },
+  'GSY': { code: 95, text: 'Gökgürültülü Sağanak Yağışlı' },
+  'KGY': { code: 95, text: 'Kuvvetli Gökgürültülü Sağanak' },
+  'F': { code: 95, text: 'Fırtınalı' },
+  'FRT': { code: 95, text: 'Fırtınalı' },
   'DY': { code: 96, text: 'Dolu' },
-  'SC': { code: 45, text: 'Sisli' },
-  'P': { code: 45, text: 'Puslu' },
-  'D': { code: 45, text: 'Dumanlı' },
-  'R': { code: 1, text: 'Rüzgarlı' },
-  'KF': { code: 45, text: 'Kum veya Toz Fırtınası' },
-  'G': { code: 0, text: 'Güneşli' }
+  'DLU': { code: 96, text: 'Dolu' }
 };
+
+// Kilis 7 Aralık Kampüsü koordinatları (36.7161° N, 37.1150° E, UTC+3)
+const KILIS_LAT = 36.7161;
+const KILIS_LON = 37.1150;
+const TURKEY_TZ_OFFSET_HOURS = 3;
+
+// Kilis aylık iklim ortalamaları (yalnızca tüm canlı API'ler ulaşılamaz olduğunda yedek model olarak kullanılır)
+const KILIS_MONTHLY_CLIMATE: Record<number, { min: number; max: number; humidity: number; rainProb: number; code: number; hadise: string; conditionText: string }> = {
+  0:  { min: 2,  max: 10, humidity: 74, rainProb: 30, code: 2, hadise: 'PB', conditionText: 'Parçalı Bulutlu' },
+  1:  { min: 3,  max: 12, humidity: 70, rainProb: 25, code: 2, hadise: 'PB', conditionText: 'Parçalı Bulutlu' },
+  2:  { min: 6,  max: 16, humidity: 64, rainProb: 20, code: 2, hadise: 'PB', conditionText: 'Parçalı Bulutlu' },
+  3:  { min: 10, max: 22, humidity: 58, rainProb: 15, code: 1, hadise: 'AB', conditionText: 'Az Bulutlu' },
+  4:  { min: 15, max: 28, humidity: 50, rainProb: 10, code: 1, hadise: 'AB', conditionText: 'Az Bulutlu' },
+  5:  { min: 20, max: 34, humidity: 42, rainProb: 5,  code: 0, hadise: 'A',  conditionText: 'Açık' },
+  6:  { min: 23, max: 38, humidity: 38, rainProb: 5,  code: 0, hadise: 'A',  conditionText: 'Açık' },
+  7:  { min: 23, max: 38, humidity: 40, rainProb: 5,  code: 0, hadise: 'A',  conditionText: 'Açık' },
+  8:  { min: 19, max: 33, humidity: 45, rainProb: 5,  code: 0, hadise: 'A',  conditionText: 'Açık' },
+  9:  { min: 14, max: 26, humidity: 54, rainProb: 15, code: 1, hadise: 'AB', conditionText: 'Az Bulutlu' },
+  10: { min: 8,  max: 18, humidity: 66, rainProb: 25, code: 2, hadise: 'PB', conditionText: 'Parçalı Bulutlu' },
+  11: { min: 4,  max: 12, humidity: 74, rainProb: 30, code: 2, hadise: 'PB', conditionText: 'Parçalı Bulutlu' }
+};
+
+function getKilisSolarInfo(date: Date = new Date()) {
+  // Compute Turkey local calendar day-of-year (UTC+3)
+  const trDate = new Date(date.getTime() + TURKEY_TZ_OFFSET_HOURS * 3600 * 1000);
+  const year = trDate.getUTCFullYear();
+  const startOfYear = Date.UTC(year, 0, 1);
+  const currentDayUtc = Date.UTC(year, trDate.getUTCMonth(), trDate.getUTCDate());
+  const dayOfYear = Math.floor((currentDayUtc - startOfYear) / 86400000) + 1;
+
+  const deg2rad = Math.PI / 180;
+  const rad2deg = 180 / Math.PI;
+  const gamma = ((2 * Math.PI) / 365) * (dayOfYear - 1);
+
+  const eqTime =
+    229.18 *
+    (0.000075 +
+      0.001868 * Math.cos(gamma) -
+      0.032077 * Math.sin(gamma) -
+      0.014615 * Math.cos(2 * gamma) -
+      0.040849 * Math.sin(2 * gamma));
+
+  const decl =
+    0.006918 -
+    0.399912 * Math.cos(gamma) +
+    0.070257 * Math.sin(gamma) -
+    0.006758 * Math.cos(2 * gamma) +
+    0.000907 * Math.sin(2 * gamma) -
+    0.002697 * Math.cos(3 * gamma) +
+    0.00148 * Math.sin(3 * gamma);
+
+  const latRad = KILIS_LAT * deg2rad;
+  const cosHaRaw =
+    Math.cos(90.833 * deg2rad) / (Math.cos(latRad) * Math.cos(decl)) -
+    Math.tan(latRad) * Math.tan(decl);
+  const cosHa = Math.max(-1, Math.min(1, cosHaRaw));
+  const haDeg = Math.acos(cosHa) * rad2deg;
+
+  const solarNoonMin = 720 - 4 * KILIS_LON - eqTime + TURKEY_TZ_OFFSET_HOURS * 60;
+  const sunriseMin = Math.round(solarNoonMin - 4 * haDeg);
+  const sunsetMin = Math.round(solarNoonMin + 4 * haDeg);
+
+  const fmtMin = (totalMin: number) => {
+    const normalized = ((totalMin % 1440) + 1440) % 1440;
+    const h = Math.floor(normalized / 60);
+    const m = normalized % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  };
+
+  // Clear-sky solar noon UV index for Kilis latitude
+  const declDeg = decl * rad2deg;
+  const maxElevDeg = Math.max(5, 90 - Math.abs(KILIS_LAT - declDeg));
+  const clearSkyPeakUv = Math.max(
+    1.5,
+    Math.round(11.2 * Math.pow(Math.sin(maxElevDeg * deg2rad), 2.2) * 10) / 10
+  );
+
+  return {
+    sunrise: fmtMin(sunriseMin),
+    sunset: fmtMin(sunsetMin),
+    sunriseMin,
+    sunsetMin,
+    clearSkyPeakUv,
+    trYear: year,
+    trMonth: trDate.getUTCMonth(),
+    trDay: trDate.getUTCDate(),
+    trHour: trDate.getUTCHours(),
+    trMinute: trDate.getUTCMinutes(),
+    trMinutesOfDay: trDate.getUTCHours() * 60 + trDate.getUTCMinutes()
+  };
+}
+
+function estimateUvForWeatherCode(
+  clearSkyPeakUv: number,
+  minutesOfDay: number,
+  sunriseMin: number,
+  sunsetMin: number,
+  weatherCode: number
+): number {
+  if (minutesOfDay <= sunriseMin || minutesOfDay >= sunsetMin) return 0;
+  const dayProgress = (minutesOfDay - sunriseMin) / Math.max(1, sunsetMin - sunriseMin);
+  const solarCurve = Math.pow(Math.max(0, Math.sin(dayProgress * Math.PI)), 1.3);
+  let cloudFactor = 1.0;
+  if (weatherCode === 1) cloudFactor = 0.9;
+  else if (weatherCode === 2) cloudFactor = 0.78;
+  else if (weatherCode === 3 || weatherCode === 45 || weatherCode === 48) cloudFactor = 0.52;
+  else if (weatherCode >= 51) cloudFactor = 0.35;
+  return Math.round(clearSkyPeakUv * solarCurve * cloudFactor * 10) / 10;
+}
+
+function estimatePrecipProbFromHadise(hadise: string): number {
+  const code = (hadise || '').trim().toUpperCase();
+  if (['KY', 'KYG', 'KSY', 'KGY', 'GSY', 'YKY', 'F', 'FRT', 'DY', 'DLU'].includes(code)) return 85;
+  if (['Y', 'YGR', 'SY', 'SGN', 'MSY', 'HSY', 'K', 'KAR', 'KKY', 'HKY'].includes(code)) return 65;
+  if (['HY', 'HYG'].includes(code)) return 45;
+  if (['CB', 'CKB', 'KPL'].includes(code)) return 25;
+  if (['P', 'PUS', 'SC', 'SIS', 'SİS'].includes(code)) return 15;
+  if (['PB', 'PRCB'].includes(code)) return 10;
+  return 5;
+}
+
+function describeOpenMeteoWmoCode(code: number, rainMax: number): string {
+  if (code === 0) return 'Açık & Güneşli';
+  if (code === 1) return 'Az Bulutlu';
+  if (code === 2) return 'Parçalı Bulutlu';
+  if (code === 3) return 'Çok Bulutlu';
+  if (code === 45 || code === 48) return 'Sisli / Puslu';
+  if (code >= 51 && code <= 57) return 'Hafif Çisenti';
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'Yağışlı';
+  if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return 'Kar Yağışlı';
+  if (code >= 95) return 'Gök Gürültülü Sağanak';
+  return rainMax > 50 ? 'Yağış Bekleniyor' : 'Parçalı Bulutlu';
+}
+
+function normalizeMgmHadiseCode(raw?: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.trim().toUpperCase();
+  if (!cleaned || cleaned === '-9999' || cleaned === 'NULL') return '';
+  return cleaned;
+}
 
 let cachedMGMWeather: any = null;
 let cachedMGMWeatherTime = 0;
@@ -65,49 +231,64 @@ async function fetchMGMWeatherData(force = false): Promise<any> {
   const saatObj = saatRes.data?.[0] || {};
   const saatTahminler: any[] = Array.isArray(saatObj.tahmin) ? saatObj.tahmin : [];
 
-  if (typeof son.sicaklik !== 'number' && typeof gun.enYuksekGun1 !== 'number') {
+  if (typeof son.sicaklik !== 'number' && typeof gun.enYuksekGun0 !== 'number' && typeof gun.enYuksekGun1 !== 'number') {
     if (cachedMGMWeather) return cachedMGMWeather;
     throw new Error('MGM servisinden veri alınamadı');
   }
 
-  const currentTemp = typeof son.sicaklik === 'number' ? son.sicaklik : (gun.enYuksekGun1 ?? 18);
+  const now = new Date();
+  const solar = getKilisSolarInfo(now);
+  const trHour = solar.trHour;
+  const isDay = (solar.trMinutesOfDay >= solar.sunriseMin && solar.trMinutesOfDay < solar.sunsetMin) ? 1 : 0;
+
+  // Determine whether MGM's Gun0 corresponds to today in Turkey local time (or is available)
+  const todayIsoTr = `${solar.trYear}-${String(solar.trMonth + 1).padStart(2, '0')}-${String(solar.trDay).padStart(2, '0')}`;
+  const hasTodayGun0 =
+    typeof gun.enDusukGun0 === 'number' &&
+    typeof gun.enYuksekGun0 === 'number' &&
+    (!gun.tarihGun0 || String(gun.tarihGun0).slice(0, 10) === todayIsoTr);
+
+  const todayMinTemp = hasTodayGun0 ? gun.enDusukGun0 : gun.enDusukGun1;
+  const todayMaxTemp = hasTodayGun0 ? gun.enYuksekGun0 : gun.enYuksekGun1;
+  const todayHadise = normalizeMgmHadiseCode(hasTodayGun0 ? gun.hadiseGun0 : gun.hadiseGun1);
+
+  const currentTemp = typeof son.sicaklik === 'number' && son.sicaklik !== -9999
+    ? son.sicaklik
+    : (todayMaxTemp ?? KILIS_MONTHLY_CLIMATE[solar.trMonth].max);
   const apparentTemp = typeof son.hissedilenSicaklik === 'number' && son.hissedilenSicaklik !== -9999
     ? son.hissedilenSicaklik
     : currentTemp;
 
-  const currentHumidity = typeof son.nem === 'number' && son.nem > 0 ? son.nem : 65;
+  const currentHumidity = typeof son.nem === 'number' && son.nem > 0 && son.nem <= 100 ? son.nem : 65;
   const currentWindSpeed = typeof son.ruzgarHiz === 'number' && son.ruzgarHiz >= 0 ? son.ruzgarHiz : 5;
   const currentWindDir = typeof son.ruzgarYon === 'number' && son.ruzgarYon >= 0 ? son.ruzgarYon : 0;
   const currentPressure = typeof son.denizeIndirgenmisBasinc === 'number' && son.denizeIndirgenmisBasinc > 800
     ? son.denizeIndirgenmisBasinc
     : (typeof son.aktuelBasinc === 'number' && son.aktuelBasinc > 800 ? son.aktuelBasinc : 1014);
 
-  const hadiseCode = (son.hadiseKodu || gun.hadiseGun1 || 'PB').toUpperCase();
-  const hadiseInfo = MGM_HADİSE_MAP[hadiseCode] || { code: 2, text: 'Parçalı Bulutlu' };
+  const hadiseCode = normalizeMgmHadiseCode(son.hadiseKodu) || todayHadise || 'PB';
+  const hadiseInfo = MGM_HADISE_MAP[hadiseCode] || { code: 2, text: 'Parçalı Bulutlu' };
 
-  // Calculate day/night in Turkey
-  const now = new Date();
-  const trHour = (now.getUTCHours() + 3) % 24;
-  const isDay = (trHour >= 6 && trHour < 18) ? 1 : 0;
-
-  // Compute 5-day daily forecasts from MGM
+  // Compute 5-day daily forecasts from MGM (starting from today's Gun0 when present so it aligns with Open-Meteo)
   const dayNames = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
   const dailyForecasts: any[] = [];
+  const startIdx = hasTodayGun0 ? 0 : 1;
+  const endIdx = hasTodayGun0 ? 4 : 5;
 
-  for (let i = 1; i <= 5; i++) {
+  for (let i = startIdx; i <= endIdx; i++) {
     const tarih = gun[`tarihGun${i}`];
     const minT = gun[`enDusukGun${i}`];
     const maxT = gun[`enYuksekGun${i}`];
-    const hadiseG = gun[`hadiseGun${i}`] || 'PB';
+    const hadiseG = normalizeMgmHadiseCode(gun[`hadiseGun${i}`]) || 'PB';
     const minNem = gun[`enDusukNemGun${i}`];
     const maxNem = gun[`enYuksekNemGun${i}`];
     const ruzgarH = gun[`ruzgarHizGun${i}`];
 
     if (tarih && typeof minT === 'number' && typeof maxT === 'number') {
       const d = new Date(tarih);
-      const dayName = isNaN(d.getTime()) ? `Gün ${i}` : dayNames[d.getUTCDay()];
+      const dayName = isNaN(d.getTime()) ? `Gün ${i + 1}` : dayNames[d.getUTCDay()];
       const dateStr = isNaN(d.getTime()) ? '' : `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-      const hInfo = MGM_HADİSE_MAP[hadiseG] || { code: 2, text: 'Parçalı Bulutlu' };
+      const hInfo = MGM_HADISE_MAP[hadiseG] || { code: 2, text: 'Parçalı Bulutlu' };
 
       dailyForecasts.push({
         dayName,
@@ -142,8 +323,10 @@ async function fetchMGMWeatherData(force = false): Promise<any> {
 
   for (const t of targetOffsets) {
     const futureDate = new Date(now.getTime() + t.offset * 60 * 60 * 1000);
-    const targetHourTr = (futureDate.getUTCHours() + 3) % 24;
-    const isTargetDay = (targetHourTr >= 6 && targetHourTr < 18) ? 1 : 0;
+    const futureSolar = getKilisSolarInfo(futureDate);
+    const targetHourTr = futureSolar.trHour;
+    const targetMinutes = t.offset === 0 ? solar.trMinutesOfDay : targetHourTr * 60;
+    const isTargetDay = (targetMinutes >= futureSolar.sunriseMin && targetMinutes < futureSolar.sunsetMin) ? 1 : 0;
 
     // Find best match in MGM 3-hourly predictions
     let matchedPred = saatTahminler.find((p: any) => {
@@ -160,38 +343,39 @@ async function fetchMGMWeatherData(force = false): Promise<any> {
       }, saatTahminler[0]);
     }
 
-    const itemTemp = t.offset === 0 
-      ? currentTemp 
-      : (matchedPred?.sicaklik ?? currentTemp);
-    const itemApparent = t.offset === 0 
-      ? apparentTemp 
-      : (matchedPred?.hissedilenSicaklik ?? itemTemp);
-    const itemHumidity = t.offset === 0 
-      ? currentHumidity 
-      : (matchedPred?.nem ?? currentHumidity);
-    const itemWind = t.offset === 0 
-      ? currentWindSpeed 
-      : (matchedPred?.ruzgarHizi ?? currentWindSpeed);
-    const itemWindDir = t.offset === 0 
-      ? currentWindDir 
-      : (matchedPred?.ruzgarYonu ?? currentWindDir);
-    const itemHadise = t.offset === 0 
-      ? hadiseCode 
-      : (matchedPred?.hadise || hadiseCode);
-    const itemHInfo = MGM_HADİSE_MAP[itemHadise] || hadiseInfo;
+    const itemTemp = t.offset === 0
+      ? currentTemp
+      : (typeof matchedPred?.sicaklik === 'number' ? matchedPred.sicaklik : currentTemp);
+    const itemApparent = t.offset === 0
+      ? apparentTemp
+      : (typeof matchedPred?.hissedilenSicaklik === 'number' && matchedPred.hissedilenSicaklik !== -9999 ? matchedPred.hissedilenSicaklik : itemTemp);
+    const itemHumidity = t.offset === 0
+      ? currentHumidity
+      : (typeof matchedPred?.nem === 'number' ? matchedPred.nem : currentHumidity);
+    const itemWind = t.offset === 0
+      ? currentWindSpeed
+      : (typeof matchedPred?.ruzgarHizi === 'number' ? matchedPred.ruzgarHizi : currentWindSpeed);
+    const itemWindDir = t.offset === 0
+      ? currentWindDir
+      : (typeof matchedPred?.ruzgarYonu === 'number' ? matchedPred.ruzgarYonu : currentWindDir);
+    const itemHadise = t.offset === 0
+      ? hadiseCode
+      : (normalizeMgmHadiseCode(matchedPred?.hadise) || hadiseCode);
+    const itemHInfo = MGM_HADISE_MAP[itemHadise] || hadiseInfo;
 
-    // Precipitation probability estimate from condition
-    let precipProb = 0;
-    if (['Y', 'SY', 'HY', 'KY', 'GSY', 'KGY', 'MSY'].includes(itemHadise)) {
-      precipProb = ['KY', 'KGY', 'GSY'].includes(itemHadise) ? 85 : 65;
-    } else if (itemHadise === 'CB') {
-      precipProb = 25;
-    }
+    const precipProb = estimatePrecipProbFromHadise(itemHadise);
+    const itemUv = estimateUvForWeatherCode(
+      futureSolar.clearSkyPeakUv,
+      targetMinutes,
+      futureSolar.sunriseMin,
+      futureSolar.sunsetMin,
+      itemHInfo.code
+    );
 
     hourlyList.push({
       hourOffset: t.offset,
       label: t.label,
-      timeStr: t.offset === 0 ? `${pad(trHour)}:${pad(now.getUTCMinutes())}` : `${pad(targetHourTr)}:00`,
+      timeStr: t.offset === 0 ? `${pad(trHour)}:${pad(solar.trMinute)}` : `${pad(targetHourTr)}:00`,
       temp: itemTemp,
       apparentTemp: itemApparent,
       humidity: itemHumidity,
@@ -199,14 +383,31 @@ async function fetchMGMWeatherData(force = false): Promise<any> {
       windSpeed: itemWind,
       windDirection: itemWindDir,
       surfacePressure: currentPressure,
-      uvIndex: isTargetDay ? (isTargetDay && (targetHourTr >= 11 && targetHourTr <= 15) ? 4 : 2) : 0,
+      uvIndex: itemUv,
       weatherCode: itemHInfo.code,
       isDay: isTargetDay
     });
   }
 
   const rain24Val = typeof son.yagis24Saat === 'number' && son.yagis24Saat >= 0 ? son.yagis24Saat : 0;
-  const currentRainProb = ['KY', 'KGY', 'GSY'].includes(hadiseCode) ? 90 : (['Y', 'SY', 'MSY'].includes(hadiseCode) ? 75 : (['HY', 'CB'].includes(hadiseCode) ? 35 : 10));
+  const recentRain1h = typeof son.yagis1Saat === 'number' && son.yagis1Saat > 0;
+  const currentRainProb = Math.max(
+    estimatePrecipProbFromHadise(hadiseCode),
+    recentRain1h ? 70 : 0
+  );
+  const maxHourlyRainProb = hourlyList.reduce((max, item) => Math.max(max, item.precipitationProb || 0), currentRainProb);
+  const dailyRainProb = todayHadise ? estimatePrecipProbFromHadise(todayHadise) : currentRainProb;
+  const rainChanceMax = Math.max(currentRainProb, maxHourlyRainProb, dailyRainProb);
+
+  const todayWeatherCode = (MGM_HADISE_MAP[todayHadise] || hadiseInfo).code;
+  const solarNoonMidMin = Math.round((solar.sunriseMin + solar.sunsetMin) / 2);
+  const uvIndexMax = estimateUvForWeatherCode(
+    solar.clearSkyPeakUv,
+    solarNoonMidMin,
+    solar.sunriseMin,
+    solar.sunsetMin,
+    todayWeatherCode
+  );
 
   const payload = {
     provider: 'mgm',
@@ -219,20 +420,20 @@ async function fetchMGMWeatherData(force = false): Promise<any> {
     windDirection: currentWindDir,
     surfacePressure: currentPressure,
     rainChance: currentRainProb,
-    rainChanceMax: Math.max(currentRainProb, 40),
+    rainChanceMax,
     weathercode: hadiseInfo.code,
     conditionText: hadiseInfo.text,
     is_day: isDay,
-    tempMin: gun.enDusukGun1 ?? Math.round(currentTemp - 4),
-    tempMax: gun.enYuksekGun1 ?? Math.round(currentTemp + 5),
-    sunrise: '06:45',
-    sunset: '18:15',
-    uvIndexMax: 4,
+    tempMin: typeof todayMinTemp === 'number' ? todayMinTemp : Math.round(currentTemp - 4),
+    tempMax: typeof todayMaxTemp === 'number' ? todayMaxTemp : Math.round(currentTemp + 5),
+    sunrise: solar.sunrise,
+    sunset: solar.sunset,
+    uvIndexMax,
     rain24h: rain24Val,
-    observationTime: son.veriZamani || new Date().toISOString(),
+    observationTime: son.veriZamani || now.toISOString(),
     hourlyList,
     dailyForecasts,
-    cachedAt: new Date().toISOString()
+    cachedAt: now.toISOString()
   };
 
   cachedMGMWeather = payload;
@@ -242,14 +443,22 @@ async function fetchMGMWeatherData(force = false): Promise<any> {
 
 function getKilisFallbackWeather(sourceName = 'Open-Meteo'): any {
   const now = new Date();
-  const trHour = (now.getUTCHours() + 3) % 24;
-  const isDay = (trHour >= 6 && trHour < 18) ? 1 : 0;
+  const solar = getKilisSolarInfo(now);
+  const trHour = solar.trHour;
+  const isDay = (solar.trMinutesOfDay >= solar.sunriseMin && solar.trMinutesOfDay < solar.sunsetMin) ? 1 : 0;
   const pad = (n: number) => String(n).padStart(2, '0');
-  const liveNowTimeStr = `${pad(trHour)}:${pad(now.getUTCMinutes())}`;
+  const liveNowTimeStr = `${pad(trHour)}:${pad(solar.trMinute)}`;
 
-  // Realistic temperature curve based on hour (base 13°C at night, 20°C at peak 14:00)
-  const tempOffset = Math.sin((trHour - 7) / 24 * 2 * Math.PI) * 4;
-  const currentTemp = Math.round((16 + tempOffset) * 10) / 10;
+  // Use Kilis's monthly climate averages instead of static spring temperatures
+  const climate = KILIS_MONTHLY_CLIMATE[solar.trMonth] || KILIS_MONTHLY_CLIMATE[11];
+  const avgTemp = (climate.min + climate.max) / 2;
+  const halfAmp = Math.max(2, (climate.max - climate.min) / 2);
+
+  // Realistic diurnal curve (minimum around 06:00, peak around 14:30)
+  const tempAtHour = (hour: number) =>
+    Math.round((avgTemp + Math.sin(((hour - 8.5) / 24) * 2 * Math.PI) * halfAmp) * 10) / 10;
+
+  const currentTemp = tempAtHour(trHour + solar.trMinute / 60);
 
   const targetOffsets = [
     { offset: 0, label: 'Şu An' },
@@ -264,10 +473,12 @@ function getKilisFallbackWeather(sourceName = 'Open-Meteo'): any {
   ];
 
   const hourlyList = targetOffsets.map(item => {
-    const targetH = (trHour + item.offset) % 24;
-    const itemIsDay = (targetH >= 6 && targetH < 18) ? 1 : 0;
-    const hTempOffset = Math.sin((targetH - 7) / 24 * 2 * Math.PI) * 4;
-    const hTemp = Math.round((16 + hTempOffset) * 10) / 10;
+    const futureDate = new Date(now.getTime() + item.offset * 60 * 60 * 1000);
+    const fSolar = getKilisSolarInfo(futureDate);
+    const targetH = fSolar.trHour;
+    const targetMinutes = item.offset === 0 ? solar.trMinutesOfDay : targetH * 60;
+    const itemIsDay = (targetMinutes >= fSolar.sunriseMin && targetMinutes < fSolar.sunsetMin) ? 1 : 0;
+    const hTemp = item.offset === 0 ? currentTemp : tempAtHour(targetH);
 
     return {
       hourOffset: item.offset,
@@ -275,33 +486,42 @@ function getKilisFallbackWeather(sourceName = 'Open-Meteo'): any {
       timeStr: item.offset === 0 ? liveNowTimeStr : `${pad(targetH)}:00`,
       temp: hTemp,
       apparentTemp: hTemp,
-      humidity: 65,
-      precipitationProb: 15,
+      humidity: climate.humidity,
+      precipitationProb: climate.rainProb,
       windSpeed: 7,
       windDirection: 140,
       surfacePressure: 1014,
-      uvIndex: itemIsDay ? 3 : 0,
-      weatherCode: 1,
+      uvIndex: estimateUvForWeatherCode(fSolar.clearSkyPeakUv, targetMinutes, fSolar.sunriseMin, fSolar.sunsetMin, climate.code),
+      weatherCode: climate.code,
       isDay: itemIsDay
     };
   });
 
   const dayNames = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
-  const dailyForecasts = Array.from({ length: 7 }).map((_, i) => {
-    const dt = new Date(now.getTime() + (i + 1) * 24 * 60 * 60 * 1000);
+  const dailyForecasts = Array.from({ length: 5 }).map((_, i) => {
+    const dt = new Date(now.getTime() + i * 24 * 60 * 60 * 1000 + TURKEY_TZ_OFFSET_HOURS * 3600 * 1000);
     return {
       dayName: dayNames[dt.getUTCDay()],
       dateStr: `${pad(dt.getUTCDate())}.${pad(dt.getUTCMonth() + 1)}`,
-      hadise: 'PB',
-      conditionText: 'Parçalı Bulutlu',
-      weatherCode: 1,
-      minTemp: 12,
-      maxTemp: 21,
-      minHumidity: 45,
-      maxHumidity: 80,
+      hadise: climate.hadise,
+      conditionText: climate.conditionText,
+      weatherCode: climate.code,
+      minTemp: climate.min,
+      maxTemp: climate.max,
+      minHumidity: Math.max(25, climate.humidity - 18),
+      maxHumidity: Math.min(95, climate.humidity + 15),
       windSpeed: 8
     };
   });
+
+  const solarNoonMidMin = Math.round((solar.sunriseMin + solar.sunsetMin) / 2);
+  const uvIndexMax = estimateUvForWeatherCode(
+    solar.clearSkyPeakUv,
+    solarNoonMidMin,
+    solar.sunriseMin,
+    solar.sunsetMin,
+    climate.code
+  );
 
   return {
     provider: 'openmeteo',
@@ -309,25 +529,25 @@ function getKilisFallbackWeather(sourceName = 'Open-Meteo'): any {
     stationName: 'Kilis 7 Aralık Kampüsü',
     temperature: currentTemp,
     apparentTemperature: currentTemp,
-    humidity: 65,
+    humidity: climate.humidity,
     windSpeed: 8,
     windDirection: 140,
     surfacePressure: 1014,
-    rainChance: 15,
-    rainChanceMax: 25,
-    weathercode: 1,
-    conditionText: 'Parçalı Bulutlu',
+    rainChance: climate.rainProb,
+    rainChanceMax: Math.min(80, climate.rainProb + 10),
+    weathercode: climate.code,
+    conditionText: climate.conditionText,
     is_day: isDay,
-    tempMin: 12,
-    tempMax: 21,
-    sunrise: '06:40',
-    sunset: '18:15',
-    uvIndexMax: 4,
+    tempMin: climate.min,
+    tempMax: climate.max,
+    sunrise: solar.sunrise,
+    sunset: solar.sunset,
+    uvIndexMax,
     rain24h: 0,
     observationTime: now.toISOString(),
     hourlyList,
     dailyForecasts,
-    fallbackNotice: 'Servis yoğunluğu nedeniyle model tahmini devrede.'
+    fallbackNotice: 'Servis yoğunluğu nedeniyle mevsim normallerine göre tahmin devrede.'
   };
 }
 
@@ -336,7 +556,7 @@ async function fetchOpenMeteoWeatherData(force = false): Promise<any> {
     return cachedOpenMeteoWeather;
   }
 
-  const url = 'https://api.open-meteo.com/v1/forecast?latitude=36.7161&longitude=37.1150&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,apparent_temperature,surface_pressure&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,apparent_temperature,surface_pressure,uv_index,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max&forecast_days=7&timezone=Europe%2FIstanbul';
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=36.7161&longitude=37.1150&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,apparent_temperature,surface_pressure&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,apparent_temperature,surface_pressure,uv_index,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max&forecast_days=7&timezone=Europe%2FIstanbul';
   
   let data: any = null;
   try {
@@ -372,7 +592,7 @@ async function fetchOpenMeteoWeatherData(force = false): Promise<any> {
       }
     } catch {}
 
-    // 3. Fallback to realistic synthetic weather
+    // 3. Fallback to realistic monthly climate weather
     return getKilisFallbackWeather('Open-Meteo');
   }
 
@@ -407,9 +627,10 @@ async function fetchOpenMeteoWeatherData(force = false): Promise<any> {
   ];
 
   const now = new Date();
-  const trHour = (now.getUTCHours() + 3) % 24;
+  const solar = getKilisSolarInfo(now);
+  const trHour = solar.trHour;
   const pad = (n: number) => String(n).padStart(2, '0');
-  const liveNowTimeStr = `${pad(trHour)}:${pad(now.getUTCMinutes())}`;
+  const liveNowTimeStr = `${pad(trHour)}:${pad(solar.trMinute)}`;
 
   const hourlyList = targetOffsets.map(item => {
     const idx = baseIndex + item.offset;
@@ -437,14 +658,17 @@ async function fetchOpenMeteoWeatherData(force = false): Promise<any> {
     const dayName = isNaN(dt.getTime()) ? `Gün ${i + 1}` : dayNames[dt.getUTCDay()];
     const dateStr = isNaN(dt.getTime()) ? '' : `${pad(dt.getUTCDate())}.${pad(dt.getUTCMonth() + 1)}`;
     const rainMax = data.daily.precipitation_probability_max?.[i] ?? 0;
+    const dailyCode = typeof data.daily.weather_code?.[i] === 'number'
+      ? data.daily.weather_code[i]
+      : (rainMax > 50 ? 61 : 1);
     return {
       dayName,
       dateStr,
       hadise: '',
-      conditionText: rainMax > 50 ? 'Yağış Bekleniyor' : 'Açık / Parçalı',
-      weatherCode: rainMax > 50 ? 61 : 1,
-      minTemp: data.daily.temperature_2m_min?.[i] ?? 12,
-      maxTemp: data.daily.temperature_2m_max?.[i] ?? 20,
+      conditionText: describeOpenMeteoWmoCode(dailyCode, rainMax),
+      weatherCode: dailyCode,
+      minTemp: data.daily.temperature_2m_min?.[i] ?? data.current.temperature_2m,
+      maxTemp: data.daily.temperature_2m_max?.[i] ?? data.current.temperature_2m,
       minHumidity: 40,
       maxHumidity: 85,
       windSpeed: 10
@@ -467,8 +691,8 @@ async function fetchOpenMeteoWeatherData(force = false): Promise<any> {
     is_day: data.current.is_day ?? 1,
     tempMin: data.daily?.temperature_2m_min?.[0] ?? data.current.temperature_2m,
     tempMax: data.daily?.temperature_2m_max?.[0] ?? data.current.temperature_2m,
-    sunrise: data.daily?.sunrise?.[0] || '06:40',
-    sunset: data.daily?.sunset?.[0] || '18:15',
+    sunrise: data.daily?.sunrise?.[0] || solar.sunrise,
+    sunset: data.daily?.sunset?.[0] || solar.sunset,
     uvIndexMax: data.daily?.uv_index_max?.[0] || 0,
     hourlyList,
     dailyForecasts,

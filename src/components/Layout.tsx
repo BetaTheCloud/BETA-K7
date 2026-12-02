@@ -133,11 +133,16 @@ export default function Layout() {
       <div className="flex-1 min-w-0 flex flex-col md:ml-64 relative min-h-screen">
         <Header />
         
-        <main className="flex-1 min-w-0 px-4 py-5 pb-24 md:pb-8 max-w-4xl mx-auto w-full">
+        <main
+          className={cn(
+            'flex-1 min-w-0 px-4 py-5 max-w-4xl mx-auto w-full',
+            pathname === '/weather' || pathname === '/hava-durumu' ? 'pb-8' : 'pb-24 md:pb-8'
+          )}
+        >
           <Outlet />
         </main>
         
-        <BottomNav />
+        {pathname !== '/weather' && pathname !== '/hava-durumu' && <BottomNav />}
       </div>
     </div>
   );

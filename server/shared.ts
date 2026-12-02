@@ -4,7 +4,7 @@ import https from 'https';
 export const axiosInstance = axios.create({
   httpsAgent: new https.Agent({
     rejectUnauthorized: false,
-    keepAlive: true,
+    keepAlive: false,
     maxSockets: 20
   }),
   headers: {
@@ -12,10 +12,37 @@ export const axiosInstance = axios.create({
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
     'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7',
     'Accept-Encoding': 'gzip, deflate',
-    'Cache-Control': 'no-cache'
+    'Cache-Control': 'no-cache',
+    'Connection': 'close'
   },
   timeout: 30000
 });
+
+export async function fetchHtmlWithRetry(
+  url: string,
+  options: { retries?: number; timeouts?: number[] } = {}
+) {
+  const retries = options.retries ?? 2;
+  const timeouts = options.timeouts ?? [15000, 22000, 25000];
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const timeout = timeouts[Math.min(attempt, timeouts.length - 1)];
+    try {
+      return await axiosInstance.get(url, { timeout });
+    } catch (err: any) {
+      lastError = err;
+      const status = err?.response?.status;
+      const isClientError = typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 429;
+      if (isClientError || attempt === retries) {
+        throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
+    }
+  }
+
+  throw lastError;
+}
 
 export const CACHE_TTL = 5 * 60 * 1000;
 export const CALENDAR_CACHE_TTL = 7 * 24 * 60 * 60 * 1000;

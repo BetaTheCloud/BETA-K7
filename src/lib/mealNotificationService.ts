@@ -482,6 +482,7 @@ export async function syncMealNotifications(menuItems?: MenuItem[]): Promise<num
           autoCancel: true,
           channelId,
           smallIcon: 'ic_stat_icon',
+          largeIcon: 'ic_notification_large',
           iconColor: '#8a2a43',
           schedule: {
             at: new Date(t.triggerTime),
@@ -570,6 +571,7 @@ export async function dispatchImmediateMealNotification(
             autoCancel: true,
             channelId: shouldSound ? MEAL_CHANNEL_SOUND_ID : MEAL_CHANNEL_SILENT_ID,
             smallIcon: 'ic_stat_icon',
+            largeIcon: 'ic_notification_large',
             iconColor: '#8a2a43',
             schedule: { at: new Date(Date.now() + 250) },
             extra: { route: '/menu', type: 'meal_menu' },

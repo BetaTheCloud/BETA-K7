@@ -486,7 +486,7 @@ export default function ScheduleNotificationModal({
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
                     <span className="w-3.5 h-3.5 rounded-full bg-[#8a2a43] flex items-center justify-center shrink-0">
-                      <img src="/notification-badge-96.png" alt="" className="w-2.5 h-2.5 object-contain invert" />
+                      <img src="/notification-badge-96.png" alt="" className="w-2.5 h-2.5 object-contain" />
                     </span>
                     <span className="font-semibold text-stone-300">K7AÜ Kampüs</span>
                     <span>· Şimdi</span>
