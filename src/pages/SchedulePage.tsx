@@ -506,7 +506,7 @@ export default function SchedulePage() {
                       >
                         <UserCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
                         <div className="flex-1">
-                          <div className="font-semibold">Devamsızlık Takipçisi</div>
+                          <div className="font-semibold">Devamsızlık Takibi</div>
                           <div className="text-[10px] text-stone-600 dark:text-stone-300">K7AÜ 14 haftalık devamsızlık hakkı & sayaç</div>
                         </div>
                       </button>
@@ -799,7 +799,7 @@ export default function SchedulePage() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-bold text-stone-900 dark:text-white truncate">
-                  Devamsızlık
+                  Devamsızlık Takibi
                 </div>
                 <div className="text-[10px] text-stone-600 dark:text-stone-300 truncate">
                   14 Hafta Sayacı

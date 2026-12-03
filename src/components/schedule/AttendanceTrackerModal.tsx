@@ -343,7 +343,7 @@ export default function AttendanceTrackerModal({
               </div>
               <div className="min-w-0">
                 <h3 className="text-base sm:text-lg font-display font-extrabold tracking-tight leading-none text-stone-900 dark:text-white truncate">
-                  Devamsızlık Takipçisi
+                  Devamsızlık Takibi
                 </h3>
                 <p className="text-[11px] sm:text-xs text-stone-500 dark:text-white/60 mt-0.5 truncate">
                   14 Haftalık Dönem • Sınıf & Ders Bazlı Hızlı Takip

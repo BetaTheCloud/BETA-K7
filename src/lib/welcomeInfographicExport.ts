@@ -1,8 +1,7 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * Kilis 7 Aralık Üniversitesi - K7AÜ Kampüs Dijital Rehberi İnfografik Üretici
- * HTML5 Canvas tabanlı, yüksek çözünürlüklü (1440x2220) tanıtım infografiği oluşturur ve cihaza indirir.
+ * K7AÜ Kampüs Dijital Rehberi - Yüksek Çözünürlüklü Tanıtım İnfografiği Üretici
  */
 
 import dioramaPromoUrl from '../assets/images/k7au_diorama_promo_1796173622756.jpg';
@@ -22,50 +21,50 @@ export const INFOGRAPHIC_ITEMS: InfographicItem[] = [
   {
     id: 'schedule',
     category: 'academic',
-    title: 'Ders, Ödev, Sınav & Notlar',
+    title: 'Ders, Ödev, Sınav ve Notlar',
     badge: 'Derslerim',
     description:
-      'Haftalık ders programınızı, ödev teslim tarihlerinizi, sınavlarınızı ve notlarınızı tek yerden yönetin; görsel veya PDF olarak kaydedin.',
+      'Haftalık ders programınızı, ödev teslim tarihlerinizi, sınav takviminizi ve ders notlarınızı tek ekrandan yönetin. Programınızı görsel, PDF veya takvim dosyası olarak kaydedin.',
     accent: '#2563eb',
     softBg: 'rgba(37, 99, 235, 0.11)',
   },
   {
     id: 'attendance',
     category: 'academic',
-    title: '14 Haftalık Devamsızlık Takibi',
+    title: 'Devamsızlık Takibi',
     badge: 'Yoklama',
     description:
-      'Her ders için devamsızlık limiti belirleyin, haftalık katılımınızı işaretleyin ve risk durumunuzu ana sayfadan tek dokunuşla izleyin.',
+      'Her ders için devamsızlık sınırınızı belirleyin ve haftalık katılım durumunuzu işaretleyin. Kalan hakkınızı ve risk durumunuzu ana sayfadaki Günün Programı kartından anında izleyin.',
     accent: '#059669',
     softBg: 'rgba(5, 150, 105, 0.11)',
   },
   {
     id: 'gpa',
     category: 'academic',
-    title: 'Not & GNO Hesaplama Simülatörü',
+    title: 'Not ve GNO Hesaplama',
     badge: 'Ortalamam',
     description:
-      'K7AÜ harf notu sistemine göre vize-final hedef simülatörü ile finalde gereken notu hesaplayın; dönemlik ve genel ortalamanızı görün.',
+      'Güncel harf notu sistemine göre vize notunuzu girip finalde kaç almanız gerektiğini hesaplayın. Derslerinizi programdan aktararak dönemlik ve genel ortalamanızı anlık görün.',
     accent: '#7c3aed',
     softBg: 'rgba(124, 58, 237, 0.11)',
   },
   {
     id: 'announcements',
     category: 'academic',
-    title: 'Üniversite & Bölüm Duyuruları',
+    title: 'Duyuru ve Haber Akışı',
     badge: 'Birim Bazlı',
     description:
-      'Rektörlük, fakülte, enstitü ve MYO duyuru ile haberlerini ayrı sekmelerde takip edin; kendi biriminizi sabitleyip ekli belgeleri açın.',
+      'Rektörlük, fakülte, enstitü ve meslek yüksekokulu duyuru ile haberlerini ayrı sekmelerde takip edin. Biriminizi sabitleyin; eklenen afiş, tablo ve PDF belgelerini doğrudan açın.',
     accent: '#be123c',
     softBg: 'rgba(190, 18, 60, 0.11)',
   },
   {
     id: 'calendar',
     category: 'academic',
-    title: 'Akademik Takvim & Geri Sayım',
-    badge: 'Sınav & Kayıt',
+    title: 'Akademik Takvim',
+    badge: 'Geri Sayım',
     description:
-      'Güz, bahar ve resmi tatil tarihlerini canlı geri sayımlarla izleyin; bölümünüze özel takvimi bağlayıp kişisel takviminize aktarın.',
+      'Güz ve bahar dönemleri, kayıt haftaları, sınav tarihleri ve resmi tatilleri canlı geri sayımlarla izleyin. Dilerseniz kendi biriminize özel takvimi bağlayıp takviminize aktarın.',
     accent: '#9333ea',
     softBg: 'rgba(147, 51, 234, 0.11)',
   },
@@ -75,67 +74,67 @@ export const INFOGRAPHIC_ITEMS: InfographicItem[] = [
     title: 'Bologna Bilgi Paketi',
     badge: 'Müfredat',
     description:
-      'Ön Lisans, Lisans ve Lisansüstü tüm programların ders planlarına ve AKTS kredilerine ulaşın; dersleri tek dokunuşla programınıza aktarın.',
+      'Ön lisans, lisans ve lisansüstü tüm bölümlerin dönemlik ders planlarına, AKTS kredilerine ve ders içeriklerine ulaşın. Dersleri tek dokunuşla Derslerim ve GNO ekranına aktarın.',
     accent: '#4f46e5',
     softBg: 'rgba(79, 70, 229, 0.11)',
   },
   {
     id: 'weather',
     category: 'campus',
-    title: 'Canlı Kampüs Hava Sahnesi',
+    title: 'Canlı Kampüs Hava Dioramı',
     badge: 'Hava Durumu',
     description:
-      'Kilis kampüsündeki anlık hava durumunu ve saatlik tahminleri yaşayan kampüs sahnesiyle izleyin; gün içi atmosfer değişimlerini keşfedin.',
+      'Kampüsteki anlık hava durumunu, saatlik ve haftalık tahminleri etkileşimli kampüs dioramı üzerinde izleyin. Günün 24 saatlik ışık döngüsünü kaydırarak gün ve gece geçişlerini keşfedin.',
     accent: '#0284c7',
     softBg: 'rgba(2, 132, 199, 0.11)',
   },
   {
     id: 'menu',
     category: 'campus',
-    title: 'Yemekhane, Kalori & Öğün Bildirimi',
+    title: 'Yemekhane ve Kalori Takibi',
     badge: 'Beslenme',
     description:
-      'Günlük ve aylık yemek listelerini inceleyin, yediğiniz öğünlerle günlük kalori hedefinizi izleyin ve istediğiniz saatte hatırlatıcı alın.',
+      'Günlük ve aylık yemek listelerini inceleyin; yediğiniz yemekleri işaretleyerek günlük kalori hedefinizi takip edin. Rezervasyon portalına ulaşın ve hafta içi öğün hatırlatıcısı alın.',
     accent: '#d97706',
     softBg: 'rgba(217, 119, 6, 0.12)',
   },
   {
     id: 'map',
     category: 'campus',
-    title: 'Yerleşke Haritası & Yol Tarifi',
+    title: 'Yerleşke Haritası ve Rota',
     badge: 'Harita',
     description:
-      'Fakülte, kütüphane, yemekhane, yurt ve spor alanlarını harita üzerinde kolayca bulun; kampüs içi mesafeleri ve yol tarifini görün.',
+      'Fakülteleri, kütüphaneyi, yemekhaneyi, yurtları ve spor alanlarını sokak veya uydu görünümünde kolayca bulun. Konumunuza göre kampüs içi mesafeleri ve yol tarifini görüntüleyin.',
     accent: '#0891b2',
     softBg: 'rgba(8, 145, 178, 0.11)',
   },
   {
     id: 'services',
     category: 'campus',
-    title: 'Tesisler, Ulaşım & Rehber',
-    badge: 'Kampüs Hizmetleri',
+    title: 'Tesisler, Ulaşım ve Rehber',
+    badge: 'Hizmetler',
     description:
-      'Personel ve dahili telefon rehberi, otobüs hatları, kütüphane katalog araması, dilekçe formları, etkinlikler, spor ve konukevi tek yerde.',
+      'Akademik ve idari personel rehberi, dahili telefon hatları, otobüs güzergâhları, kütüphane katalog araması, dilekçe formları, etkinlikler, spor tesisleri ve konukevi tek merkezde.',
     accent: '#57534e',
     softBg: 'rgba(87, 83, 78, 0.11)',
   },
   {
     id: 'appearance',
     category: 'tools',
-    title: 'Görünüm, Alt Menü & Ana Sayfa Düzeni',
-    badge: 'Tasarım & Düzen',
+    title: 'Görünüm ve Menü Düzeni',
+    badge: 'Tasarım',
     description:
-      'Renk paletleri, açık/koyu mod, yazı tipi ve ikon seçenekleriyle tasarımı uyarlayın; alt menüyü ve ana sayfa kartlarını dilediğinizce sıralayın.',
+      'Farklı renk paletleri, açık veya koyu tema, yazı tipi ve ikon seçenekleriyle arayüzü zevkinize göre uyarlayın. Alt menüyü, Hızlı Servisleri ve ana sayfa kartlarını dilediğiniz gibi sıralayın.',
     accent: '#8a2a43',
     softBg: 'rgba(138, 42, 67, 0.12)',
   },
   {
     id: 'backup',
     category: 'tools',
-    title: 'Hatırlatıcılar & Yedekleme',
-    badge: 'Bildirim & Veri',
+    title: 'Hatırlatıcılar ve Yedekleme',
+    badge: 'Veri Güvenliği',
     description:
-      'Ders, sınav, ödev ve yemek bildirimlerini tek ekrandan yönetin. Tüm verileriniz kendi cihazınızda saklanır; tek tıkla yedek alabilirsiniz.',
+      'Ders, sınav, ödev ve yemekhane hatırlatıcılarını tek ekrandan yönetin. Tüm kişisel verileriniz yalnızca kendi cihazınızda saklanır; dilediğiniz zaman yedek alıp geri yükleyebilirsiniz.',
     accent: '#0d9488',
     softBg: 'rgba(13, 148, 136, 0.11)',
   },
@@ -176,10 +175,9 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
 function wrapTextLines(
   ctx: CanvasRenderingContext2D,
   text: string,
-  maxWidth: number,
-  maxLines = 4
+  maxWidth: number
 ): string[] {
-  const words = text.split(/\s+/);
+  const words = text.trim().split(/\s+/);
   const lines: string[] = [];
   let current = '';
 
@@ -190,13 +188,12 @@ function wrapTextLines(
     } else {
       if (current) lines.push(current);
       current = word;
-      if (lines.length === maxLines) break;
     }
   }
-  if (current && lines.length < maxLines) {
+  if (current) {
     lines.push(current);
   }
-  return lines.slice(0, maxLines);
+  return lines;
 }
 
 function drawCardSymbol(
@@ -403,8 +400,17 @@ function drawSectionHeader(
 }
 
 export async function renderWelcomeInfographicToCanvas(): Promise<HTMLCanvasElement> {
+  // Ensure web fonts (Turkish glyphs) are fully loaded before measuring/drawing
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Proceed with fallback system fonts if needed
+    }
+  }
+
   const width = 1440;
-  const height = 2140;
+  const height = 2400;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -415,78 +421,51 @@ export async function renderWelcomeInfographicToCanvas(): Promise<HTMLCanvasElem
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  const [dioramaImg, logoImg] = await Promise.all([
-    loadImage(dioramaPromoUrl),
-    loadImage('/k7_official_logo.png'),
-  ]);
+  const dioramaImg = await loadImage(dioramaPromoUrl);
 
-  // 1. Base Warm Cream Poster Surface (#fcfbf9 matching WelcomeGuideModal)
+  // 1. Base Warm Cream Poster Surface (#fcfbf9 matching app theme)
   ctx.fillStyle = '#fcfbf9';
   ctx.fillRect(0, 0, width, height);
 
-  // 2. Hero Gradient Header + Diorama Showcase Backdrop (#363d50 -> #8a2a43)
-  const heroBgHeight = 760;
+  // 2. Hero Gradient Header Backdrop (#2a3040 -> #363d50 -> #8a2a43)
+  const heroBgHeight = 680;
   const headerGrad = ctx.createLinearGradient(0, 0, width, heroBgHeight);
   headerGrad.addColorStop(0, '#2a3040');
-  headerGrad.addColorStop(0.5, '#363d50');
+  headerGrad.addColorStop(0.52, '#363d50');
   headerGrad.addColorStop(1, '#8a2a43');
   ctx.fillStyle = headerGrad;
   ctx.fillRect(0, 0, width, heroBgHeight);
 
   // Subtle decorative warm glow behind header
-  const glow = ctx.createRadialGradient(width * 0.5, 160, 40, width * 0.5, 220, 680);
+  const glow = ctx.createRadialGradient(width * 0.5, 130, 40, width * 0.5, 200, 700);
   glow.addColorStop(0, 'rgba(245, 158, 11, 0.14)');
   glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, heroBgHeight);
 
-  // 3. Header Brand Stack
+  // 3. Clean Centered Header (Title Only — No University Logo or University Name)
   const padX = 64;
   const contentW = width - padX * 2; // 1312
 
-  // Logo + University Badge
-  if (logoImg) {
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.28)';
-    ctx.shadowBlur = 16;
-    ctx.drawImage(logoImg, padX, 46, 86, 86);
-    ctx.restore();
-  }
-
-  const titleX = logoImg ? padX + 108 : padX;
-
-  // Institutional Pill
-  const uniLabel = 'KİLİS 7 ARALIK ÜNİVERSİTESİ';
-  ctx.font = '700 15px "Plus Jakarta Sans", system-ui, sans-serif';
-  const uniW = ctx.measureText(uniLabel).width + 32;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-  roundRect(ctx, titleX, 46, uniW, 30, 15);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  ctx.fillStyle = '#fde68a';
-  ctx.fillText(uniLabel, titleX + 16, 66);
-
-  // Main Title
+  ctx.save();
+  ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 44px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('K7AÜ Kampüs Dijital Rehberi', titleX, 116);
+  ctx.font = '800 50px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText('K7AÜ Kampüs Dijital Rehberi', width / 2, 102);
 
-  // Top-right Highlight Chips (2x2 clean grid or pill row)
   const subtitleText =
-    'Ders ve sınav takibinden canlı kampüs hava sahnesine, yemekhane menüsünden yerleşke haritasına kadar tüm araçlar tek yerde.';
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+    'Ders ve sınav yönetiminden canlı kampüs dioramına, yemekhane takibinden yerleşke haritasına kadar tüm kampüs araçları tek uygulamada.';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
   ctx.font = '500 20px "Plus Jakarta Sans", system-ui, sans-serif';
-  const subLines = wrapTextLines(ctx, subtitleText, contentW, 2);
-  subLines.forEach((line, idx) => {
-    ctx.fillText(line, padX, 166 + idx * 29);
+  const subLines = wrapTextLines(ctx, subtitleText, contentW - 140);
+  subLines.slice(0, 2).forEach((line, idx) => {
+    ctx.fillText(line, width / 2, 148 + idx * 30);
   });
+  ctx.restore();
 
-  // 4. Diorama Showcase Frame (y = 228..838 -> 610px height, 1312px width)
-  const frameY = 228;
-  const frameH = 604;
+  // 4. Diorama Showcase Frame (y = 216..806 -> 590px height, 1312px width)
+  const frameY = 216;
+  const frameH = 590;
 
   ctx.save();
   ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
@@ -502,7 +481,6 @@ export async function renderWelcomeInfographicToCanvas(): Promise<HTMLCanvasElem
   ctx.clip();
 
   if (dioramaImg) {
-    // Aspect-fill cleanly without distorting the campus island
     const imgRatio = dioramaImg.width / dioramaImg.height;
     const boxRatio = contentW / frameH;
     let drawW = contentW;
@@ -527,42 +505,46 @@ export async function renderWelcomeInfographicToCanvas(): Promise<HTMLCanvasElem
     ctx.fillRect(padX, frameY, contentW, frameH);
   }
 
-  // Subtle bottom dark edge vignette inside diorama frame for clean contrast with pill strip
-  const frameVignette = ctx.createLinearGradient(0, frameY + frameH - 110, 0, frameY + frameH);
+  // Subtle bottom dark edge vignette inside diorama frame for crisp readability of highlight strip
+  const frameVignette = ctx.createLinearGradient(0, frameY + frameH - 115, 0, frameY + frameH);
   frameVignette.addColorStop(0, 'rgba(15, 23, 42, 0)');
-  frameVignette.addColorStop(1, 'rgba(15, 23, 42, 0.72)');
+  frameVignette.addColorStop(1, 'rgba(15, 23, 42, 0.76)');
   ctx.fillStyle = frameVignette;
-  ctx.fillRect(padX, frameY + frameH - 110, contentW, 110);
+  ctx.fillRect(padX, frameY + frameH - 115, contentW, 115);
 
-  // Subtle bottom caption strip on diorama frame
+  // Highlight chips centered along bottom of diorama frame
   const highlights = [
-    'Ders & Sınav Takibi',
-    'Canlı Hava Sahnesi',
+    'Ders ve Sınav Yönetimi',
+    'Canlı Kampüs Dioramı',
     'Yerleşke Haritası',
-    'Hatırlatıcı & Yedekleme',
+    'Hatırlatıcı ve Yedekleme',
   ];
-  let chipX = padX + 24;
-  const chipY = frameY + frameH - 50;
   ctx.font = '700 15px "Plus Jakarta Sans", system-ui, sans-serif';
-  for (const h of highlights) {
-    const tw = ctx.measureText(h).width;
-    const cw = tw + 34;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
-    roundRect(ctx, chipX, chipY, cw, 32, 16);
+  const chipWidths = highlights.map((h) => ctx.measureText(h).width + 36);
+  const chipGap = 12;
+  const totalChipsW =
+    chipWidths.reduce((acc, w) => acc + w, 0) + chipGap * (highlights.length - 1);
+  let chipX = padX + (contentW - totalChipsW) / 2;
+  const chipY = frameY + frameH - 52;
+
+  highlights.forEach((h, idx) => {
+    const cw = chipWidths[idx];
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.68)';
+    roundRect(ctx, chipX, chipY, cw, 34, 17);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
     ctx.fillStyle = '#34d399';
     ctx.beginPath();
-    ctx.arc(chipX + 14, chipY + 16, 4, 0, Math.PI * 2);
+    ctx.arc(chipX + 15, chipY + 17, 4, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(h, chipX + 24, chipY + 21);
-    chipX += cw + 10;
-  }
+    ctx.fillText(h, chipX + 26, chipY + 22);
+    chipX += cw + chipGap;
+  });
 
   ctx.restore();
 
@@ -572,11 +554,11 @@ export async function renderWelcomeInfographicToCanvas(): Promise<HTMLCanvasElem
   roundRect(ctx, padX, frameY, contentW, frameH, 28);
   ctx.stroke();
 
-  // 5. Feature Cards Grid (3 Sections, 12 Cards)
+  // 5. Feature Cards Grid (3 Sections, 12 Cards — Generous height so zero text is ever clipped)
   const cardGapX = 24;
-  const cardGapY = 16;
+  const cardGapY = 18;
   const cardW = (contentW - cardGapX) / 2; // 644
-  const cardH = 152;
+  const cardH = 192;
 
   const drawCardsSection = (
     items: InfographicItem[],
@@ -586,7 +568,7 @@ export async function renderWelcomeInfographicToCanvas(): Promise<HTMLCanvasElem
     countLabel: string
   ): number => {
     drawSectionHeader(ctx, padX, startY, contentW, sectionTitle, dotColor, countLabel);
-    let y = startY + 42;
+    const y = startY + 44;
 
     items.forEach((item, index) => {
       const col = index % 2;
@@ -596,61 +578,52 @@ export async function renderWelcomeInfographicToCanvas(): Promise<HTMLCanvasElem
 
       // Card Surface
       ctx.save();
-      ctx.shadowColor = 'rgba(28, 25, 23, 0.04)';
-      ctx.shadowBlur = 12;
+      ctx.shadowColor = 'rgba(28, 25, 23, 0.045)';
+      ctx.shadowBlur = 14;
       ctx.shadowOffsetY = 4;
       ctx.fillStyle = '#ffffff';
-      roundRect(ctx, cx, cy, cardW, cardH, 20);
+      roundRect(ctx, cx, cy, cardW, cardH, 22);
       ctx.fill();
       ctx.restore();
 
       ctx.strokeStyle = '#e6e2d6';
       ctx.lineWidth = 1.5;
-      roundRect(ctx, cx, cy, cardW, cardH, 20);
+      roundRect(ctx, cx, cy, cardW, cardH, 22);
       ctx.stroke();
 
-      // Subtle top-left accent bar
-      ctx.fillStyle = item.accent;
-      roundRect(ctx, cx + 18, cy + 18, 42, 42, 12);
+      // Icon Container
+      roundRect(ctx, cx + 20, cy + 20, 42, 42, 12);
       ctx.fillStyle = item.softBg;
       ctx.fill();
       ctx.strokeStyle = item.accent + '33';
       ctx.lineWidth = 1;
       ctx.stroke();
-      drawCardSymbol(ctx, item.id, cx + 39, cy + 39, item.accent);
+      drawCardSymbol(ctx, item.id, cx + 41, cy + 41, item.accent);
 
       // Badge on top right
       ctx.font = '700 13px "Plus Jakarta Sans", system-ui, sans-serif';
-      const badgeW = ctx.measureText(item.badge).width + 20;
-      const badgeX = cx + cardW - 18 - badgeW;
+      const badgeW = ctx.measureText(item.badge).width + 22;
+      const badgeX = cx + cardW - 20 - badgeW;
       ctx.fillStyle = '#f5f3ee';
-      roundRect(ctx, badgeX, cy + 20, badgeW, 26, 8);
+      roundRect(ctx, badgeX, cy + 22, badgeW, 26, 8);
       ctx.fill();
       ctx.strokeStyle = '#e6e2d6';
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.fillStyle = '#57534e';
-      ctx.fillText(item.badge, badgeX + 10, cy + 37);
+      ctx.fillText(item.badge, badgeX + 11, cy + 39);
 
-      // Title (clipped safely before badge)
-      const maxTitleW = Math.max(120, badgeX - (cx + 74) - 12);
+      // Card Title
       ctx.fillStyle = '#1c1917';
-      ctx.font = '800 18.5px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-      let titleText = item.title;
-      if (ctx.measureText(titleText).width > maxTitleW) {
-        while (titleText.length > 0 && ctx.measureText(titleText + '…').width > maxTitleW) {
-          titleText = titleText.slice(0, -1);
-        }
-        titleText += '…';
-      }
-      ctx.fillText(titleText, cx + 74, cy + 45);
+      ctx.font = '800 19.5px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(item.title, cx + 76, cy + 47);
 
-      // Description (3 clean wrapped lines)
+      // Card Description (complete, never truncated)
       ctx.fillStyle = '#57534e';
       ctx.font = '500 15.5px "Plus Jakarta Sans", system-ui, sans-serif';
-      const lines = wrapTextLines(ctx, item.description, cardW - 40, 3);
+      const lines = wrapTextLines(ctx, item.description, cardW - 44);
       lines.forEach((line, lIdx) => {
-        ctx.fillText(line, cx + 20, cy + 84 + lIdx * 23);
+        ctx.fillText(line, cx + 22, cy + 88 + lIdx * 24);
       });
     });
 
@@ -658,19 +631,19 @@ export async function renderWelcomeInfographicToCanvas(): Promise<HTMLCanvasElem
     return y + totalRows * cardH + Math.max(0, totalRows - 1) * cardGapY;
   };
 
-  let cursorY = 862;
+  let cursorY = 842;
   const academicItems = INFOGRAPHIC_ITEMS.filter((i) => i.category === 'academic');
   const campusItems = INFOGRAPHIC_ITEMS.filter((i) => i.category === 'campus');
   const toolItems = INFOGRAPHIC_ITEMS.filter((i) => i.category === 'tools');
 
-  cursorY = drawCardsSection(academicItems, cursorY, 'Akademik', '#8a2a43', '6 Modül');
-  cursorY += 24;
+  cursorY = drawCardsSection(academicItems, cursorY, 'Akademik Araçlar', '#8a2a43', '6 Modül');
+  cursorY += 32;
   cursorY = drawCardsSection(campusItems, cursorY, 'Kampüs Yaşamı', '#0284c7', '4 Modül');
-  cursorY += 24;
-  cursorY = drawCardsSection(toolItems, cursorY, 'Kişiselleştirme & Veri', '#0d9488', '2 Modül');
+  cursorY += 32;
+  cursorY = drawCardsSection(toolItems, cursorY, 'Kişiselleştirme ve Güvenlik', '#0d9488', '2 Modül');
 
-  // 6. Footer Strip
-  const footerY = Math.max(cursorY + 26, height - 106);
+  // 6. Footer Strip (Clean — No University Name)
+  const footerY = Math.max(cursorY + 34, height - 112);
   const footerGrad = ctx.createLinearGradient(0, footerY, width, height);
   footerGrad.addColorStop(0, '#363d50');
   footerGrad.addColorStop(1, '#8a2a43');
@@ -678,15 +651,15 @@ export async function renderWelcomeInfographicToCanvas(): Promise<HTMLCanvasElem
   ctx.fillRect(0, footerY, width, height - footerY);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 18px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('K7AÜ Kampüs Dijital  ·  Kilis 7 Aralık Üniversitesi', padX, footerY + 48);
+  ctx.font = '800 20px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText('K7AÜ Kampüs Dijital Rehberi', padX, footerY + 48);
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
   ctx.font = '500 15px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.fillText(
     'Öğrenciler ve akademisyenler için geliştirildi · Verileriniz yalnızca kendi cihazınızda saklanır',
     padX,
-    footerY + 76
+    footerY + 78
   );
 
   const devBadge = 'BETA · ŞAHİN MÜHENDİSLİK';
@@ -694,13 +667,13 @@ export async function renderWelcomeInfographicToCanvas(): Promise<HTMLCanvasElem
   const devW = ctx.measureText(devBadge).width + 30;
   const devX = width - padX - devW;
   ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-  roundRect(ctx, devX, footerY + 34, devW, 38, 12);
+  roundRect(ctx, devX, footerY + 36, devW, 38, 12);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.fillStyle = '#fde68a';
-  ctx.fillText(devBadge, devX + 15, footerY + 59);
+  ctx.fillText(devBadge, devX + 15, footerY + 61);
 
   return canvas;
 }
@@ -723,11 +696,11 @@ export async function downloadWelcomeInfographic(preferShare = false): Promise<I
     );
   });
 
-  const filename = 'k7au-dijital-kampus-rehberi-infografik.png';
+  const filename = 'k7au-kampus-dijital-rehberi-infografik.png';
   return saveImageBlobToDevice(blob, {
     filename,
-    title: 'K7AÜ Kampüs Dijital Rehberi İnfografiği',
-    text: 'Kilis 7 Aralık Üniversitesi — K7AÜ Kampüs Dijital Tanıtım Rehberi',
+    title: 'K7AÜ Kampüs Dijital Rehberi',
+    text: 'K7AÜ Kampüs Dijital Rehberi — Tanıtım İnfografiği',
     preferShare,
     useWebShareOnMobile: true,
   });

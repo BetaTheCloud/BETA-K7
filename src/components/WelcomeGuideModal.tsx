@@ -144,47 +144,47 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
     {
       id: 'schedule',
       category: 'academic',
-      title: 'Ders, Ödev, Sınav & Notlar',
+      title: 'Ders, Ödev, Sınav ve Notlar',
       badge: 'Derslerim',
       icon: CalendarDays,
       iconBg: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/20',
-      description: 'Haftalık ders programınızı, ödev ve proje teslim tarihlerinizi, sınav takviminizi ve ders notlarınızı tek yerden yönetin; programınızı görsel, PDF veya takvim dosyası olarak kaydedin.'
+      description: 'Haftalık ders programınızı, ödev teslim tarihlerinizi, sınav takviminizi ve ders notlarınızı tek ekrandan yönetin. Programınızı görsel, PDF veya takvim dosyası olarak kaydedin.'
     },
     {
       id: 'attendance',
       category: 'academic',
-      title: '14 Haftalık Devamsızlık Takibi',
+      title: 'Devamsızlık Takibi',
       badge: 'Yoklama',
       icon: UserCheck,
       iconBg: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
-      description: 'Her ders için devamsızlık limiti belirleyin, haftalık katılımınızı işaretleyin ve risk durumunuzu anlık görün. Ana sayfadaki Günün Programı kartından tek dokunuşla yoklama girebilirsiniz.'
+      description: 'Her ders için devamsızlık sınırınızı belirleyin ve haftalık katılım durumunuzu işaretleyin. Kalan hakkınızı ve risk durumunuzu ana sayfadaki Günün Programı kartından anında izleyin.'
     },
     {
       id: 'gpa',
       category: 'academic',
-      title: 'Not & GNO Hesaplama Simülatörü',
+      title: 'Not ve GNO Hesaplama',
       badge: 'Ortalamam',
       icon: Calculator,
       iconBg: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/20',
-      description: 'K7AÜ harf notu sistemine göre vize-final hedef simülatörü ile finalde gereken notu hesaplayın; derslerinizi programdan aktararak dönemlik ve genel ortalamanızı anlık takip edin.'
+      description: 'Güncel harf notu sistemine göre vize notunuzu girip finalde kaç almanız gerektiğini hesaplayın. Derslerinizi programdan aktararak dönemlik ve genel ortalamanızı anlık görün.'
     },
     {
       id: 'announcements',
       category: 'academic',
-      title: 'Üniversite & Bölüm Duyuruları',
+      title: 'Duyuru ve Haber Akışı',
       badge: 'Birim Bazlı',
       icon: Megaphone,
       iconBg: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/20',
-      description: 'Rektörlük duyuruları ile tüm fakülte, enstitü ve meslek yüksekokullarının güncel duyuru ve haberlerini takip edin; kendi biriminizi sabitleyip ekli afiş ve belgeleri doğrudan inceleyin.'
+      description: 'Rektörlük, fakülte, enstitü ve meslek yüksekokulu duyuru ile haberlerini ayrı sekmelerde takip edin. Biriminizi sabitleyin; eklenen afiş, tablo ve PDF belgelerini doğrudan açın.'
     },
     {
       id: 'calendar',
       category: 'academic',
-      title: 'Akademik Takvim & Geri Sayım',
-      badge: 'Sınav & Kayıt',
+      title: 'Akademik Takvim',
+      badge: 'Geri Sayım',
       icon: CalendarClock,
       iconBg: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/20',
-      description: 'Güz, bahar ve resmi tatil tarihlerini canlı geri sayımlarla izleyin; isterseniz kendi bölümünüzün takvim sayfasını bağlayın ve önemli tarihleri kişisel takviminize aktarın.'
+      description: 'Güz ve bahar dönemleri, kayıt haftaları, sınav tarihleri ve resmi tatilleri canlı geri sayımlarla izleyin. Dilerseniz kendi biriminize özel takvimi bağlayıp takviminize aktarın.'
     },
     {
       id: 'bologna',
@@ -193,61 +193,61 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
       badge: 'Müfredat',
       icon: Landmark,
       iconBg: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/20',
-      description: 'Ön Lisans, Lisans ve Lisansüstü tüm programların dönemlik ders planlarına, AKTS kredilerine ve ders içeriklerine ulaşın; seçtiğiniz dersleri tek dokunuşla programınıza ve ortalama hesabına aktarın.'
+      description: 'Ön lisans, lisans ve lisansüstü tüm bölümlerin dönemlik ders planlarına, AKTS kredilerine ve ders içeriklerine ulaşın. Dersleri tek dokunuşla Derslerim ve GNO ekranına aktarın.'
     },
     {
       id: 'weather-diorama',
       category: 'campus',
-      title: 'Canlı Kampüs Hava Sahnesi',
+      title: 'Canlı Kampüs Hava Dioramı',
       badge: 'Hava Durumu',
       icon: CloudSun,
       iconBg: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/20',
-      description: 'Kilis kampüsündeki anlık hava durumunu ve saatlik tahminleri yaşayan bir kampüs sahnesi üzerinde izleyin. Gün doğumu, gün batımı ve gece geçişlerini kaydırarak günün farklı saatlerindeki atmosferi keşfedin.'
+      description: 'Kampüsteki anlık hava durumunu, saatlik ve haftalık tahminleri etkileşimli kampüs dioramı üzerinde izleyin. Günün 24 saatlik ışık döngüsünü kaydırarak gün ve gece geçişlerini keşfedin.'
     },
     {
       id: 'menu',
       category: 'campus',
-      title: 'Yemekhane, Kalori & Öğün Bildirimi',
+      title: 'Yemekhane ve Kalori Takibi',
       badge: 'Beslenme',
       icon: ChefHat,
       iconBg: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/20',
-      description: 'Günlük ve aylık yemek listelerini inceleyin, yediğiniz öğünleri işaretleyerek günlük kalori hedefinizi takip edin ve hafta içi belirlediğiniz saatlerde yemek hatırlatıcısı alın.'
+      description: 'Günlük ve aylık yemek listelerini inceleyin; yediğiniz yemekleri işaretleyerek günlük kalori hedefinizi takip edin. Rezervasyon portalına ulaşın ve hafta içi öğün hatırlatıcısı alın.'
     },
     {
       id: 'campus-map',
       category: 'campus',
-      title: 'Yerleşke Haritası & Yol Tarifi',
+      title: 'Yerleşke Haritası ve Rota',
       badge: 'Harita',
       icon: MapPin,
       iconBg: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/20',
-      description: 'Fakülte, kütüphane, yemekhane, yurt ve spor alanlarını harita üzerinde kolayca bulun; kampüs içi mesafeleri görün ve bulunduğunuz noktadan seçtiğiniz binaya yol tarifi alın.'
+      description: 'Fakülteleri, kütüphaneyi, yemekhaneyi, yurtları ve spor alanlarını sokak veya uydu görünümünde kolayca bulun. Konumunuza göre kampüs içi mesafeleri ve yol tarifini görüntüleyin.'
     },
     {
       id: 'campus-services',
       category: 'campus',
-      title: 'Tesisler, Ulaşım & Rehber',
-      badge: 'Kampüs Hizmetleri',
+      title: 'Tesisler, Ulaşım ve Rehber',
+      badge: 'Hizmetler',
       icon: Building2,
       iconBg: 'bg-stone-500/15 text-stone-700 dark:text-stone-300 border-stone-500/20',
-      description: 'Personel ve dahili telefon rehberi, şehir içi otobüs hatları, kütüphane katalog araması, matbu dilekçe ve formlar, etkinlikler, spor tesisleri ve uygulama oteli tek merkezde.'
+      description: 'Akademik ve idari personel rehberi, dahili telefon hatları, otobüs güzergâhları, kütüphane katalog araması, dilekçe formları, etkinlikler, spor tesisleri ve konukevi tek merkezde.'
     },
     {
       id: 'appearance-layout',
       category: 'tools',
-      title: 'Görünüm, Alt Menü & Ana Sayfa Düzeni',
-      badge: 'Tasarım & Düzen',
+      title: 'Görünüm ve Menü Düzeni',
+      badge: 'Tasarım',
       icon: Palette,
       iconBg: 'bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#d46682] border-[#8a2a43]/20',
-      description: 'Farklı renk paletleri, açık veya koyu mod, yazı tipi ve ikon seçenekleriyle görünümü tarzınıza göre uyarlayın; alt gezinme çubuğunu, Hızlı Servisleri ve ana sayfa kartlarının sırasını dilediğiniz gibi düzenleyin.'
+      description: 'Farklı renk paletleri, açık veya koyu tema, yazı tipi ve ikon seçenekleriyle arayüzü zevkinize göre uyarlayın. Alt menüyü, Hızlı Servisleri ve ana sayfa kartlarını dilediğiniz gibi sıralayın.'
     },
     {
       id: 'notifications-backup',
       category: 'tools',
-      title: 'Hatırlatıcılar & Yedekleme',
-      badge: 'Bildirim & Veri',
+      title: 'Hatırlatıcılar ve Yedekleme',
+      badge: 'Veri Güvenliği',
       icon: Database,
       iconBg: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/20',
-      description: 'Ders, sınav, ödev ve yemekhane bildirimlerini tek ekrandan yönetin. Tüm verileriniz yalnızca kendi cihazınızda saklanır; dilediğiniz zaman tek dokunuşla yedek dosyası alıp başka bir cihaza aktarabilirsiniz.'
+      description: 'Ders, sınav, ödev ve yemekhane hatırlatıcılarını tek ekrandan yönetin. Tüm kişisel verileriniz yalnızca kendi cihazınızda saklanır; dilediğiniz zaman yedek alıp geri yükleyebilirsiniz.'
     }
   ];
 
@@ -321,7 +321,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
                 </h2>
 
                 <p className="mt-1.5 text-xs sm:text-sm text-white/85 leading-relaxed max-w-xl mx-auto font-normal">
-                  Ders ve sınav takibinden canlı kampüs hava sahnesine, yemekhane menüsünden yerleşke haritasına kadar üniversite hayatınızı kolaylaştıran tüm araçlar tek bir yerde.
+                  Ders ve sınav yönetiminden canlı kampüs dioramına, yemekhane takibinden yerleşke haritasına kadar tüm kampüs araçları tek uygulamada.
                 </p>
               </div>
 
@@ -329,11 +329,11 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
               <div className="hidden sm:flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-3 mt-3.5 border-t border-white/10 text-[11px] font-medium text-white/90">
                 <div className="flex items-center justify-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Ders & Sınav Takibi</span>
+                  <span>Ders ve Sınav Yönetimi</span>
                 </div>
                 <div className="flex items-center justify-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Canlı Hava Sahnesi</span>
+                  <span>Canlı Kampüs Dioramı</span>
                 </div>
                 <div className="flex items-center justify-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -341,7 +341,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
                 </div>
                 <div className="flex items-center justify-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Hatırlatıcı & Yedekleme</span>
+                  <span>Hatırlatıcı ve Yedekleme</span>
                 </div>
               </div>
             </div>
@@ -396,7 +396,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
                         K7AÜ Kampüs Rehber İnfografiği
                       </h3>
                       <p className="mt-0.5 text-[11px] text-white/80 leading-relaxed">
-                        Kampüs dioraması ve tüm rehber özelliklerini içeren tanıtım görselini tek dokunuşla indirin veya paylaşın.
+                        Kampüs dioramı ve tüm uygulama özelliklerini özetleyen tanıtım görselini tek dokunuşla indirin veya paylaşın.
                       </p>
                     </div>
 
