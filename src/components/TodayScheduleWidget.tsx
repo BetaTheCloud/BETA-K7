@@ -773,7 +773,7 @@ export default function TodayScheduleWidget({ onOpenManager }: TodayScheduleWidg
                                   ? 'bg-amber-500/15 border-amber-500/30 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25'
                                   : 'bg-white/75 dark:bg-white/5 border-stone-200/80 dark:border-white/12 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/10'
                               }`}
-                              title="14 haftalık devamsızlık çizelgesini aç"
+                              title="Haftalık devamsızlık çizelgesini aç"
                             >
                               <UserCheck className="w-3 h-3 shrink-0" />
                               <span>

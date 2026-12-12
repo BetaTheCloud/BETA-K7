@@ -19,6 +19,7 @@ import {
   SlidersHorizontal,
   GraduationCap,
 } from '../icons/AdaptiveIcon';
+import { Checkbox } from '../liquid-glass/controls/Checkbox';
 import toast from 'react-hot-toast';
 import {
   parsePlainText,
@@ -453,11 +454,13 @@ export default function ScheduleImportModal({ isOpen, onClose, onSuccess }: Sche
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <input
-                                type="checkbox"
+                              <Checkbox
+                                size="sm"
+                                accent="amber"
                                 checked={isSelected}
-                                onChange={() => {}}
-                                className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
+                                onChange={() => handleToggleCourse(c.id)}
+                                stopPropagation
+                                ariaLabel={`${c.courseName} dersini seç`}
                               />
                               <div className="min-w-0">
                                 <div className="font-semibold truncate">
@@ -509,11 +512,13 @@ export default function ScheduleImportModal({ isOpen, onClose, onSuccess }: Sche
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <input
-                                type="checkbox"
+                              <Checkbox
+                                size="sm"
+                                accent="rose"
                                 checked={isSelected}
-                                onChange={() => {}}
-                                className="rounded text-rose-600 focus:ring-rose-500 cursor-pointer"
+                                onChange={() => handleToggleExam(e.id)}
+                                stopPropagation
+                                ariaLabel={`${e.courseName} sınavını seç`}
                               />
                               <div className="min-w-0">
                                 <div className="font-semibold truncate">
@@ -548,15 +553,14 @@ export default function ScheduleImportModal({ isOpen, onClose, onSuccess }: Sche
         {/* Footer */}
         {parsedResult && (
           <div className="px-5 py-3.5 border-t border-stone-200 dark:border-white/10 flex items-center justify-between bg-stone-50/80 dark:bg-white/[0.03]">
-            <label className="flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 font-medium cursor-pointer">
-              <input
-                type="checkbox"
-                checked={replaceExisting}
-                onChange={(e) => setReplaceExisting(e.target.checked)}
-                className="rounded text-amber-600 focus:ring-amber-500"
-              />
-              <span>Mevcut program verilerini temizle (Üzerine yaz)</span>
-            </label>
+            <Checkbox
+              size="sm"
+              accent="amber"
+              checked={replaceExisting}
+              onChange={setReplaceExisting}
+              label="Mevcut program verilerini temizle (Üzerine yaz)"
+              labelClassName="text-xs font-medium text-stone-700 dark:text-stone-300"
+            />
 
             <div className="flex items-center gap-2">
               <button

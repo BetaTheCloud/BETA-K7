@@ -310,6 +310,7 @@ export default function CampusHub() {
               services={campusServices}
               onSelectTab={handleTabChange}
               onNavigateSchedule={() => navigate('/schedule')}
+              onNavigateRoute={(path) => navigate(path)}
             />
           )}
 

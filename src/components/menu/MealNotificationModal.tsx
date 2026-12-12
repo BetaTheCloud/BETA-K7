@@ -28,6 +28,7 @@ import {
   type MealNotificationDiagnostics,
 } from '../../lib/mealNotificationService';
 import { requestNotificationPermission } from '../../lib/scheduleNotificationService';
+import { Switch } from '../liquid-glass/controls/Switch';
 import { cn } from '../../lib/utils';
 
 interface MealNotificationModalProps {
@@ -218,28 +219,20 @@ export default function MealNotificationModal({
             )}
 
             {/* Master Enable Toggle */}
-            <div className="p-4 rounded-2xl bg-stone-50 dark:bg-white/5 border border-stone-200/70 dark:border-white/10 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                {config.enabled ? (
-                  <Bell className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                ) : (
-                  <BellOff className="w-5 h-5 text-stone-400 shrink-0" />
-                )}
-                <div>
-                  <div className="text-sm font-bold text-stone-900 dark:text-white">
-                    Günlük Yemek Menüsü Bildirimi
-                  </div>
-                  <div className="text-xs text-stone-500 dark:text-white/60">
-                    Hafta içi her gün seçtiğiniz saatte günün yemeklerini gönderir
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={config.enabled}
-                onClick={async () => {
-                  const target = !config.enabled;
+            <div className="p-4 rounded-2xl bg-stone-50 dark:bg-white/5 border border-stone-200/70 dark:border-white/10 flex items-center gap-3">
+              {config.enabled ? (
+                <Bell className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              ) : (
+                <BellOff className="w-5 h-5 text-stone-400 shrink-0" />
+              )}
+              <Switch
+                accent="emerald"
+                label="Günlük Yemek Menüsü Bildirimi"
+                description="Hafta içi her gün seçtiğiniz saatte günün yemeklerini gönderir"
+                labelClassName="text-sm font-bold text-stone-900 dark:text-white"
+                descriptionClassName="text-xs text-stone-500 dark:text-white/60"
+                checked={config.enabled}
+                onChange={async (target) => {
                   if (target && !hasPermission) {
                     const granted = await requestNotificationPermission();
                     if (!granted) {
@@ -253,18 +246,8 @@ export default function MealNotificationModal({
                     target ? 'Yemek menüsü hatırlatıcısı açıldı.' : 'Yemek menüsü hatırlatıcısı kapatıldı.'
                   );
                 }}
-                className={cn(
-                  'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer',
-                  config.enabled ? 'bg-emerald-600' : 'bg-stone-300 dark:bg-white/20'
-                )}
-              >
-                <span
-                  className={cn(
-                    'inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow transition-transform',
-                    config.enabled ? 'translate-x-5.5' : 'translate-x-1'
-                  )}
-                />
-              </button>
+                className="flex-1 min-w-0"
+              />
             </div>
 
             {/* Time Settings */}
@@ -325,22 +308,16 @@ export default function MealNotificationModal({
 
               {/* Optional Second Reminder */}
               <div className="p-3.5 rounded-2xl bg-stone-50 dark:bg-white/5 border border-stone-200/70 dark:border-white/10 space-y-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-xs font-bold text-stone-800 dark:text-white">
-                      İkinci Hatırlatma (Servis Bitmeden)
-                    </div>
-                    <div className="text-[11px] text-stone-500 dark:text-white/60">
-                      İlk bildirimi kaçırırsanız servis bitmeden tekrar hatırlatır
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={config.secondReminderEnabled}
-                    onChange={(e) => updateConfig({ secondReminderEnabled: e.target.checked })}
-                    className="w-4 h-4 accent-[var(--brand-primary)] rounded cursor-pointer"
-                  />
-                </div>
+                <Switch
+                  size="sm"
+                  label="İkinci Hatırlatma (Servis Bitmeden)"
+                  description="İlk bildirimi kaçırırsanız servis bitmeden tekrar hatırlatır"
+                  labelClassName="text-xs font-bold text-stone-800 dark:text-white"
+                  descriptionClassName="text-[11px] text-stone-500 dark:text-white/60"
+                  checked={config.secondReminderEnabled}
+                  onChange={(checked) => updateConfig({ secondReminderEnabled: checked })}
+                  className="w-full"
+                />
                 {config.secondReminderEnabled && (
                   <div className="flex items-center justify-between gap-3 pt-1 border-t border-stone-200/60 dark:border-white/10">
                     <span className="text-xs text-stone-600 dark:text-white/70">İkinci bildirim saati:</span>
@@ -358,44 +335,47 @@ export default function MealNotificationModal({
 
               {/* Sound / Vibrate / Skip Holidays */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-stone-50 dark:bg-white/5 border border-stone-200/70 dark:border-white/10 text-xs font-semibold text-stone-700 dark:text-white/85 cursor-pointer">
-                  <span className="flex items-center gap-1.5">
-                    <Volume2 className="w-3.5 h-3.5 text-stone-500 dark:text-white/60" />
-                    Ses
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={config.sound}
-                    onChange={(e) => updateConfig({ sound: e.target.checked })}
-                    className="w-4 h-4 accent-[var(--brand-primary)] rounded cursor-pointer"
-                  />
-                </label>
+                <Switch
+                  size="sm"
+                  label={
+                    <span className="flex items-center gap-1.5">
+                      <Volume2 className="w-3.5 h-3.5 text-stone-500 dark:text-white/60" />
+                      Ses
+                    </span>
+                  }
+                  labelClassName="text-xs text-stone-700 dark:text-white/85"
+                  checked={config.sound}
+                  onChange={(checked) => updateConfig({ sound: checked })}
+                  className="w-full p-3 rounded-xl bg-stone-50 dark:bg-white/5 border border-stone-200/70 dark:border-white/10"
+                />
 
-                <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-stone-50 dark:bg-white/5 border border-stone-200/70 dark:border-white/10 text-xs font-semibold text-stone-700 dark:text-white/85 cursor-pointer">
-                  <span className="flex items-center gap-1.5">
-                    <Smartphone className="w-3.5 h-3.5 text-stone-500 dark:text-white/60" />
-                    Titreşim
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={config.vibrate}
-                    onChange={(e) => updateConfig({ vibrate: e.target.checked })}
-                    className="w-4 h-4 accent-[var(--brand-primary)] rounded cursor-pointer"
-                  />
-                </label>
+                <Switch
+                  size="sm"
+                  label={
+                    <span className="flex items-center gap-1.5">
+                      <Smartphone className="w-3.5 h-3.5 text-stone-500 dark:text-white/60" />
+                      Titreşim
+                    </span>
+                  }
+                  labelClassName="text-xs text-stone-700 dark:text-white/85"
+                  checked={config.vibrate}
+                  onChange={(checked) => updateConfig({ vibrate: checked })}
+                  className="w-full p-3 rounded-xl bg-stone-50 dark:bg-white/5 border border-stone-200/70 dark:border-white/10"
+                />
 
-                <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-stone-50 dark:bg-white/5 border border-stone-200/70 dark:border-white/10 text-xs font-semibold text-stone-700 dark:text-white/85 cursor-pointer">
-                  <span className="flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-stone-500 dark:text-white/60" />
-                    Tatilde sus
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={config.skipHolidays}
-                    onChange={(e) => updateConfig({ skipHolidays: e.target.checked })}
-                    className="w-4 h-4 accent-[var(--brand-primary)] rounded cursor-pointer"
-                  />
-                </label>
+                <Switch
+                  size="sm"
+                  label={
+                    <span className="flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-stone-500 dark:text-white/60" />
+                      Tatilde sus
+                    </span>
+                  }
+                  labelClassName="text-xs text-stone-700 dark:text-white/85"
+                  checked={config.skipHolidays}
+                  onChange={(checked) => updateConfig({ skipHolidays: checked })}
+                  className="w-full p-3 rounded-xl bg-stone-50 dark:bg-white/5 border border-stone-200/70 dark:border-white/10"
+                />
               </div>
             </div>
 

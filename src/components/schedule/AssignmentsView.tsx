@@ -6,8 +6,6 @@
 
 import React, { useMemo, useState } from 'react';
 import {
-  CheckSquare,
-  Square,
   Plus,
   Search,
   Bell,
@@ -21,6 +19,7 @@ import {
   AlertCircle,
   CheckCircle2
 } from '../icons/AdaptiveIcon';
+import { Checkbox } from '../liquid-glass/controls/Checkbox';
 import { AssignmentCategory, AssignmentItem } from '../../types/schedule';
 import {
   ASSIGNMENT_CATEGORY_META,
@@ -453,26 +452,21 @@ export default function AssignmentsView({
               >
                 {/* Left: Checkbox + Content */}
                 <div className="flex items-start gap-3 flex-1 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => onToggleCompleted(item.id)}
-                    aria-label={
-                      item.isCompleted
-                        ? `${item.title} tamamlandı işaretini kaldır`
-                        : `${item.title} tamamlandı olarak işaretle`
-                    }
-                    className={`w-10 h-10 -ml-1 rounded-xl flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-                      item.isCompleted
-                        ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
-                        : 'text-stone-400 hover:text-[#8a2a43] dark:hover:text-[#ff577f] hover:bg-stone-100 dark:hover:bg-white/10'
-                    }`}
-                  >
-                    {item.isCompleted ? (
-                      <CheckSquare className="w-5 h-5" />
-                    ) : (
-                      <Square className="w-5 h-5" />
-                    )}
-                  </button>
+                  <div className="pt-0.5 shrink-0">
+                    <Checkbox
+                      shape="circle"
+                      size="lg"
+                      accent="emerald"
+                      checked={item.isCompleted}
+                      onChange={() => onToggleCompleted(item.id)}
+                      ariaLabel={
+                        item.isCompleted
+                          ? `${item.title} tamamlandı işaretini kaldır`
+                          : `${item.title} tamamlandı olarak işaretle`
+                      }
+                      className="p-1.5 -m-1.5 rounded-full"
+                    />
+                  </div>
 
                   <div className="flex-1 min-w-0 space-y-1">
                     {/* Clean unboxed inline metadata kicker with typographic separators */}

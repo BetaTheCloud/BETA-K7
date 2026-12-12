@@ -29,6 +29,7 @@ import {
   ParsedEventInfo
 } from '../utils/calendarHelpers';
 import CalendarExportModal from '../components/calendar/CalendarExportModal';
+import { Checkbox } from '../components/liquid-glass/controls/Checkbox';
 import {
   Flag,
   Bookmark,
@@ -953,15 +954,14 @@ export default function Calendar() {
           </div>
 
           <div className="flex items-center gap-3">
-            <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-stone-700 dark:text-stone-300">
-              <input
-                type="checkbox"
-                checked={onlyUpcoming}
-                onChange={(e) => setOnlyUpcoming(e.target.checked)}
-                className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-stone-300 dark:border-white/20 bg-stone-100 dark:bg-white/10"
-              />
-              <span>Sadece Aktif & Yaklaşanlar</span>
-            </label>
+            <Checkbox
+              size="sm"
+              accent="amber"
+              checked={onlyUpcoming}
+              onChange={setOnlyUpcoming}
+              label="Sadece Aktif & Yaklaşanlar"
+              labelClassName="text-xs text-stone-700 dark:text-stone-300"
+            />
 
             {hasActiveFilters && (
               <button

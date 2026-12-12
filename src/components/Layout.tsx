@@ -1,7 +1,7 @@
 import { Outlet, NavLink, useLocation, Link } from 'react-router-dom';
 import Header from './Header';
 import BottomNav from './BottomNav';
-import { Compass, Megaphone, Newspaper, ChefHat, Landmark, CalendarClock, LayoutGrid, Users, HelpCircle, GraduationCap } from './icons/AdaptiveIcon';
+import { Compass, Megaphone, Newspaper, ChefHat, Landmark, CalendarClock, LayoutGrid, Users, HelpCircle, GraduationCap, School } from './icons/AdaptiveIcon';
 import { cn } from '../lib/utils';
 import ThemedToaster from './ThemedToaster';
 import { useEffect } from 'react';
@@ -61,6 +61,7 @@ export default function Layout() {
   const navItems = [
     { to: '/', label: 'Ana Sayfa', icon: Compass },
     { to: '/schedule', label: 'Derslerim', icon: GraduationCap },
+    { to: '/academy', label: 'Akademi', icon: School },
     { to: '/directory', label: 'Personel', icon: Users },
     { to: '/news', label: 'Haberler', icon: Newspaper },
     { to: '/campus', label: 'Kampüs Hizmetleri', icon: LayoutGrid },

@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { ChevronRight } from '../icons/AdaptiveIcon';
+import { Switch } from '../liquid-glass/controls/Switch';
 import { cn } from '../../lib/utils';
 
 export function SettingsToggle({
@@ -19,30 +20,13 @@ export function SettingsToggle({
   ariaLabel?: string;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={ariaLabel}
+    <Switch
+      checked={checked}
+      onChange={() => onChange()}
       disabled={disabled}
-      onClick={(e) => {
-        e.stopPropagation();
-        onChange();
-      }}
-      className={cn(
-        'relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-fg)] disabled:opacity-40 disabled:cursor-not-allowed',
-        checked
-          ? 'bg-[var(--brand-active-bg)]'
-          : 'bg-stone-300 dark:bg-white/20'
-      )}
-    >
-      <span
-        className={cn(
-          'pointer-events-none block h-6 w-6 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out',
-          checked ? 'translate-x-5' : 'translate-x-0'
-        )}
-      />
-    </button>
+      ariaLabel={ariaLabel}
+      stopPropagation
+    />
   );
 }
 

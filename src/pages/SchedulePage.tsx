@@ -3,10 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
+import {
+  GlassPopover,
+  GlassPopoverClose,
+  GlassPopoverContent,
+  GlassPopoverDescription,
+  GlassPopoverSeparator,
+  GlassPopoverTitle,
+  GlassPopoverTrigger,
+} from '../components/liquid-glass/glass-popover';
 import {
   CalendarDays,
   Plus,
@@ -159,15 +167,6 @@ export default function SchedulePage() {
   const [confirmingClearTarget, setConfirmingClearTarget] = useState<
     'schedule' | 'notes' | 'assignments' | null
   >(null);
-  const toolsButtonRef = useRef<HTMLButtonElement>(null);
-  const [toolsMenuPos, setToolsMenuPos] = useState<{
-    left: number;
-    width: number;
-    top?: number;
-    bottom?: number;
-    maxHeight: number;
-    placement: 'bottom' | 'top';
-  } | null>(null);
   const [editingCourse, setEditingCourse] = useState<CourseItem | null>(null);
   const [editingExam, setEditingExam] = useState<ExamItem | null>(null);
   const [editingNote, setEditingNote] = useState<CourseNoteItem | null>(null);
@@ -175,60 +174,12 @@ export default function SchedulePage() {
   const [editingAssignment, setEditingAssignment] = useState<AssignmentItem | null>(null);
   const [assignmentInitialCourse, setAssignmentInitialCourse] = useState<CourseItem | null>(null);
 
-  const updateToolsMenuPosition = useCallback(() => {
-    const btn = toolsButtonRef.current;
-    if (!btn || typeof window === 'undefined') return;
-
-    const rect = btn.getBoundingClientRect();
-    const margin = 12;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const width = Math.min(272, Math.max(220, vw - margin * 2));
-
-    const idealLeft = rect.right - width;
-    const left = Math.max(margin, Math.min(idealLeft, vw - width - margin));
-
-    const spaceBelow = vh - rect.bottom - margin - 8;
-    const spaceAbove = rect.top - margin - 8;
-    const openUpward = spaceBelow < 320 && spaceAbove > spaceBelow;
-
-    if (openUpward) {
-      setToolsMenuPos({
-        left,
-        width,
-        bottom: Math.max(margin, vh - rect.top + 8),
-        maxHeight: Math.max(180, spaceAbove),
-        placement: 'top',
-      });
-    } else {
-      setToolsMenuPos({
-        left,
-        width,
-        top: Math.max(margin, rect.bottom + 8),
-        maxHeight: Math.max(180, spaceBelow),
-        placement: 'bottom',
-      });
+  const handleToolsMenuOpenChange = useCallback((nextOpen: boolean) => {
+    setIsToolsMenuOpen(nextOpen);
+    if (!nextOpen) {
+      setConfirmingClearTarget(null);
     }
   }, []);
-
-  useLayoutEffect(() => {
-    if (!isToolsMenuOpen) return;
-    updateToolsMenuPosition();
-    window.addEventListener('resize', updateToolsMenuPosition);
-    window.addEventListener('scroll', updateToolsMenuPosition, { passive: true, capture: true });
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsToolsMenuOpen(false);
-        setConfirmingClearTarget(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('resize', updateToolsMenuPosition);
-      window.removeEventListener('scroll', updateToolsMenuPosition, { capture: true });
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isToolsMenuOpen, updateToolsMenuPosition]);
 
   const reloadData = useCallback(() => {
     setCourses(getStoredCourses());
@@ -417,321 +368,286 @@ export default function SchedulePage() {
               </span>
             </button>
 
-            {/* Tools & Operations Menu */}
+            {/* Tools & Operations Menu (Liquid Glass Popover) */}
             <div className="relative">
-              <button
-                ref={toolsButtonRef}
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={isToolsMenuOpen}
-                onClick={() => {
-                  setConfirmingClearTarget(null);
-                  if (!isToolsMenuOpen) {
-                    updateToolsMenuPosition();
-                    setIsToolsMenuOpen(true);
-                  } else {
-                    setIsToolsMenuOpen(false);
-                  }
-                }}
-                className={`px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border ${
-                  isToolsMenuOpen
-                    ? 'bg-stone-200 dark:bg-white/20 text-stone-900 dark:text-white border-stone-300 dark:border-white/20'
-                    : 'bg-stone-100 hover:bg-stone-200 dark:bg-white/10 dark:hover:bg-white/15 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-white/10 active:scale-95'
-                }`}
-                title="Ders programı araçları ve ayarları"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-stone-600 dark:text-stone-300" />
-                <span>İşlemler</span>
-              </button>
+              <GlassPopover open={isToolsMenuOpen} onOpenChange={handleToolsMenuOpenChange}>
+                <GlassPopoverTrigger
+                  className="px-3 py-2.5 rounded-xl text-xs font-semibold gap-1.5"
+                  title="Ders programı araçları ve ayarları"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span>İşlemler</span>
+                </GlassPopoverTrigger>
 
-              {/* Tools Dropdown Popover (Viewport-Clamped Portal) */}
-              {typeof document !== 'undefined' &&
-                createPortal(
-                  <AnimatePresence>
-                    {isToolsMenuOpen && toolsMenuPos && (
+                <GlassPopoverContent
+                  align="end"
+                  widthPx={292}
+                  role="menu"
+                  className="p-2.5 space-y-1"
+                >
+                  <div className="px-2.5 pt-1 pb-2 border-b border-stone-200/70 dark:border-white/12">
+                    <GlassPopoverTitle className="text-xs uppercase tracking-wider">
+                      Program Araçları
+                    </GlassPopoverTitle>
+                    <GlassPopoverDescription className="text-[11px]">
+                      Ajanda, takip, bildirim ve veri yönetimi
+                    </GlassPopoverDescription>
+                  </div>
+
+                  <div className="pt-1 space-y-0.5">
+                    <GlassPopoverClose
+                      role="menuitem"
+                      className="justify-start px-2.5 py-2"
+                      onClick={() => setIsExportImageModalOpen(true)}
+                    >
+                      <ImageDown className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold">K7AÜ Ajanda</div>
+                        <div className="text-[10px] font-normal text-stone-500 dark:text-white/60">
+                          Program Şeması
+                        </div>
+                      </div>
+                    </GlassPopoverClose>
+
+                    <GlassPopoverClose
+                      role="menuitem"
+                      className="justify-start px-2.5 py-2"
+                      onClick={() => {
+                        setAttendanceInitialCourseId(null);
+                        setIsAttendanceModalOpen(true);
+                      }}
+                    >
+                      <UserCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold">Devamsızlık Takibi</div>
+                        <div className="text-[10px] font-normal text-stone-500 dark:text-white/60">
+                          Haftalık devamsızlık hakkı &amp; sayaç
+                        </div>
+                      </div>
+                    </GlassPopoverClose>
+
+                    <GlassPopoverClose
+                      role="menuitem"
+                      className="justify-start px-2.5 py-2"
+                      onClick={() => setIsGpaModalOpen(true)}
+                    >
+                      <Calculator className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold">Not &amp; GNO Hesaplayıcı</div>
+                        <div className="text-[10px] font-normal text-stone-500 dark:text-white/60">
+                          Final hedefi ve AGNO / GNO simülatörü
+                        </div>
+                      </div>
+                    </GlassPopoverClose>
+
+                    <GlassPopoverSeparator />
+
+                    <GlassPopoverClose
+                      role="menuitem"
+                      className="justify-start px-2.5 py-2"
+                      onClick={() => setIsNotificationModalOpen(true)}
+                    >
+                      <BellRing className="w-4 h-4 text-[var(--brand-fg)] shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold">Ders Bildirimleri</div>
+                        <div className="text-[10px] font-normal text-stone-500 dark:text-white/60">
+                          10 ve 5 dk kala otomatik uyarı
+                        </div>
+                      </div>
+                    </GlassPopoverClose>
+
+                    <GlassPopoverClose
+                      role="menuitem"
+                      className="justify-start px-2.5 py-2"
+                      onClick={() => {
+                        setTemplateModalInitialMode('export');
+                        setIsTemplateModalOpen(true);
+                      }}
+                    >
+                      <Share2 className="w-4 h-4 text-[var(--brand-fg)] shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold">Şablon Paylaş &amp; Yükle</div>
+                        <div className="text-[10px] font-normal text-stone-500 dark:text-white/60">
+                          Dosya veya kodla paylaş
+                        </div>
+                      </div>
+                    </GlassPopoverClose>
+
+                    <GlassPopoverSeparator />
+
+                    <GlassPopoverClose
+                      role="menuitem"
+                      tone="info"
+                      className="justify-start px-2.5 py-2"
+                      onClick={() => {
+                        setConfirmingClearTarget(null);
+                        resetSampleSchedule();
+                        resetSampleCourseNotes();
+                        resetSampleAssignments();
+                        reloadData();
+                        toast.success('Örnek ders programı, ödevler ve ders notları yüklendi!');
+                      }}
+                    >
+                      <RefreshCw className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold">Örnek Verileri Yükle</div>
+                        <div className="text-[10px] font-normal text-stone-500 dark:text-white/60">
+                          İsteğe bağlı test verisi ekle
+                        </div>
+                      </div>
+                    </GlassPopoverClose>
+
+                    {(courses.length > 0 || exams.length > 0 || notes.length > 0 || assignments.length > 0) && (
                       <>
-                        <div
-                          className="fixed inset-0 z-[110] bg-black/15 dark:bg-black/30"
-                          onClick={() => {
-                            setIsToolsMenuOpen(false);
-                            setConfirmingClearTarget(null);
-                          }}
-                        />
-
-                        <motion.div
-                          role="menu"
-                          initial={{ opacity: 0, scale: 0.96, y: toolsMenuPos.placement === 'top' ? 6 : -6 }}
-                          animate={{ opacity: 1, scale: 1, y: 0 }}
-                          exit={{ opacity: 0, scale: 0.96, y: toolsMenuPos.placement === 'top' ? 6 : -6 }}
-                          transition={{ duration: 0.15 }}
-                          style={{
-                            left: toolsMenuPos.left,
-                            width: toolsMenuPos.width,
-                            maxHeight: toolsMenuPos.maxHeight,
-                            ...(toolsMenuPos.placement === 'top'
-                              ? { bottom: toolsMenuPos.bottom }
-                              : { top: toolsMenuPos.top }),
-                          }}
-                          className="fixed z-[115] rounded-2xl bg-white dark:bg-[#152730] border border-stone-200 dark:border-white/15 shadow-2xl p-1.5 space-y-1 overflow-y-auto overscroll-contain"
-                        >
-                          <div className="px-3 py-1.5 border-b border-stone-100 dark:border-white/5">
-                            <span className="text-[11px] font-bold text-stone-600 dark:text-stone-300 uppercase tracking-wider">
-                              Program Araçları
-                            </span>
-                          </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsToolsMenuOpen(false);
-                          setIsExportImageModalOpen(true);
-                        }}
-                        className="w-full px-3 py-2 text-left rounded-xl hover:bg-stone-100 dark:hover:bg-white/10 text-xs font-medium text-stone-700 dark:text-stone-200 flex items-center gap-2.5 transition-colors cursor-pointer"
-                      >
-                        <ImageDown className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                        <div className="flex-1">
-                          <div className="font-semibold">K7AÜ Ajanda</div>
-                          <div className="text-[10px] text-stone-600 dark:text-stone-300">Program Şeması</div>
+                        <GlassPopoverSeparator />
+                        <div className="px-2.5 py-1">
+                          <span className="text-[10px] font-bold text-stone-500 dark:text-white/50 uppercase tracking-wider">
+                            Veri Temizleme (Ayrı Ayrı)
+                          </span>
                         </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsToolsMenuOpen(false);
-                          setAttendanceInitialCourseId(null);
-                          setIsAttendanceModalOpen(true);
-                        }}
-                        className="w-full px-3 py-2 text-left rounded-xl hover:bg-stone-100 dark:hover:bg-white/10 text-xs font-medium text-stone-700 dark:text-stone-200 flex items-center gap-2.5 transition-colors cursor-pointer"
-                      >
-                        <UserCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                        <div className="flex-1">
-                          <div className="font-semibold">Devamsızlık Takibi</div>
-                          <div className="text-[10px] text-stone-600 dark:text-stone-300">K7AÜ 14 haftalık devamsızlık hakkı & sayaç</div>
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsToolsMenuOpen(false);
-                          setIsGpaModalOpen(true);
-                        }}
-                        className="w-full px-3 py-2 text-left rounded-xl hover:bg-stone-100 dark:hover:bg-white/10 text-xs font-medium text-stone-700 dark:text-stone-200 flex items-center gap-2.5 transition-colors cursor-pointer"
-                      >
-                        <Calculator className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                        <div className="flex-1">
-                          <div className="font-semibold">Not & GNO Hesaplayıcı</div>
-                          <div className="text-[10px] text-stone-600 dark:text-stone-300">Final hedefi ve AGNO / GNO simülatörü</div>
-                        </div>
-                      </button>
-
-                      <div className="border-t border-stone-100 dark:border-white/5 my-1" />
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsToolsMenuOpen(false);
-                          setIsNotificationModalOpen(true);
-                        }}
-                        className="w-full px-3 py-2 text-left rounded-xl hover:bg-stone-100 dark:hover:bg-white/10 text-xs font-medium text-stone-700 dark:text-stone-200 flex items-center gap-2.5 transition-colors cursor-pointer"
-                      >
-                        <BellRing className="w-4 h-4 text-[#8a2a43] dark:text-[#ff577f] shrink-0" />
-                        <div className="flex-1">
-                          <div className="font-semibold">Ders Bildirimleri</div>
-                          <div className="text-[10px] text-stone-600 dark:text-stone-300">10 ve 5 dk kala otomatik uyarı</div>
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsToolsMenuOpen(false);
-                          setTemplateModalInitialMode('export');
-                          setIsTemplateModalOpen(true);
-                        }}
-                        className="w-full px-3 py-2 text-left rounded-xl hover:bg-stone-100 dark:hover:bg-white/10 text-xs font-medium text-stone-700 dark:text-stone-200 flex items-center gap-2.5 transition-colors cursor-pointer"
-                      >
-                        <Share2 className="w-4 h-4 text-[#8a2a43] dark:text-[#ff577f] shrink-0" />
-                        <div className="flex-1">
-                          <div className="font-semibold">Şablon Paylaş & Yükle</div>
-                          <div className="text-[10px] text-stone-600 dark:text-stone-300">Dosya veya kodla paylaş</div>
-                        </div>
-                      </button>
-
-                      <div className="border-t border-stone-100 dark:border-white/5 my-1" />
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setConfirmingClearTarget(null);
-                          setIsToolsMenuOpen(false);
-                          resetSampleSchedule();
-                          resetSampleCourseNotes();
-                          resetSampleAssignments();
-                          reloadData();
-                          toast.success('Örnek ders programı, ödevler ve ders notları yüklendi!');
-                        }}
-                        className="w-full px-3 py-2 text-left rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950/30 text-xs font-medium text-blue-700 dark:text-blue-300 flex items-center gap-2.5 transition-colors cursor-pointer"
-                      >
-                        <RefreshCw className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                        <div className="flex-1">
-                          <div className="font-semibold">Örnek Verileri Yükle</div>
-                          <div className="text-[10px] text-stone-600 dark:text-stone-300">İsteğe bağlı test verisi ekle</div>
-                        </div>
-                      </button>
-
-                      {(courses.length > 0 || exams.length > 0 || notes.length > 0 || assignments.length > 0) && (
-                        <>
-                          <div className="border-t border-stone-100 dark:border-white/5 my-1" />
-                          <div className="px-3 py-1">
-                            <span className="text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
-                              Veri Temizleme (Ayrı Ayrı)
-                            </span>
-                          </div>
-                        </>
-                      )}
-
-                      {/* 1. Ders Programını ve Sınavları Temizle */}
-                      {(courses.length > 0 || exams.length > 0) && (
-                        confirmingClearTarget === 'schedule' ? (
-                          <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-500/30 space-y-2">
-                            <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 leading-snug">
-                              Tüm ders programı ve sınavlar silinsin mi? (Ders notlarınız korunur)
-                            </p>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setConfirmingClearTarget(null);
-                                  setIsToolsMenuOpen(false);
-                                  handleClearScheduleOnly();
-                                }}
-                                className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
-                              >
-                                Evet, Programı Sil
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmingClearTarget(null)}
-                                className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-white/10 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-white/10 text-[11px] font-semibold transition-colors cursor-pointer"
-                              >
-                                Vazgeç
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmingClearTarget('schedule')}
-                            className="w-full px-3 py-2 text-left rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-center gap-2.5 transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                            <div className="flex-1">
-                              <div className="font-semibold">Ders Programını Sil</div>
-                              <div className="text-[10px] text-stone-600 dark:text-stone-300">
-                                {courses.length} ders ve {exams.length} sınavı temizle
-                              </div>
-                            </div>
-                          </button>
-                        )
-                      )}
-
-                      {/* 2. Ders Notlarını Temizle */}
-                      {notes.length > 0 && (
-                        confirmingClearTarget === 'notes' ? (
-                          <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-500/30 space-y-2">
-                            <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 leading-snug">
-                              Kayıtlı {notes.length} ders notunun tamamı silinsin mi? (Ders programınız korunur)
-                            </p>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setConfirmingClearTarget(null);
-                                  setIsToolsMenuOpen(false);
-                                  handleClearNotesOnly();
-                                }}
-                                className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
-                              >
-                                Evet, Notları Sil
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmingClearTarget(null)}
-                                className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-white/10 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-white/10 text-[11px] font-semibold transition-colors cursor-pointer"
-                              >
-                                Vazgeç
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmingClearTarget('notes')}
-                            className="w-full px-3 py-2 text-left rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-center gap-2.5 transition-colors cursor-pointer"
-                          >
-                            <FileText className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                            <div className="flex-1">
-                              <div className="font-semibold">Ders Notlarını Sil</div>
-                              <div className="text-[10px] text-stone-600 dark:text-stone-300">
-                                Kayıtlı {notes.length} ders notunu temizle
-                              </div>
-                            </div>
-                          </button>
-                        )
-                      )}
-
-                      {/* 3. Ödev ve Projeleri Temizle */}
-                      {assignments.length > 0 && (
-                        confirmingClearTarget === 'assignments' ? (
-                          <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-500/30 space-y-2">
-                            <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 leading-snug">
-                              Kayıtlı {assignments.length} ödev ve projenin tamamı silinsin mi?
-                            </p>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setConfirmingClearTarget(null);
-                                  setIsToolsMenuOpen(false);
-                                  handleClearAssignmentsOnly();
-                                }}
-                                className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
-                              >
-                                Evet, Ödevleri Sil
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmingClearTarget(null)}
-                                className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-white/10 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-white/10 text-[11px] font-semibold transition-colors cursor-pointer"
-                              >
-                                Vazgeç
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmingClearTarget('assignments')}
-                            className="w-full px-3 py-2 text-left rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-center gap-2.5 transition-colors cursor-pointer"
-                          >
-                            <FileCheck className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                            <div className="flex-1">
-                              <div className="font-semibold">Ödev & Projeleri Sil</div>
-                              <div className="text-[10px] text-stone-600 dark:text-stone-300">
-                                Kayıtlı {assignments.length} görevi temizle
-                              </div>
-                            </div>
-                          </button>
-                        )
-                      )}
-                        </motion.div>
                       </>
                     )}
-                  </AnimatePresence>,
-                  document.body
-                )}
+
+                    {/* 1. Ders Programını ve Sınavları Temizle */}
+                    {(courses.length > 0 || exams.length > 0) && (
+                      confirmingClearTarget === 'schedule' ? (
+                        <div className="p-2.5 rounded-2xl bg-rose-500/10 dark:bg-rose-950/45 border border-rose-400/35 space-y-2">
+                          <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 leading-snug">
+                            Tüm ders programı ve sınavlar silinsin mi? (Ders notlarınız korunur)
+                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <GlassPopoverClose
+                              unstyled
+                              onClick={() => {
+                                setConfirmingClearTarget(null);
+                                handleClearScheduleOnly();
+                              }}
+                              className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer text-center"
+                            >
+                              Evet, Programı Sil
+                            </GlassPopoverClose>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingClearTarget(null)}
+                              className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-xl bg-white/80 dark:bg-white/10 text-stone-700 dark:text-stone-200 border border-stone-200/80 dark:border-white/15 text-[11px] font-semibold transition-colors cursor-pointer"
+                            >
+                              Vazgeç
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <GlassPopoverClose
+                          role="menuitem"
+                          tone="danger"
+                          preventClose
+                          className="justify-start px-2.5 py-2"
+                          onClick={() => setConfirmingClearTarget('schedule')}
+                        >
+                          <Trash2 className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <div className="font-semibold">Ders Programını Sil</div>
+                            <div className="text-[10px] font-normal text-stone-500 dark:text-white/60">
+                              {courses.length} ders ve {exams.length} sınavı temizle
+                            </div>
+                          </div>
+                        </GlassPopoverClose>
+                      )
+                    )}
+
+                    {/* 2. Ders Notlarını Temizle */}
+                    {notes.length > 0 && (
+                      confirmingClearTarget === 'notes' ? (
+                        <div className="p-2.5 rounded-2xl bg-rose-500/10 dark:bg-rose-950/45 border border-rose-400/35 space-y-2">
+                          <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 leading-snug">
+                            Kayıtlı {notes.length} ders notunun tamamı silinsin mi? (Ders programınız korunur)
+                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <GlassPopoverClose
+                              unstyled
+                              onClick={() => {
+                                setConfirmingClearTarget(null);
+                                handleClearNotesOnly();
+                              }}
+                              className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer text-center"
+                            >
+                              Evet, Notları Sil
+                            </GlassPopoverClose>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingClearTarget(null)}
+                              className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-xl bg-white/80 dark:bg-white/10 text-stone-700 dark:text-stone-200 border border-stone-200/80 dark:border-white/15 text-[11px] font-semibold transition-colors cursor-pointer"
+                            >
+                              Vazgeç
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <GlassPopoverClose
+                          role="menuitem"
+                          tone="danger"
+                          preventClose
+                          className="justify-start px-2.5 py-2"
+                          onClick={() => setConfirmingClearTarget('notes')}
+                        >
+                          <FileText className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <div className="font-semibold">Ders Notlarını Sil</div>
+                            <div className="text-[10px] font-normal text-stone-500 dark:text-white/60">
+                              Kayıtlı {notes.length} ders notunu temizle
+                            </div>
+                          </div>
+                        </GlassPopoverClose>
+                      )
+                    )}
+
+                    {/* 3. Ödev ve Projeleri Temizle */}
+                    {assignments.length > 0 && (
+                      confirmingClearTarget === 'assignments' ? (
+                        <div className="p-2.5 rounded-2xl bg-rose-500/10 dark:bg-rose-950/45 border border-rose-400/35 space-y-2">
+                          <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 leading-snug">
+                            Kayıtlı {assignments.length} ödev ve projenin tamamı silinsin mi?
+                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <GlassPopoverClose
+                              unstyled
+                              onClick={() => {
+                                setConfirmingClearTarget(null);
+                                handleClearAssignmentsOnly();
+                              }}
+                              className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer text-center"
+                            >
+                              Evet, Ödevleri Sil
+                            </GlassPopoverClose>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingClearTarget(null)}
+                              className="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-xl bg-white/80 dark:bg-white/10 text-stone-700 dark:text-stone-200 border border-stone-200/80 dark:border-white/15 text-[11px] font-semibold transition-colors cursor-pointer"
+                            >
+                              Vazgeç
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <GlassPopoverClose
+                          role="menuitem"
+                          tone="danger"
+                          preventClose
+                          className="justify-start px-2.5 py-2"
+                          onClick={() => setConfirmingClearTarget('assignments')}
+                        >
+                          <FileCheck className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <div className="font-semibold">Ödev &amp; Projeleri Sil</div>
+                            <div className="text-[10px] font-normal text-stone-500 dark:text-white/60">
+                              Kayıtlı {assignments.length} görevi temizle
+                            </div>
+                          </div>
+                        </GlassPopoverClose>
+                      )
+                    )}
+                  </div>
+                </GlassPopoverContent>
+              </GlassPopover>
             </div>
           </div>
         </div>
@@ -802,7 +718,7 @@ export default function SchedulePage() {
                   Devamsızlık Takibi
                 </div>
                 <div className="text-[10px] text-stone-600 dark:text-stone-300 truncate">
-                  14 Hafta Sayacı
+                  Haftalık Sayaç
                 </div>
               </div>
             </button>

@@ -1,7 +1,7 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * Kilis 7 Aralık Üniversitesi - 14 Haftalık İnteraktif Devamsızlık Takip Modalı
+ * Kilis 7 Aralık Üniversitesi - İnteraktif Devamsızlık Takip Modalı
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -34,6 +34,7 @@ import {
   incrementAbsence,
   decrementAbsence,
   updateCourseAttendanceLimit,
+  updateCourseTotalWeeks,
   resetCourseAttendance,
   getAttendanceHealthStatus,
   ATTENDANCE_CHANGED_EVENT
@@ -346,7 +347,7 @@ export default function AttendanceTrackerModal({
                   Devamsızlık Takibi
                 </h3>
                 <p className="text-[11px] sm:text-xs text-stone-500 dark:text-white/60 mt-0.5 truncate">
-                  14 Haftalık Dönem • Sınıf & Ders Bazlı Hızlı Takip
+                  Haftalık Dönem • Sınıf &amp; Ders Bazlı Hızlı Takip
                 </p>
               </div>
             </div>
@@ -698,7 +699,7 @@ export default function AttendanceTrackerModal({
                           </span>
                         </div>
 
-                        {/* Quick Stepper (- / +) & 14-Week Expand Toggle */}
+                        {/* Quick Stepper (- / +) & Weekly Expand Toggle */}
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
@@ -727,9 +728,9 @@ export default function AttendanceTrackerModal({
                                 ? 'bg-[#8a2a43] text-white border-[#8a2a43]'
                                 : 'bg-stone-50 dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/10'
                             }`}
-                            title={isExpanded ? 'Haftalık detayı gizle' : '14 haftalık şeridi aç'}
+                            title={isExpanded ? 'Haftalık detayı gizle' : 'Haftalık çizelgeyi aç'}
                           >
-                            <span>14 Hafta</span>
+                            <span>Haftalar</span>
                             {isExpanded ? (
                               <ChevronUp className="w-3.5 h-3.5" />
                             ) : (
@@ -740,26 +741,25 @@ export default function AttendanceTrackerModal({
                       </div>
                     </div>
 
-                    {/* Expanded 14-Week Interactive Strip & Settings */}
+                    {/* Expanded Weekly Interactive Strip & Settings */}
                     {isExpanded && (
                       <div className="px-3 sm:px-3.5 pb-3.5 pt-2.5 border-t border-stone-100 dark:border-white/10 bg-stone-50/60 dark:bg-black/15 space-y-3">
-                        {/* The 14-Week Interactive Strip */}
+                        {/* Weekly Interactive Strip */}
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 flex-wrap gap-1">
                             <span className="font-medium">
-                              14 Haftalık Dönem Akışı (Dokunarak Değiştir):
+                              Haftalık Dönem Akışı (Dokunarak Değiştir):
                             </span>
                             <span className="text-[10px]">
                               🔴 Devamsız • 🟢 Katıldım • ⚪ Boş
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-7 sm:grid-cols-14 gap-1.5">
+                          <div className="grid grid-cols-7 gap-1.5">
                             {Array.from({ length: record.totalWeeks || 14 }, (_, i) => i + 1).map(
                               (weekNum) => {
                                 const status: WeekAttendanceStatus =
                                   weekStatuses[weekNum] || 'unmarked';
-                                const isMidtermWeek = weekNum === 8;
 
                                 return (
                                   <button
@@ -793,13 +793,6 @@ export default function AttendanceTrackerModal({
                                         <span className="w-1.5 h-1.5 rounded-full bg-stone-400/40 dark:bg-white/30 block" />
                                       )}
                                     </div>
-
-                                    {isMidtermWeek && (
-                                      <span
-                                        className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-[#1d3540]"
-                                        title="Vize Haftası"
-                                      />
-                                    )}
                                   </button>
                                 );
                               }
@@ -807,38 +800,103 @@ export default function AttendanceTrackerModal({
                           </div>
                         </div>
 
-                        {/* Limit Editor Popover (Inline) */}
+                        {/* Limit & Week Count Editor Popover (Inline) */}
                         {isEditingLimit && (
-                          <div className="p-3 rounded-xl bg-white dark:bg-white/[0.04] border border-stone-200/80 dark:border-white/10 space-y-2">
-                            <div className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
-                              Devamsızlık Hakkı Belirle:
-                            </div>
-                            <div className="flex items-center flex-wrap gap-1.5">
-                              {[2, 3, 4, 5].map((weeks) => (
+                          <div className="p-3 rounded-xl bg-white dark:bg-white/[0.04] border border-stone-200/80 dark:border-white/10 space-y-3">
+                            {/* Flexible Term Week Count */}
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                                Ders Hafta Sayısı:
+                              </span>
+                              <div className="inline-flex items-center rounded-lg border border-stone-200 dark:border-white/15 bg-stone-50 dark:bg-white/5 overflow-hidden">
                                 <button
-                                  key={weeks}
                                   type="button"
-                                  onClick={() => handleSetLimit(course.id, weeks, false)}
-                                  className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                                    !record.isExempt && record.maxAllowedAbsenceWeeks === weeks
-                                      ? 'bg-[#8a2a43] text-white border-[#8a2a43]'
-                                      : 'bg-stone-50 dark:bg-white/10 border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300 hover:bg-stone-100'
+                                  disabled={(record.totalWeeks || 14) <= 1}
+                                  onClick={() =>
+                                    updateCourseTotalWeeks(
+                                      course.id,
+                                      Math.max(1, (record.totalWeeks || 14) - 1)
+                                    )
+                                  }
+                                  className="px-2.5 py-1 text-xs font-bold text-stone-700 dark:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer"
+                                  title="Hafta sayısını 1 azalt"
+                                >
+                                  −
+                                </button>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={52}
+                                  value={record.totalWeeks || 14}
+                                  onChange={(e) => {
+                                    const val = Number(e.target.value);
+                                    if (val >= 1) updateCourseTotalWeeks(course.id, val);
+                                  }}
+                                  className="w-12 py-1 text-center text-xs font-bold bg-transparent text-stone-900 dark:text-white outline-none tabular-nums"
+                                  aria-label="Ders hafta sayısı"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={(record.totalWeeks || 14) >= 52}
+                                  onClick={() =>
+                                    updateCourseTotalWeeks(
+                                      course.id,
+                                      Math.min(52, (record.totalWeeks || 14) + 1)
+                                    )
+                                  }
+                                  className="px-2.5 py-1 text-xs font-bold text-stone-700 dark:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer"
+                                  title="1 hafta ekle"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Flexible Absence Limit */}
+                            <div className="space-y-1.5">
+                              <div className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                                Devamsızlık Hakkı (Hafta):
+                              </div>
+                              <div className="flex items-center flex-wrap gap-1.5">
+                                {[2, 3, 4, 5, 6].map((weeks) => (
+                                  <button
+                                    key={weeks}
+                                    type="button"
+                                    onClick={() => handleSetLimit(course.id, weeks, false)}
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                                      !record.isExempt && record.maxAllowedAbsenceWeeks === weeks
+                                        ? 'bg-[#8a2a43] text-white border-[#8a2a43]'
+                                        : 'bg-stone-50 dark:bg-white/10 border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300 hover:bg-stone-100'
+                                    }`}
+                                  >
+                                    {weeks} Hafta
+                                  </button>
+                                ))}
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={52}
+                                  value={record.isExempt ? '' : record.maxAllowedAbsenceWeeks}
+                                  onChange={(e) => {
+                                    const val = Number(e.target.value);
+                                    if (val >= 1) updateCourseAttendanceLimit(course.id, val, false);
+                                  }}
+                                  placeholder="Özel"
+                                  className="w-16 px-2 py-1 rounded-lg text-xs font-semibold bg-stone-50 dark:bg-white/10 border border-stone-200 dark:border-white/15 text-stone-900 dark:text-white outline-none tabular-nums"
+                                  aria-label="Özel devamsızlık hakkı"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetLimit(course.id, 99, true)}
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                                    record.isExempt
+                                      ? 'bg-blue-600 text-white border-blue-600'
+                                      : 'bg-stone-50 dark:bg-white/10 border-stone-200 dark:border-white/10 text-blue-700 dark:text-blue-300 hover:bg-blue-50'
                                   }`}
                                 >
-                                  {weeks} Hafta {weeks === 4 && '(Standart %30)'}
+                                  Muaf
                                 </button>
-                              ))}
-                              <button
-                                type="button"
-                                onClick={() => handleSetLimit(course.id, 99, true)}
-                                className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                                  record.isExempt
-                                    ? 'bg-blue-600 text-white border-blue-600'
-                                    : 'bg-stone-50 dark:bg-white/10 border-stone-200 dark:border-white/10 text-blue-700 dark:text-blue-300 hover:bg-blue-50'
-                                }`}
-                              >
-                                Devamsızlık Şartsız (Muaf)
-                              </button>
+                              </div>
                             </div>
                           </div>
                         )}
@@ -872,7 +930,7 @@ export default function AttendanceTrackerModal({
                               }`}
                             >
                               <SlidersHorizontal className="w-3 h-3" />
-                              <span>Sınır Ayarla</span>
+                              <span>Hafta ve Sınır</span>
                             </button>
 
                             {(record.absenceCount > 0 || record.presentCount > 0) &&

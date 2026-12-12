@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  * Kilis 7 Aralık Üniversitesi - Ders Devamsızlık Takip Sistemi
- * 14 Haftalık akademik dönem & %30 Teorik / %20 Uygulama devamsızlık kuralı yöneticisi.
+ * Esnek haftalık akademik dönem & %30 Teorik / %20 Uygulama devamsızlık kuralı yöneticisi.
  */
 
 import { AttendanceRecord, CourseItem, WeekAttendanceStatus } from '../types/schedule';
@@ -289,8 +289,43 @@ export function updateCourseAttendanceLimit(
   const record = all[courseId] || getCourseAttendance(courseId, 'Ders');
   const updated: AttendanceRecord = {
     ...record,
-    maxAllowedAbsenceWeeks: Math.max(1, maxWeeks),
+    maxAllowedAbsenceWeeks: Math.max(1, Math.floor(maxWeeks) || 1),
     isExempt: !!isExempt,
+    lastUpdated: Date.now()
+  };
+  saveAttendanceRecord(updated);
+  return updated;
+}
+
+/**
+ * Updates the total number of weeks tracked for a course (flexible term length).
+ */
+export function updateCourseTotalWeeks(
+  courseId: string,
+  totalWeeks: number
+): AttendanceRecord {
+  const all = getAllAttendanceRecords();
+  const record = all[courseId] || getCourseAttendance(courseId, 'Ders');
+  const parsed = Math.floor(Number(totalWeeks));
+  const safeWeeks = Number.isFinite(parsed) ? Math.min(52, Math.max(1, parsed)) : 14;
+  const weekStatuses: Record<number, WeekAttendanceStatus> = { ...(record.weekStatuses || {}) };
+
+  let absenceCount = 0;
+  let presentCount = 0;
+  for (let w = 1; w <= safeWeeks; w++) {
+    if (!weekStatuses[w]) {
+      weekStatuses[w] = 'unmarked';
+    }
+    if (weekStatuses[w] === 'absent') absenceCount++;
+    if (weekStatuses[w] === 'present') presentCount++;
+  }
+
+  const updated: AttendanceRecord = {
+    ...record,
+    totalWeeks: safeWeeks,
+    weekStatuses,
+    absenceCount,
+    presentCount,
     lastUpdated: Date.now()
   };
   saveAttendanceRecord(updated);

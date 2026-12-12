@@ -33,6 +33,16 @@ export const ACADEMIC_BACKUP_KEYS = [
   'k7_calorie_gender',
   'k7_calorie_goal',
   'k7_calorie_tracker_v2',
+  'k7_academy_profile_v1',
+  'k7_academy_section_progress_v1',
+  'k7_academy_groups_v1',
+  'k7_academy_thesis_v1',
+  'k7_academy_office_card_v1',
+  'k7_academy_outcome_matrix_v1',
+  'k7_academy_cv_v1',
+  'k7_academy_meeting_minutes_v1',
+  'k7_academy_incentive_v1',
+  'k7_library_loans_v1',
 ] as const;
 
 export const SETTINGS_BACKUP_KEYS = [
@@ -48,6 +58,7 @@ export const SETTINGS_BACKUP_KEYS = [
   'k7_pinned_unit',
   'k7_schedule_notification_config_v1',
   'k7_meal_notification_config_v1',
+  'k7_library_loan_notif_config_v1',
   'k7_calendar_source_url',
   'k7_weather_provider',
   'k7_welcome_guide_seen_v1',
@@ -532,6 +543,7 @@ export async function restoreLocalBackup(
         'k7_weather_provider_changed',
         'k7_schedule_notifications_config_changed',
         'k7_meal_notification_config_changed',
+        'k7_library_loan_notif_config_changed',
       ];
       settingsEvents.forEach((evt) => window.dispatchEvent(new CustomEvent(evt)));
     }
@@ -544,6 +556,8 @@ export async function restoreLocalBackup(
         'k7_schedule_assignments_changed',
         'k7_attendance_changed',
         'k7_gpa_changed',
+        'k7_academy_data_changed',
+        'k7_library_loans_changed',
       ];
       academicEvents.forEach((evt) => window.dispatchEvent(new CustomEvent(evt)));
     }

@@ -14,6 +14,7 @@ import LoadingState from './components/LoadingState';
 import Home from './pages/Home';
 import { initScheduleNotificationWatcher } from './lib/scheduleNotificationService';
 import { initMealNotificationWatcher } from './lib/mealNotificationService';
+import { initLibraryLoanNotificationWatcher } from './lib/libraryLoanStorage';
 
 function isChunkLoadError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err ?? '');
@@ -65,6 +66,7 @@ const SchedulePage = lazyWithRetry(() => import('./pages/SchedulePage'), 'schedu
 const Bologna = lazyWithRetry(() => import('./pages/Bologna'), 'bologna');
 const CampusHub = lazyWithRetry(() => import('./pages/CampusHub'), 'campus');
 const WeatherPage = lazyWithRetry(() => import('./pages/WeatherPage'), 'weather');
+const AcademyPage = lazyWithRetry(() => import('./pages/AcademyPage'), 'academy');
 
 function NotFoundView() {
   return (
@@ -137,6 +139,7 @@ export default function App() {
   useEffect(() => {
     initScheduleNotificationWatcher();
     initMealNotificationWatcher();
+    initLibraryLoanNotificationWatcher();
   }, []);
 
   return (
@@ -163,6 +166,8 @@ export default function App() {
             <Route path="calendar" element={<PageSuspense><Calendar /></PageSuspense>} />
             <Route path="schedule" element={<PageSuspense><SchedulePage /></PageSuspense>} />
             <Route path="derslerim" element={<PageSuspense><SchedulePage /></PageSuspense>} />
+            <Route path="academy" element={<PageSuspense><AcademyPage /></PageSuspense>} />
+            <Route path="akademi" element={<PageSuspense><AcademyPage /></PageSuspense>} />
             <Route path="bologna" element={<PageSuspense><Bologna /></PageSuspense>} />
             <Route path="weather" element={<PageSuspense><WeatherPage /></PageSuspense>} />
             <Route path="hava-durumu" element={<PageSuspense><WeatherPage /></PageSuspense>} />

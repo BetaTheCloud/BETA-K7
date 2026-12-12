@@ -17,11 +17,13 @@ export type CampusServiceId =
   | 'sports'
   | 'hotel'
   | 'map'
-  | 'schedule';
+  | 'schedule'
+  | 'academy';
 
 export interface CampusServiceConfig {
   id: CampusServiceId;
   tabKey?: Exclude<CampusTabKey, 'all'>;
+  route?: string;
   title: string;
   tabLabel: string;
   shortDesc: string;
@@ -173,6 +175,7 @@ export const DEFAULT_CAMPUS_SERVICES: CampusServiceConfig[] = [
   },
   {
     id: 'schedule',
+    route: '/schedule',
     title: 'Derslerim',
     tabLabel: 'Derslerim',
     shortDesc: 'Haftalık ders programı, notlar ve sınav takvimi',
@@ -184,6 +187,21 @@ export const DEFAULT_CAMPUS_SERVICES: CampusServiceConfig[] = [
     actionLabel: 'Aç',
     visible: true,
     order: 9,
+  },
+  {
+    id: 'academy',
+    route: '/academy',
+    title: 'Akademi',
+    tabLabel: 'Akademi',
+    shortDesc: 'Sınıf-ders takibi, izlence, föy kitapçığı, ÖÇ matrisi ve ofis afişi',
+    description:
+      'Akademisyenler için 1–4. sınıf ve lisansüstü ders takibi, Bologna bağlantılı ders izlencesi ve föy kitapçığı, ÖÇ–sınav matrisi, grup kurası, tez panosu ve A4 ofis kapı afişi.',
+    iconName: 'School',
+    iconBgClass: 'bg-teal-500/10 text-teal-600 dark:text-teal-400',
+    tabColorClass: 'text-teal-600 dark:text-teal-400',
+    actionLabel: 'Aç',
+    visible: true,
+    order: 10,
   },
 ];
 

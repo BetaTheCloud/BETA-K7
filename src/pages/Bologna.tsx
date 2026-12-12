@@ -22,7 +22,8 @@ import {
   Plus,
   ArrowRight,
   FileDown,
-  Loader2
+  Loader2,
+  School
 } from '../components/icons/AdaptiveIcon';
 import { cn } from '../lib/utils';
 import { getApiUrl, safeFetch } from '../config';
@@ -31,6 +32,13 @@ import LoadingState from '../components/LoadingState';
 import { generateBolognaCurriculumPdf, generateBolognaCoursePdf } from '../lib/bolognaPdfExport';
 import { getStoredCourses, SCHEDULE_CHANGED_EVENT } from '../lib/scheduleStorage';
 import { getStoredGpaCourses, GPA_CHANGED_EVENT } from '../lib/gpaCalculator';
+import {
+  ACADEMY_DATA_CHANGED_EVENT,
+  getSectionCourses,
+  importBolognaCourseToAcademy,
+  isBolognaCourseInAcademy,
+  type SectionCourse,
+} from '../lib/academyStorage';
 import {
   addBolognaCoursesToGpa,
   buildCourseDraftFromBologna,
@@ -250,9 +258,10 @@ export default function Bologna() {
   const [collapsedSemesters, setCollapsedSemesters] = useState<Record<number, boolean>>({});
   const [exportingPdf, setExportingPdf] = useState(false);
 
-  // Live synced state for Bologna -> Derslerim & GNO bridge
+  // Live synced state for Bologna -> Derslerim, GNO & Akademi bridge
   const [scheduleCourses, setScheduleCourses] = useState<CourseItem[]>(() => getStoredCourses());
   const [gpaCourses, setGpaCourses] = useState<GpaCourseItem[]>(() => getStoredGpaCourses());
+  const [academyCourses, setAcademyCourses] = useState<SectionCourse[]>(() => getSectionCourses());
 
   // Pre-filled CourseFormModal queue for Bologna -> Ders Programı transfer
   const [scheduleDraftQueue, setScheduleDraftQueue] = useState<BolognaCourse[]>([]);
@@ -278,11 +287,20 @@ export default function Bologna() {
   useEffect(() => {
     const syncSchedule = () => setScheduleCourses(getStoredCourses());
     const syncGpa = () => setGpaCourses(getStoredGpaCourses());
+    const syncAcademy = (ev?: Event) => {
+      const area = (ev as CustomEvent | undefined)?.detail?.area;
+      if (area && area !== 'progress') return;
+      setAcademyCourses(getSectionCourses());
+    };
     window.addEventListener(SCHEDULE_CHANGED_EVENT, syncSchedule);
     window.addEventListener(GPA_CHANGED_EVENT, syncGpa);
+    window.addEventListener(ACADEMY_DATA_CHANGED_EVENT, syncAcademy);
+    window.addEventListener('storage', syncAcademy);
     return () => {
       window.removeEventListener(SCHEDULE_CHANGED_EVENT, syncSchedule);
       window.removeEventListener(GPA_CHANGED_EVENT, syncGpa);
+      window.removeEventListener(ACADEMY_DATA_CHANGED_EVENT, syncAcademy);
+      window.removeEventListener('storage', syncAcademy);
     };
   }, []);
 
@@ -402,6 +420,32 @@ export default function Bologna() {
         '/schedule?action=gpa&gpaTab=gpa'
       );
     }
+  };
+
+  const handleTransferCourseToAcademy = (course: BolognaCourse) => {
+    const existing = isBolognaCourseInAcademy(course, academyCourses);
+    if (existing) {
+      navigate(`/academy?tab=syllabus&course=${encodeURIComponent(existing.id)}`);
+      return;
+    }
+
+    const result = importBolognaCourseToAcademy(course, {
+      departmentName: activeDepartment?.name,
+    });
+    setAcademyCourses(getSectionCourses());
+
+    const outcomeCount = result.course.outcomes?.length || 0;
+    const topicCount = Object.keys(result.course.topics || {}).length;
+    const detailParts: string[] = [];
+    if (outcomeCount > 0) detailParts.push(`${outcomeCount} ÖÇ`);
+    if (topicCount > 0) detailParts.push(`${topicCount} haftalık plan`);
+    const summaryText = detailParts.length > 0 ? ` (${detailParts.join(', ')})` : '';
+
+    showBridgeToast(
+      `${course.code ? `${course.code} — ` : ''}${course.name}${summaryText} Akademi izlence ve föy çalışma alanına aktarıldı.`,
+      "Akademi'de Aç",
+      `/academy?tab=syllabus&course=${encodeURIComponent(result.course.id)}`
+    );
   };
 
   const handleTransferSemesterToSchedule = (semCourses: BolognaCourse[], semesterLabel: string) => {
@@ -1465,19 +1509,20 @@ export default function Bologna() {
               </div>
             </div>
 
-            {/* Bologna -> Derslerim & GNO 1-Click Bridge Bar */}
+            {/* Bologna -> Derslerim, GNO & Akademi 1-Click Bridge Bar */}
             {(() => {
               const courseInSchedule = isBolognaCourseInSchedule(activeCourse, scheduleCourses);
               const courseInGpa = isBolognaCourseInGpa(activeCourse, gpaCourses);
+              const courseInAcademy = isBolognaCourseInAcademy(activeCourse, academyCourses);
 
               return (
-                <div className="bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-sm">
+                <div className="bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 shadow-sm">
                   <div className="space-y-0.5">
                     <h4 className="font-display font-bold text-sm sm:text-base text-stone-900 dark:text-white">
                       Akademik Araçlara Tek Tıkla Aktar
                     </h4>
                     <p className="text-xs text-stone-500 dark:text-white/65">
-                      Ders kodu, adı ve {activeCourse.ects || activeCourse.credit || 3} AKTS kredisi ile doğrudan programına veya GNO listene ekle.
+                      Ders kodu, adı, {activeCourse.ects || activeCourse.credit || 3} AKTS kredisi, öğrenme çıktıları ve haftalık konuları programına, GNO listene veya Akademi izlence alanına aktar.
                     </p>
                   </div>
 
@@ -1524,6 +1569,29 @@ export default function Bologna() {
                         <>
                           <Calculator className="w-4 h-4" />
                           <span>GNO Hesaplayıcıya Aktar</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleTransferCourseToAcademy(activeCourse)}
+                      className={cn(
+                        'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0',
+                        courseInAcademy
+                          ? 'bg-[#7f1d3a]/15 text-[#7f1d3a] dark:bg-rose-400/15 dark:text-rose-200 border border-[#7f1d3a]/30 dark:border-rose-300/30 hover:bg-[#7f1d3a]/25'
+                          : 'bg-[#7f1d3a] hover:bg-[#66162e] text-white shadow-sm'
+                      )}
+                    >
+                      {courseInAcademy ? (
+                        <>
+                          <Check className="w-4 h-4" />
+                          <span>Akademi&apos;de · İzlenceyi Aç</span>
+                        </>
+                      ) : (
+                        <>
+                          <School className="w-4 h-4" />
+                          <span>Akademi&apos;ye Aktar</span>
                         </>
                       )}
                     </button>

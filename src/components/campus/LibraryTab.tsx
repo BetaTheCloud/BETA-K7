@@ -17,6 +17,7 @@ import {
 import { getLibraryLiveStatus, type LibraryStatusMode } from '../../lib/libraryStatus';
 import { getCalendarEvents } from '../../mockData';
 import type { CalendarEvent } from '../../types';
+import LibraryLoanTracker from './LibraryLoanTracker';
 
 interface LibraryTabProps {
   library: any;
@@ -264,6 +265,8 @@ export default function LibraryTab({ library }: LibraryTabProps) {
           </a>
         </div>
       </div>
+
+      <LibraryLoanTracker accountUrl={library.accountUrl || 'https://yordam.kilis.edu.tr/'} />
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">

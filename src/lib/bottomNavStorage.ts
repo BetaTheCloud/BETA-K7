@@ -15,7 +15,8 @@ export type BottomNavItemId =
   | 'menu'
   | 'bologna'
   | 'calendar'
-  | 'directory';
+  | 'directory'
+  | 'academy';
 
 export interface BottomNavItemConfig {
   id: BottomNavItemId;
@@ -112,6 +113,15 @@ export const DEFAULT_BOTTOM_NAV_ITEMS: BottomNavItemConfig[] = [
     iconName: 'Users',
     visible: false,
     order: 8,
+  },
+  {
+    id: 'academy',
+    label: 'Akademi',
+    subtitle: 'Şube takibi, grup kurası, tez ve ofis afişi',
+    to: '/academy',
+    iconName: 'School',
+    visible: false,
+    order: 9,
   },
 ];
 

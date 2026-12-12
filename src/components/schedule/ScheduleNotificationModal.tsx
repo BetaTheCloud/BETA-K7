@@ -24,6 +24,8 @@ import {
   Send,
   Info
 } from '../icons/AdaptiveIcon';
+import { Switch } from '../liquid-glass/controls/Switch';
+import { Checkbox } from '../liquid-glass/controls/Checkbox';
 import {
   getNotificationConfig,
   saveNotificationConfig,
@@ -306,23 +308,12 @@ export default function ScheduleNotificationModal({
                 </p>
               </div>
 
-              {/* iOS / Android style toggle switch */}
-              <button
-                type="button"
-                onClick={() => handleToggleGlobal(!config.enabled)}
-                className={cn(
-                  'w-12 h-6.5 rounded-full transition-colors relative cursor-pointer shrink-0 focus:outline-none',
-                  config.enabled ? 'bg-[#8a2a43]' : 'bg-stone-300 dark:bg-white/20'
-                )}
-                aria-label="Bildirimleri aç/kapat"
-              >
-                <span
-                  className={cn(
-                    'block w-5 h-5 rounded-full bg-white shadow-md transform transition-transform duration-200 ease-in-out absolute top-0.5',
-                    config.enabled ? 'translate-x-6' : 'translate-x-0.5'
-                  )}
-                />
-              </button>
+              {/* Liquid Glass toggle switch */}
+              <Switch
+                checked={config.enabled}
+                onChange={handleToggleGlobal}
+                ariaLabel="Bildirimleri aç/kapat"
+              />
             </div>
 
             {/* Android Permission Warning if not granted */}
@@ -350,58 +341,66 @@ export default function ScheduleNotificationModal({
             {/* Notification Timing & Preference Strip */}
             <div className="grid grid-cols-2 gap-2.5">
               {/* 10 Min Toggle */}
-              <button
-                type="button"
-                onClick={() => handleToggleOffset('notifyAt10Min')}
+              <div
                 className={cn(
-                  'p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between',
+                  'p-3 rounded-2xl border transition-all',
                   config.notifyAt10Min
-                    ? 'bg-[#8a2a43]/10 dark:bg-[#8a2a43]/20 border-[#8a2a43]/40 text-stone-900 dark:text-white font-bold'
-                    : 'bg-white dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-500 dark:text-white/60'
+                    ? 'bg-[var(--brand-soft-bg)] border-[var(--brand-soft-border)]'
+                    : 'bg-white dark:bg-white/5 border-stone-200 dark:border-white/10'
                 )}
               >
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[#8a2a43] dark:text-rose-300" />
-                  <span className="text-xs">10 Dakika Kala</span>
-                </div>
-                <div
-                  className={cn(
-                    'w-4 h-4 rounded-full border flex items-center justify-center',
+                <Checkbox
+                  shape="circle"
+                  size="sm"
+                  labelPosition="left"
+                  checked={config.notifyAt10Min}
+                  onChange={() => handleToggleOffset('notifyAt10Min')}
+                  label={
+                    <span className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-[var(--brand-fg)] shrink-0" />
+                      <span>10 Dakika Kala</span>
+                    </span>
+                  }
+                  labelClassName={cn(
+                    'text-xs',
                     config.notifyAt10Min
-                      ? 'bg-[#8a2a43] border-[#8a2a43] text-white'
-                      : 'border-stone-300 dark:border-white/20'
+                      ? 'text-stone-900 dark:text-white font-bold'
+                      : 'text-stone-500 dark:text-white/60 font-semibold'
                   )}
-                >
-                  {config.notifyAt10Min && <Check className="w-3 h-3 stroke-[3]" />}
-                </div>
-              </button>
+                  className="w-full justify-between"
+                />
+              </div>
 
               {/* 5 Min Toggle */}
-              <button
-                type="button"
-                onClick={() => handleToggleOffset('notifyAt5Min')}
+              <div
                 className={cn(
-                  'p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between',
+                  'p-3 rounded-2xl border transition-all',
                   config.notifyAt5Min
-                    ? 'bg-[#8a2a43]/10 dark:bg-[#8a2a43]/20 border-[#8a2a43]/40 text-stone-900 dark:text-white font-bold'
-                    : 'bg-white dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-500 dark:text-white/60'
+                    ? 'bg-[var(--brand-soft-bg)] border-[var(--brand-soft-border)]'
+                    : 'bg-white dark:bg-white/5 border-stone-200 dark:border-white/10'
                 )}
               >
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[#8a2a43] dark:text-rose-300" />
-                  <span className="text-xs">5 Dakika Kala</span>
-                </div>
-                <div
-                  className={cn(
-                    'w-4 h-4 rounded-full border flex items-center justify-center',
+                <Checkbox
+                  shape="circle"
+                  size="sm"
+                  labelPosition="left"
+                  checked={config.notifyAt5Min}
+                  onChange={() => handleToggleOffset('notifyAt5Min')}
+                  label={
+                    <span className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-[var(--brand-fg)] shrink-0" />
+                      <span>5 Dakika Kala</span>
+                    </span>
+                  }
+                  labelClassName={cn(
+                    'text-xs',
                     config.notifyAt5Min
-                      ? 'bg-[#8a2a43] border-[#8a2a43] text-white'
-                      : 'border-stone-300 dark:border-white/20'
+                      ? 'text-stone-900 dark:text-white font-bold'
+                      : 'text-stone-500 dark:text-white/60 font-semibold'
                   )}
-                >
-                  {config.notifyAt5Min && <Check className="w-3 h-3 stroke-[3]" />}
-                </div>
-              </button>
+                  className="w-full justify-between"
+                />
+              </div>
             </div>
 
             {/* Sound & Vibrate + Test Button Action Row */}
@@ -669,20 +668,14 @@ export default function ScheduleNotificationModal({
                             </div>
                           </div>
 
-                          {/* Switch toggle */}
-                          <div
-                            className={cn(
-                              'w-10 h-5.5 rounded-full transition-colors relative cursor-pointer shrink-0',
-                              enabled ? 'bg-[#8a2a43]' : 'bg-stone-300 dark:bg-white/20'
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                'block w-4.5 h-4.5 rounded-full bg-white shadow-xs transform transition-transform duration-200 absolute top-0.5',
-                                enabled ? 'translate-x-5' : 'translate-x-0.5'
-                              )}
-                            />
-                          </div>
+                          {/* Liquid Glass Switch toggle */}
+                          <Switch
+                            size="sm"
+                            checked={enabled}
+                            onChange={() => handleItemToggle(c.id, c.courseName)}
+                            stopPropagation
+                            ariaLabel={`${c.courseName} bildirimlerini aç veya kapat`}
+                          />
                         </div>
                       );
                     })
@@ -732,20 +725,14 @@ export default function ScheduleNotificationModal({
                           </div>
                         </div>
 
-                        {/* Switch toggle */}
-                        <div
-                          className={cn(
-                            'w-10 h-5.5 rounded-full transition-colors relative cursor-pointer shrink-0',
-                            enabled ? 'bg-[#8a2a43]' : 'bg-stone-300 dark:bg-white/20'
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'block w-4.5 h-4.5 rounded-full bg-white shadow-xs transform transition-transform duration-200 absolute top-0.5',
-                              enabled ? 'translate-x-5' : 'translate-x-0.5'
-                            )}
-                          />
-                        </div>
+                        {/* Liquid Glass Switch toggle */}
+                        <Switch
+                          size="sm"
+                          checked={enabled}
+                          onChange={() => handleItemToggle(e.id, e.courseName)}
+                          stopPropagation
+                          ariaLabel={`${e.courseName} sınav bildirimlerini aç veya kapat`}
+                        />
                       </div>
                     );
                   })
@@ -796,19 +783,13 @@ export default function ScheduleNotificationModal({
                           </div>
                         </div>
 
-                        <div
-                          className={cn(
-                            'w-10 h-5.5 rounded-full transition-colors relative cursor-pointer shrink-0',
-                            enabled ? 'bg-[#8a2a43]' : 'bg-stone-300 dark:bg-white/20'
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'block w-4.5 h-4.5 rounded-full bg-white shadow-xs transform transition-transform duration-200 absolute top-0.5',
-                              enabled ? 'translate-x-5' : 'translate-x-0.5'
-                            )}
-                          />
-                        </div>
+                        <Switch
+                          size="sm"
+                          checked={enabled}
+                          onChange={() => handleAssignmentReminderToggle(a)}
+                          stopPropagation
+                          ariaLabel={`${a.title} hatırlatıcısını aç veya kapat`}
+                        />
                       </div>
                     );
                   })

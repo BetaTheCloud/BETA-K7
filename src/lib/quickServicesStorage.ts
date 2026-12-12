@@ -18,7 +18,8 @@ export type QuickServiceId =
   | 'transport'
   | 'hotel'
   | 'calendar'
-  | 'phonebook';
+  | 'phonebook'
+  | 'academy';
 
 export interface QuickServiceConfig {
   id: QuickServiceId;
@@ -153,6 +154,16 @@ export const DEFAULT_QUICK_SERVICES: QuickServiceConfig[] = [
     colorName: 'amber',
     visible: false,
     order: 11
+  },
+  {
+    id: 'academy',
+    title: 'Akademi',
+    subtitle: 'Akademisyen',
+    iconName: 'School',
+    to: '/academy',
+    colorName: 'teal',
+    visible: true,
+    order: 12
   }
 ];
 

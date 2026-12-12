@@ -11,12 +11,14 @@ interface CampusOverviewTabProps {
   services?: CampusServiceConfig[];
   onSelectTab: (tab: CampusTabKey) => void;
   onNavigateSchedule: () => void;
+  onNavigateRoute?: (path: string) => void;
 }
 
 export default function CampusOverviewTab({
   services = DEFAULT_CAMPUS_SERVICES,
   onSelectTab,
   onNavigateSchedule,
+  onNavigateRoute,
 }: CampusOverviewTabProps) {
   const visibleServices = services.filter((s) => s.visible);
 
@@ -33,6 +35,8 @@ export default function CampusOverviewTab({
           const handleClick = () => {
             if (service.tabKey) {
               onSelectTab(service.tabKey);
+            } else if (service.route && onNavigateRoute) {
+              onNavigateRoute(service.route);
             } else {
               onNavigateSchedule();
             }

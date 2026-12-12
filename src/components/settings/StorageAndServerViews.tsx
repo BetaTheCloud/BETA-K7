@@ -27,6 +27,7 @@ import {
   Trash2,
   Upload,
 } from '../icons/AdaptiveIcon';
+import { Checkbox } from '../liquid-glass/controls/Checkbox';
 import {
   StorageQuotaInfo,
   forceSyncAllToIndexedDb,
@@ -389,41 +390,25 @@ export function StorageView({
 
               {/* Selective Category Toggles */}
               <div className="space-y-2 pt-1">
-                <label className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-stone-100/80 dark:hover:bg-white/[0.04] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={restoreAcademic}
-                    disabled={!parsedBackup.hasAcademicData}
-                    onChange={(e) => setRestoreAcademic(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 accent-[var(--brand-active-bg)] rounded cursor-pointer"
-                  />
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-stone-900 dark:text-white">
-                      Ders Programı, Sınavlar ve Notlar
-                    </div>
-                    <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                      Dersler, sınavlar, notlar, ödevler, devamsızlık ve AGNO kayıtları
-                    </div>
-                  </div>
-                </label>
+                <Checkbox
+                  checked={restoreAcademic}
+                  disabled={!parsedBackup.hasAcademicData}
+                  onChange={setRestoreAcademic}
+                  label="Ders Programı, Sınavlar ve Notlar"
+                  description="Dersler, sınavlar, notlar, ödevler, devamsızlık ve AGNO kayıtları"
+                  labelClassName="text-xs text-stone-900 dark:text-white"
+                  className="w-full p-2.5 rounded-xl hover:bg-stone-100/80 dark:hover:bg-white/[0.04]"
+                />
 
-                <label className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-stone-100/80 dark:hover:bg-white/[0.04] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={restoreSettings}
-                    disabled={!parsedBackup.hasSettingsData}
-                    onChange={(e) => setRestoreSettings(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 accent-[var(--brand-active-bg)] rounded cursor-pointer"
-                  />
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-stone-900 dark:text-white">
-                      Uygulama Ayarları ve Görünüm
-                    </div>
-                    <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                      Tema, renk paleti, yazı tipi, ikon paketi, ana sayfa düzeni ve bildirimler
-                    </div>
-                  </div>
-                </label>
+                <Checkbox
+                  checked={restoreSettings}
+                  disabled={!parsedBackup.hasSettingsData}
+                  onChange={setRestoreSettings}
+                  label="Uygulama Ayarları ve Görünüm"
+                  description="Tema, renk paleti, yazı tipi, ikon paketi, ana sayfa düzeni ve bildirimler"
+                  labelClassName="text-xs text-stone-900 dark:text-white"
+                  className="w-full p-2.5 rounded-xl hover:bg-stone-100/80 dark:hover:bg-white/[0.04]"
+                />
               </div>
 
               <p className="text-[11px] text-amber-700 dark:text-amber-300/90 leading-snug">

@@ -25,14 +25,13 @@ import {
   ChevronUp,
   FileCheck,
   Layers,
-  CheckSquare,
-  Square,
   Eye,
   CheckCircle2,
   FileSpreadsheet,
   ExternalLink,
   X
 } from '../icons/AdaptiveIcon';
+import { Checkbox } from '../liquid-glass/controls/Checkbox';
 import { CourseItem, CourseNoteItem } from '../../types/schedule';
 import {
   deleteCourseNote,
@@ -783,18 +782,14 @@ export default function CourseNotesView({
         /* STREAM VIEW: All Notes with Checkbox Multi-Selection */
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1 text-xs text-stone-500 dark:text-stone-400">
-            <button
-              type="button"
-              onClick={handleSelectAllInView}
-              className="flex items-center gap-1.5 font-bold hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
-            >
-              {selectedNoteIds.size === filteredNotes.length && filteredNotes.length > 0 ? (
-                <CheckSquare className="w-4 h-4 text-[#8a2a43]" />
-              ) : (
-                <Square className="w-4 h-4 text-stone-400" />
-              )}
-              <span>Tümünü Seç / Seçimi Kaldır ({filteredNotes.length})</span>
-            </button>
+            <Checkbox
+              size="sm"
+              checked={selectedNoteIds.size === filteredNotes.length && filteredNotes.length > 0}
+              indeterminate={selectedNoteIds.size > 0 && selectedNoteIds.size < filteredNotes.length}
+              onChange={() => handleSelectAllInView()}
+              label={`Tümünü Seç / Seçimi Kaldır (${filteredNotes.length})`}
+              labelClassName="text-xs font-bold text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
+            />
             <span>{selectedNoteIds.size} not seçili</span>
           </div>
 
@@ -812,18 +807,13 @@ export default function CourseNotesView({
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => toggleNoteSelection(note.id)}
-                          className="text-stone-400 hover:text-[#8a2a43] transition-colors"
-                        >
-                          {isSelected ? (
-                            <CheckSquare className="w-5 h-5 text-[#8a2a43]" />
-                          ) : (
-                            <Square className="w-5 h-5" />
-                          )}
-                        </button>
+                      <div className="flex items-center gap-2.5">
+                        <Checkbox
+                          size="md"
+                          checked={isSelected}
+                          onChange={() => toggleNoteSelection(note.id)}
+                          ariaLabel={`${note.title || note.courseCode || 'Ders'} notunu seç`}
+                        />
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#ff577f]">
