@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -72,8 +72,20 @@ export default function OutcomeMatrixTab({ initialCourseId }: OutcomeMatrixTabPr
     };
   }, []);
 
+  const appliedInitialCourseRef = useRef<string | null>(
+    initialCourseId && courses.some((c) => c.id === initialCourseId) ? initialCourseId : null
+  );
+
   useEffect(() => {
-    if (initialCourseId && courses.some((c) => c.id === initialCourseId)) {
+    if (!initialCourseId) {
+      appliedInitialCourseRef.current = null;
+      return;
+    }
+    if (
+      appliedInitialCourseRef.current !== initialCourseId &&
+      courses.some((c) => c.id === initialCourseId)
+    ) {
+      appliedInitialCourseRef.current = initialCourseId;
       setSelectedCourseId(initialCourseId);
     }
   }, [initialCourseId, courses]);

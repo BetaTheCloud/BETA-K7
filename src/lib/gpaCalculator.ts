@@ -6,7 +6,7 @@
  */
 
 import { GpaCourseItem, LetterGradeScale, CourseItem } from '../types/schedule';
-import { idbPutMany, idbGetAll } from './indexedDbStorage';
+import { idbClearStore, idbPutMany, idbGetAll } from './indexedDbStorage';
 
 export const GPA_CHANGED_EVENT = 'k7_gpa_changed';
 const GPA_STORAGE_KEY = 'k7_gpa_courses_v1';
@@ -168,6 +168,15 @@ export function calculateCumulativeGpa(
 /**
  * Retrieves stored GPA course items from cache.
  */
+export function hasStoredGpaCourses(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(GPA_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function getStoredGpaCourses(): GpaCourseItem[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -187,7 +196,9 @@ export function saveStoredGpaCourses(courses: GpaCourseItem[]): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(GPA_STORAGE_KEY, JSON.stringify(courses));
-    idbPutMany('gpa_courses', courses);
+    idbClearStore('gpa_courses')
+      .then(() => (courses.length > 0 ? idbPutMany('gpa_courses', courses) : undefined))
+      .catch(() => {});
     window.dispatchEvent(new CustomEvent(GPA_CHANGED_EVENT));
   } catch (err) {
     console.error('Gpa verileri kaydedilemedi:', err);

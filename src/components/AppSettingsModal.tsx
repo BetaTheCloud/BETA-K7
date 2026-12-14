@@ -53,6 +53,7 @@ import {
 import { ICON_PACKS, useIconPack } from '../lib/iconPackStorage';
 import { getMealNotificationConfig } from '../lib/mealNotificationService';
 import { getNotificationConfig } from '../lib/scheduleNotificationService';
+import { getLibraryNotificationConfig } from '../lib/libraryLoanStorage';
 import { useTheme } from '../hooks/useTheme';
 import { AboutContent } from './AboutModal';
 import { useModalScrollLock } from '../lib/scrollLock';
@@ -276,12 +277,14 @@ export default function AppSettingsModal({
     void notifTick;
     const meal = getMealNotificationConfig();
     const sched = getNotificationConfig();
+    const lib = getLibraryNotificationConfig();
     const parts: string[] = [];
     if (meal.enabled) parts.push(`Yemek ${meal.primaryTime}`);
     if (sched.enabled) {
       const mins = sched.notifyAt10Min ? '10 dk' : sched.notifyAt5Min ? '5 dk' : 'Açık';
       parts.push(`Ders ${mins}`);
     }
+    if (lib.enabled) parts.push(`Kütüphane ${lib.reminderTime}`);
     return parts.length > 0 ? parts.join(' · ') : 'Tüm bildirimler kapalı';
   }, [notifTick]);
 

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import AdaptiveIcon, {
@@ -8,6 +9,7 @@ import AdaptiveIcon, {
   LayoutGrid,
   School,
   User,
+  X,
 } from '../components/icons/AdaptiveIcon';
 import LoadingState from '../components/LoadingState';
 import {
@@ -263,13 +265,26 @@ export default function AcademyPage() {
     readHubSummaryMetrics(getAcademicProfile())
   );
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  const switcherRef = useRef<HTMLDivElement | null>(null);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px)').matches : false
+  );
+  const switcherTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const switcherMenuRef = useRef<HTMLDivElement | null>(null);
   const courseParam = searchParams.get('course');
 
   useEffect(() => {
     setActiveTab(parseTabParam(searchParams.get('tab')));
     setSwitcherOpen(false);
   }, [searchParams]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const handleChange = (e: MediaQueryListEvent) => setIsMobileViewport(e.matches);
+    setIsMobileViewport(mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
 
   useEffect(() => {
     const sync = () => {
@@ -288,7 +303,10 @@ export default function AcademyPage() {
   useEffect(() => {
     if (!switcherOpen) return;
     const handlePointerDown = (e: MouseEvent) => {
-      if (switcherRef.current && !switcherRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const insideTrigger = switcherTriggerRef.current?.contains(target);
+      const insideMenu = switcherMenuRef.current?.contains(target);
+      if (!insideTrigger && !insideMenu) {
         setSwitcherOpen(false);
       }
     };
@@ -302,6 +320,15 @@ export default function AcademyPage() {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [switcherOpen]);
+
+  useEffect(() => {
+    if (!switcherOpen || !isMobileViewport) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [switcherOpen, isMobileViewport]);
 
   const handleSelectTab = (tab: AcademyTabKey, courseIdOverride?: string) => {
     setActiveTab(tab);
@@ -533,8 +560,8 @@ export default function AcademyPage() {
       className="space-y-5 max-w-6xl mx-auto pb-10"
     >
       {/* Compact Workspace Navigation Bar */}
-      <div className="rounded-2xl bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div className="relative z-20 rounded-2xl bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2.5 sm:gap-3 flex-wrap">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={handleReturnToHub}
@@ -561,49 +588,143 @@ export default function AcademyPage() {
           </div>
         </div>
 
-        {/* All-in-one Quick Module Switcher (Zero horizontal scroll!) */}
-        <div ref={switcherRef} className="relative shrink-0">
-          <button
-            type="button"
-            onClick={() => setSwitcherOpen((open) => !open)}
-            aria-expanded={switcherOpen}
-            aria-haspopup="menu"
+        {/* All-in-one Quick Module Switcher Trigger */}
+        <button
+          ref={switcherTriggerRef}
+          type="button"
+          onClick={() => setSwitcherOpen((open) => !open)}
+          aria-expanded={switcherOpen}
+          aria-haspopup="menu"
+          className={cn(
+            'inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+            switcherOpen
+              ? 'bg-[var(--brand-active-bg)] text-[var(--brand-active-text)] border-transparent'
+              : 'bg-white dark:bg-[#1d3540] text-stone-700 dark:text-white/85 border-[#e6e2d6] dark:border-white/15 hover:border-[var(--brand-fg)]/50'
+          )}
+        >
+          <LayoutGrid className="w-3.5 h-3.5" />
+          <span>Araç Değiştir</span>
+          <ChevronDown
             className={cn(
-              'inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-              switcherOpen
-                ? 'bg-[var(--brand-active-bg)] text-[var(--brand-active-text)] border-transparent'
-                : 'bg-white dark:bg-[#1d3540] text-stone-700 dark:text-white/85 border-[#e6e2d6] dark:border-white/15 hover:border-[var(--brand-fg)]/50'
+              'w-3.5 h-3.5 transition-transform duration-150',
+              switcherOpen && 'rotate-180'
             )}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-            <span>Araç Değiştir</span>
-            <ChevronDown
-              className={cn(
-                'w-3.5 h-3.5 transition-transform duration-150',
-                switcherOpen && 'rotate-180'
-              )}
-            />
-          </button>
+          />
+        </button>
 
-          {switcherOpen && (
+        {/* Desktop & Tablet Dropdown — anchored to full navigation bar width so it never overflows */}
+        {switcherOpen && !isMobileViewport && (
+          <div
+            ref={switcherMenuRef}
+            role="menu"
+            className="absolute right-0 top-full mt-2 w-[min(100%,540px)] max-h-[min(70dvh,calc(100dvh-11rem))] flex flex-col rounded-2xl bg-[#fcfbf9] dark:bg-[#1d3540] border border-[#e6e2d6] dark:border-white/15 shadow-xl p-3.5 z-50 gap-3"
+          >
+            <div className="flex items-center justify-between px-1 pb-2 border-b border-[#e6e2d6] dark:border-white/10 shrink-0">
+              <span className="text-xs font-bold text-stone-800 dark:text-white">
+                Tüm Akademi Modülleri
+              </span>
+              <button
+                type="button"
+                onClick={handleReturnToHub}
+                className="text-xs font-semibold text-[var(--brand-fg)] hover:underline cursor-pointer"
+              >
+                Ana Dizin
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-0.5">
+              {MODULE_GROUPS.map((group) => {
+                const groupItems = ACADEMY_MODULES.filter((m) => m.group === group.id);
+                return (
+                  <div key={group.id} className="space-y-1.5">
+                    <p className="text-[11px] font-semibold text-stone-400 dark:text-white/45 px-1">
+                      {group.title}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {groupItems.map((mod) => {
+                        const isCurrent = mod.key === activeTab;
+                        return (
+                          <button
+                            key={mod.key}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleSelectTab(mod.key)}
+                            className={cn(
+                              'flex items-center gap-2.5 p-2.5 rounded-xl text-left transition-colors cursor-pointer border',
+                              isCurrent
+                                ? 'bg-[var(--brand-soft-bg)] border-[var(--brand-soft-border)] text-[var(--brand-fg)]'
+                                : 'bg-white dark:bg-[#264653] border-[#e6e2d6]/80 dark:border-white/10 text-stone-800 dark:text-white/90 hover:border-[var(--brand-fg)]/45'
+                            )}
+                          >
+                            <div
+                              className={cn(
+                                'w-8 h-8 rounded-lg flex items-center justify-center shrink-0',
+                                mod.iconBgClass
+                              )}
+                            >
+                              <AdaptiveIcon
+                                name={mod.iconName}
+                                className="w-4 h-4"
+                                strokeWidth={1.85}
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold truncate">{mod.label}</p>
+                              <p className="text-[11px] text-stone-500 dark:text-white/55 truncate tabular-nums">
+                                {getModuleMetaLine(mod.key)}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Mobile Bottom Sheet Portal — stays strictly inside viewport on all small screens */}
+      {switcherOpen &&
+        isMobileViewport &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70] flex items-end justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-black/45 backdrop-blur-[2px]"
+            onClick={() => setSwitcherOpen(false)}
+          >
             <div
+              ref={switcherMenuRef}
               role="menu"
-              className="absolute right-0 mt-2 w-[min(92vw,540px)] rounded-2xl bg-[#fcfbf9] dark:bg-[#1d3540] border border-[#e6e2d6] dark:border-white/15 shadow-xl p-3.5 z-50 space-y-3"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[540px] max-h-[82dvh] flex flex-col rounded-2xl bg-[#fcfbf9] dark:bg-[#1d3540] border border-[#e6e2d6] dark:border-white/15 shadow-2xl p-3.5 gap-3"
             >
-              <div className="flex items-center justify-between px-1 pb-2 border-b border-[#e6e2d6] dark:border-white/10">
-                <span className="text-xs font-bold text-stone-800 dark:text-white">
+              <div className="flex items-center justify-between gap-2 px-1 pb-2.5 border-b border-[#e6e2d6] dark:border-white/10 shrink-0">
+                <span className="text-sm font-display font-bold text-stone-800 dark:text-white">
                   Tüm Akademi Modülleri
                 </span>
-                <button
-                  type="button"
-                  onClick={handleReturnToHub}
-                  className="text-xs font-semibold text-[var(--brand-fg)] hover:underline cursor-pointer"
-                >
-                  Ana Dizin
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleReturnToHub}
+                    className="text-xs font-semibold text-[var(--brand-fg)] hover:underline cursor-pointer px-1.5 py-1"
+                  >
+                    Ana Dizin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSwitcherOpen(false)}
+                    aria-label="Menüyü kapat"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-white/80 hover:bg-stone-200 dark:hover:bg-white/15 transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
-              <div className="space-y-3 max-h-[70vh] overflow-y-auto pr-0.5">
+              <div className="flex-1 min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-0.5">
                 {MODULE_GROUPS.map((group) => {
                   const groupItems = ACADEMY_MODULES.filter((m) => m.group === group.id);
                   return (
@@ -611,7 +732,7 @@ export default function AcademyPage() {
                       <p className="text-[11px] font-semibold text-stone-400 dark:text-white/45 px-1">
                         {group.title}
                       </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <div className="grid grid-cols-1 gap-1.5">
                         {groupItems.map((mod) => {
                           const isCurrent = mod.key === activeTab;
                           return (
@@ -654,9 +775,9 @@ export default function AcademyPage() {
                 })}
               </div>
             </div>
-          )}
-        </div>
-      </div>
+          </div>,
+          document.body
+        )}
 
       {/* Active Tool Workspace */}
       <Suspense fallback={<LoadingState message="Araç hazırlanıyor..." minHeight="min-h-[240px]" />}>

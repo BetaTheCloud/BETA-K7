@@ -23,7 +23,7 @@ export const PROTECTED_PREFERENCE_KEYS = [
   'k7_app_font_theme',
   'k7_selected_icon_pack',
   'k7_home_widgets_v5',
-  'k7_quick_services_v4',
+  'k7_quick_services_v5',
   'k7_bottom_nav_v1',
   'k7_campus_services_v1',
   'k7_pinned_unit',
@@ -31,6 +31,7 @@ export const PROTECTED_PREFERENCE_KEYS = [
   'k7_calendar_source_url',
   'k7_schedule_notification_config_v1',
   'k7_meal_notification_config_v1',
+  'k7_library_loan_notif_config_v1',
 ] as const;
 
 const PROTECTED_KEY_SET = new Set<string>(PROTECTED_PREFERENCE_KEYS);

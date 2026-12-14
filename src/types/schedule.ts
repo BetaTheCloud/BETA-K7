@@ -26,8 +26,8 @@ export type ExamType =
 
 export interface CourseItem {
   id: string;
-  grade: number; // 1, 2, 3, 4 or 0 (Ortak/Genel)
-  gradeLabel: string; // e.g. "1. Sınıf", "2. Sınıf"
+  grade: number; // 1..6 (Sınıf), 7 (Hazırlık), 8 (Lisansüstü) or 0 (Ortak/Genel)
+  gradeLabel: string; // e.g. "Hazırlık Sınıfı", "1. Sınıf", "5. Sınıf", "Lisansüstü"
   department?: string; // e.g. "Bilgisayar Müh.", "İnşaat Müh.", "İlahiyat", "İİBF"
   category?: string; // e.g. "Zorunlu", "Seçmeli", "Ortak"
   day: DayOfWeek;
@@ -47,7 +47,7 @@ export interface CourseItem {
 
 export interface ExamItem {
   id: string;
-  grade: number; // 1, 2, 3, 4 or 0
+  grade: number; // 1..6 (Sınıf), 7 (Hazırlık), 8 (Lisansüstü) or 0 (Ortak/Genel)
   gradeLabel: string;
   department?: string;
   category?: string;
@@ -153,7 +153,7 @@ export interface AssignmentItem {
   courseId?: string;
   courseCode: string;
   courseName: string;
-  grade: number; // 1..4 or 0 (Genel / Ortak)
+  grade: number; // 1..6 (Sınıf), 7 (Hazırlık), 8 (Lisansüstü) or 0 (Genel / Ortak)
   gradeLabel: string;
   title: string;
   category: AssignmentCategory;

@@ -42,7 +42,10 @@ export interface BolognaCoursePdfOptions {
   fontThemeId?: FontThemeId;
 }
 
-function getSemesterPdfTitle(semester: number): {
+function getSemesterPdfTitle(
+  semester: number,
+  degreeName?: string
+): {
   title: string;
   classText: string;
   termText: string;
@@ -54,8 +57,23 @@ function getSemesterPdfTitle(semester: number): {
       termText: 'Yabancı Dil Eğitimi'
     };
   }
-  const grade = Math.ceil(semester / 2);
   const termText = semester % 2 === 1 ? 'Güz Dönemi' : 'Bahar Dönemi';
+  const normalizedDegree = (degreeName || '').toLocaleLowerCase('tr');
+  if (normalizedDegree.includes('doktora')) {
+    return {
+      title: `${semester}. Yarıyıl (Doktora - ${termText})`,
+      classText: 'Doktora',
+      termText
+    };
+  }
+  if (normalizedDegree.includes('yüksek lisans') || normalizedDegree.includes('yuksek lisans')) {
+    return {
+      title: `${semester}. Yarıyıl (Yüksek Lisans - ${termText})`,
+      classText: 'Yüksek Lisans',
+      termText
+    };
+  }
+  const grade = Math.ceil(semester / 2);
   return {
     title: `${semester}. Yarıyıl (${grade}. Sınıf - ${termText})`,
     classText: `${grade}. Sınıf`,
@@ -277,7 +295,7 @@ export function buildBolognaCurriculumPdfDoc(
     const semCourses = courses.filter((c) => c.semester === sem);
     if (semCourses.length === 0) continue;
 
-    const semInfo = getSemesterPdfTitle(sem);
+    const semInfo = getSemesterPdfTitle(sem, degreeName);
     const semEcts = semCourses.reduce((sum, c) => sum + (Number(c.ects) || 0), 0);
 
     // Ensure banner + column header + at least 1 row stay together
@@ -419,7 +437,7 @@ export function buildBolognaCoursePdfDoc(
     month: 'long',
     year: 'numeric'
   });
-  const semInfo = getSemesterPdfTitle(course.semester);
+  const semInfo = getSemesterPdfTitle(course.semester, degreeName);
   const resolvedSemesterTitle = semesterTitle || semInfo.title;
 
   const drawPageHeader = (isFirstPage: boolean) => {

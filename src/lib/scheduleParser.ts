@@ -4,6 +4,12 @@
  */
 
 import { CourseItem, ExamItem, ParsedDocumentResult, DetectedGradeSummary, DayOfWeek, ExamType } from '../types/schedule';
+import {
+  GRADUATE_GRADE,
+  HAZIRLIK_GRADE,
+  SCHEDULE_FORM_GRADE_OPTIONS,
+  getScheduleGradeLabel,
+} from './scheduleGrades';
 
 const PALETTE = [
   '#0284c7', // Sky
@@ -89,29 +95,35 @@ export function detectGradeFromText(text: string): number {
   if (/^[Ⅲⅲ]\.?$/.test(raw)) return 3;
   if (/^[Ⅳⅳ]\.?$/.test(raw)) return 4;
 
-  // Exact single digit in a grade cell ("1", "2", "3", "4", "1.", "2.", etc.)
-  if (/^[1-4]\.?$/.test(raw)) return parseInt(raw, 10);
+  // Exact single digit in a grade cell ("1", "2", "3", "4", "5", "6", "1.", etc.)
+  if (/^[1-6]\.?$/.test(raw)) return parseInt(raw, 10);
 
-  // Standalone ASCII Roman numerals: "I", "II", "III", "IV", "I.", "II.", "III.", "IV."
+  // Standalone ASCII Roman numerals: "I", "II", "III", "IV", "V", "VI"
   if (/^(?:I|i)\.?$/.test(raw)) return 1;
   if (/^(?:II|ii)\.?$/.test(raw)) return 2;
   if (/^(?:III|iii)\.?$/.test(raw)) return 3;
   if (/^(?:IV|iv)\.?$/.test(raw)) return 4;
+  if (/^(?:V|v)\.?$/.test(raw)) return 5;
+  if (/^(?:VI|vi)\.?$/.test(raw)) return 6;
 
   // Standalone or bounded Unicode Roman numeral anywhere: e.g. "sadece Ⅰ", "Grup Ⅱ", "Dersler (Ⅲ)"
-  const unicodeBounded = raw.match(/(?:^|\b|\s|[(\[\-–—])([ⅠⅡⅢⅣⅰⅱⅲⅳ])\.?(?:$|\b|\s|[)\]\-–.:])/);
+  const unicodeBounded = raw.match(/(?:^|\b|\s|[(\[\-–—])([ⅠⅡⅢⅣⅤⅥⅰⅱⅲⅳⅴⅵ])\.?(?:$|\b|\s|[)\]\-–.:])/);
   if (unicodeBounded) {
     const ch = unicodeBounded[1];
     if (ch === 'Ⅰ' || ch === 'ⅰ') return 1;
     if (ch === 'Ⅱ' || ch === 'ⅱ') return 2;
     if (ch === 'Ⅲ' || ch === 'ⅲ') return 3;
     if (ch === 'Ⅳ' || ch === 'ⅳ') return 4;
+    if (ch === 'Ⅴ' || ch === 'ⅴ') return 5;
+    if (ch === 'Ⅵ' || ch === 'ⅵ') return 6;
   }
 
-  // Parenthesized: "(1)", "(2)", "(3)", "(4)", "(I)", "(II)", "(III)", "(IV)", "(Ⅰ)", "(Ⅱ)", "(Ⅲ)", "(Ⅳ)"
-  const parenMatch = raw.match(/^\s*\(\s*([1-4]|IV|III|II|I|iv|iii|ii|i|[ⅠⅡⅢⅣⅰⅱⅲⅳ])\s*\.?\s*\)\s*$/i);
+  // Parenthesized: "(1)".."(6)", "(I)".."(VI)"
+  const parenMatch = raw.match(/^\s*\(\s*([1-6]|VI|V|IV|III|II|I|vi|v|iv|iii|ii|i|[ⅠⅡⅢⅣⅤⅥⅰⅱⅲⅳⅴⅵ])\s*\.?\s*\)\s*$/i);
   if (parenMatch) {
     const p = parenMatch[1];
+    if (p === '6' || /^vi$/i.test(p) || p === 'Ⅵ' || p === 'ⅵ') return 6;
+    if (p === '5' || /^v$/i.test(p) || p === 'Ⅴ' || p === 'ⅴ') return 5;
     if (p === '4' || /^iv$/i.test(p) || p === 'Ⅳ' || p === 'ⅳ') return 4;
     if (p === '3' || /^iii$/i.test(p) || p === 'Ⅲ' || p === 'ⅲ') return 3;
     if (p === '2' || /^ii$/i.test(p) || p === 'Ⅱ' || p === 'ⅱ') return 2;
@@ -124,6 +136,8 @@ export function detectGradeFromText(text: string): number {
     .replace(/[Ⅱⅱ]/g, ' 2 ')
     .replace(/[Ⅲⅲ]/g, ' 3 ')
     .replace(/[Ⅳⅳ]/g, ' 4 ')
+    .replace(/[Ⅴⅴ]/g, ' 5 ')
+    .replace(/[Ⅵⅵ]/g, ' 6 ')
     .replace(/\s+/g, ' ');
 
   // Standardize Turkish lowercasing for search
@@ -133,55 +147,69 @@ export function detectGradeFromText(text: string): number {
     .replace(/I/g, 'i')
     .replace(/ı/g, 'i');
 
-  // Word-based numbers: "birinci sinif", "ikinci sinif", etc.
+  // Hazırlık / Lisansüstü explicit markers
+  if (/\bhazirlik(?:\s*sinifi|\s*programi)?\b/i.test(lower)) return HAZIRLIK_GRADE;
+  if (/\b(?:lisans[üu]st[üu]|y[üu]ksek\s*lisans|doktora)\b/i.test(lower)) return GRADUATE_GRADE;
+
+  // Word-based numbers: "birinci sinif" .. "altinci sinif"
+  if (/altinci\s*s[ıi]n[ıi]f(?:lar)?/i.test(lower)) return 6;
+  if (/be[şs]inci\s*s[ıi]n[ıi]f(?:lar)?/i.test(lower)) return 5;
   if (/d[öo]rd[üu]nc[üu]\s*s[ıi]n[ıi]f(?:lar)?/i.test(lower)) return 4;
   if (/[üu][çc][üu]nc[üu]\s*s[ıi]n[ıi]f(?:lar)?/i.test(lower)) return 3;
   if (/ikinci\s*s[ıi]n[ıi]f(?:lar)?/i.test(lower)) return 2;
   if (/birinci\s*s[ıi]n[ıi]f(?:lar)?/i.test(lower)) return 1;
 
-  // Roman numerals / digits followed by sınıf/snf (supports plural sınıflar): "IV. Sınıf", "III. Sınıflar", "1.Sınıflar"
+  // Roman numerals / digits followed by sınıf/snf (supports plural sınıflar)
+  if (/(?:^|\b|\s)(?:vi|6)\s*\.?\s*s[ıi]n[ıi]f(?:lar)?/i.test(lower)) return 6;
+  if (/(?:^|\b|\s)(?:v|5)\s*\.?\s*s[ıi]n[ıi]f(?:lar)?/i.test(lower)) return 5;
   if (/(?:^|\b|\s)(?:iv|4)\s*\.?\s*s[ıi]n[ıi]f(?:lar)?/i.test(lower)) return 4;
   if (/(?:^|\b|\s)(?:iii|3)\s*\.?\s*s[ıi]n[ıi]f(?:lar)?/i.test(lower)) return 3;
   if (/(?:^|\b|\s)(?:ii|2)\s*\.?\s*s[ıi]n[ıi]f(?:lar)?/i.test(lower)) return 2;
   if (/(?:^|\b|\s)(?:i|1)\s*\.?\s*s[ıi]n[ıi]f(?:lar)?/i.test(lower)) return 1;
 
-  // Sınıf label followed by Roman numeral or digit: "Sınıf: IV", "Sınıf: III", "Sınıflar: 2", "Sınıf 1", etc.
-  const sinifPostRoman = lower.match(/s[ıi]n[ıi]f(?:lar)?\s*[:=\-]?\s*(iv|iii|ii|i|[1-4])\b/i);
+  // Sınıf label followed by Roman numeral or digit
+  const sinifPostRoman = lower.match(/s[ıi]n[ıi]f(?:lar)?\s*[:=\-]?\s*(vi|v|iv|iii|ii|i|[1-6])\b/i);
   if (sinifPostRoman) {
     const val = sinifPostRoman[1];
+    if (val === '6' || val === 'vi') return 6;
+    if (val === '5' || val === 'v') return 5;
     if (val === '4' || val === 'iv') return 4;
     if (val === '3' || val === 'iii') return 3;
     if (val === '2' || val === 'ii') return 2;
     if (val === '1' || val === 'i') return 1;
   }
 
-  // Snf abbreviation: "1.snf", "2.snf", "I.snf", "IV.snf", etc.
-  const snfMatch = lower.match(/(iv|iii|ii|i|[1-4])\s*\.?\s*snf\b/i);
+  // Snf abbreviation: "1.snf" .. "6.snf"
+  const snfMatch = lower.match(/(vi|v|iv|iii|ii|i|[1-6])\s*\.?\s*snf\b/i);
   if (snfMatch) {
     const val = snfMatch[1];
+    if (val === '6' || val === 'vi') return 6;
+    if (val === '5' || val === 'v') return 5;
     if (val === '4' || val === 'iv') return 4;
     if (val === '3' || val === 'iii') return 3;
     if (val === '2' || val === 'ii') return 2;
     if (val === '1' || val === 'i') return 1;
   }
 
-  // Yarıyıl / Dönem detection (1-2. yarıyıl = 1. sınıf, 3-4 = 2. sınıf, 5-6 = 3. sınıf, 7-8 = 4. sınıf)
-  const semesterMatch = lower.match(/\b([1-8]|viii|vii|vi|v|iv|iii|ii|i)\s*\.?\s*(?:yariyil|yaryil|donem|dönem)\b/i);
+  // Yarıyıl / Dönem detection (1-12. yarıyıl -> 1-6. sınıf)
+  const semesterMatch = lower.match(/\b(1[0-2]|[1-9]|xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)\s*\.?\s*(?:yariyil|yaryil|donem|dönem)\b/i);
   if (semesterMatch) {
-    const romanMap: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8 };
+    const romanMap: Record<string, number> = {
+      i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12,
+    };
     const sStr = semesterMatch[1].toLowerCase();
     const sem = romanMap[sStr] || parseInt(sStr, 10);
-    if (!isNaN(sem) && sem >= 1 && sem <= 8) {
+    if (!isNaN(sem) && sem >= 1 && sem <= 12) {
       const g = Math.ceil(sem / 2);
-      if (g >= 1 && g <= 4) return g;
+      if (g >= 1 && g <= 6) return g;
     }
   }
 
-  // Generic digit before or after sınıf: "1. Sınıf", "Sınıf 1", etc.
-  const genDigit = lower.match(/([1-4])\s*\.?\s*s[ıi]n[ıi]f(?:lar)?/i) || lower.match(/s[ıi]n[ıi]f(?:lar)?\s*[:=\-]?\s*([1-4])/i);
+  // Generic digit before or after sınıf: "1. Sınıf", "Sınıf 5", etc.
+  const genDigit = lower.match(/([1-6])\s*\.?\s*s[ıi]n[ıi]f(?:lar)?/i) || lower.match(/s[ıi]n[ıi]f(?:lar)?\s*[:=\-]?\s*([1-6])/i);
   if (genDigit) {
     const g = parseInt(genDigit[1], 10);
-    if (g >= 1 && g <= 4) return g;
+    if (g >= 1 && g <= 6) return g;
   }
 
   return 0; // 0 means unassigned / general
@@ -281,16 +309,16 @@ function extractDate(text: string): string | null {
  * Summarize detected grades
  */
 export function buildGradeSummary(courses: CourseItem[], exams: ExamItem[]): DetectedGradeSummary[] {
-  const grades = [1, 2, 3, 4, 0];
   const summaries: DetectedGradeSummary[] = [];
 
-  grades.forEach((g) => {
+  SCHEDULE_FORM_GRADE_OPTIONS.forEach((opt) => {
+    const g = opt.value;
     const cCount = courses.filter((c) => c.grade === g).length;
     const eCount = exams.filter((e) => e.grade === g).length;
     if (cCount > 0 || eCount > 0) {
       summaries.push({
         grade: g,
-        label: g === 0 ? 'Ortak / Seçmeli' : `${g}. Sınıf`,
+        label: opt.label,
         courseCount: cCount,
         examCount: eCount,
       });
@@ -541,7 +569,7 @@ export function parseRawTextLines(
       exams.push({
         id: generateUniqueId('exam'),
         grade: finalGrade,
-        gradeLabel: finalGrade === 0 ? 'Genel' : `${finalGrade}. Sınıf`,
+        gradeLabel: getScheduleGradeLabel(finalGrade),
         examType,
         courseCode,
         courseName,
@@ -570,7 +598,7 @@ export function parseRawTextLines(
       courses.push({
         id: generateUniqueId('course'),
         grade: finalGrade,
-        gradeLabel: finalGrade === 0 ? 'Ortak / Seçmeli' : `${finalGrade}. Sınıf`,
+        gradeLabel: getScheduleGradeLabel(finalGrade),
         day: currentDay,
         startTime: timeRange.start,
         endTime: timeRange.end || '10:15',
@@ -627,7 +655,7 @@ export function extractCoursesFromCellText(
       coursesToReturn.push({
         id: generateUniqueId('course'),
         grade: cellGrade,
-        gradeLabel: cellGrade === 0 ? 'Ortak / Seçmeli' : `${cellGrade}. Sınıf`,
+        gradeLabel: getScheduleGradeLabel(cellGrade),
         day,
         startTime,
         endTime,

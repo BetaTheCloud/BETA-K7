@@ -15,6 +15,11 @@ import {
   setActiveGrade,
 } from '../../lib/scheduleStorage';
 import { useModalScrollLock } from '../../lib/scrollLock';
+import {
+  SCHEDULE_FORM_GRADE_OPTIONS,
+  getScheduleGradeLabel,
+  isValidSelectableGrade,
+} from '../../lib/scheduleGrades';
 import toast from 'react-hot-toast';
 
 export interface CourseFormQueueInfo {
@@ -169,7 +174,7 @@ export default function CourseFormModal({
         initialCourse?.id ||
         `course-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       grade,
-      gradeLabel: grade === 0 ? 'Ortak / Seçmeli' : `${grade}. Sınıf`,
+      gradeLabel: getScheduleGradeLabel(grade),
       department: department.trim(),
       category: category.trim() || 'Zorunlu',
       day,
@@ -196,7 +201,7 @@ export default function CourseFormModal({
     );
 
     upsertCourse(course);
-    if (switchActiveGradeOnSave) {
+    if (switchActiveGradeOnSave && isValidSelectableGrade(course.grade)) {
       setActiveGrade(course.grade);
     }
 
@@ -319,11 +324,11 @@ export default function CourseFormModal({
                   onChange={(e) => setGrade(Number(e.target.value))}
                   className={inputClass}
                 >
-                  <option value={1}>1. Sınıf</option>
-                  <option value={2}>2. Sınıf</option>
-                  <option value={3}>3. Sınıf</option>
-                  <option value={4}>4. Sınıf</option>
-                  <option value={0}>Ortak / Hazırlık</option>
+                  {SCHEDULE_FORM_GRADE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>

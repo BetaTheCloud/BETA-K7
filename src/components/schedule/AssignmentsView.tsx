@@ -29,6 +29,7 @@ import {
   getAssignmentDaysRemaining
 } from '../../lib/scheduleAssignmentsStorage';
 import { downloadFile } from '../../lib/scheduleParser';
+import { getScheduleGradeLabel, normalizeSelectableGrade } from '../../lib/scheduleGrades';
 import toast from 'react-hot-toast';
 
 interface AssignmentsViewProps {
@@ -292,7 +293,7 @@ export default function AssignmentsView({
                       : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
                   }`}
                 >
-                  {selectedGrade > 0 ? `${selectedGrade}. Sınıf` : '1. Sınıf'}
+                  {getScheduleGradeLabel(normalizeSelectableGrade(selectedGrade, 1), 'short')}
                 </button>
               </div>
             </div>

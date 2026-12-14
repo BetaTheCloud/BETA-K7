@@ -4,37 +4,27 @@
  * Kilis 7 Aralık Üniversitesi - K7AÜ Dijital Kampüs Tanıtım ve Karşılama Rehberi
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
-  Megaphone,
-  ChefHat,
-  CalendarClock,
-  GraduationCap,
-  Landmark,
-  Building2,
   ArrowRight,
-  CheckCircle2,
-  CalendarDays,
-  UserCheck,
-  Calculator,
-  CloudSun,
-  Palette,
-  MapPin,
-  Database,
   Download,
   ImageDown,
   Eye,
-  Share2
+  Share2,
 } from './icons/AdaptiveIcon';
 import toast from 'react-hot-toast';
 import K7Logo from './K7Logo';
-import dioramaPromoUrl from '../assets/images/k7au_diorama_promo_1796173622756.jpg';
+import { CAMPUS_DIORAMA_IMAGE_URL } from './weather/globe/campusGlobeTypes';
 import {
+  INFOGRAPHIC_ITEMS,
+  INFOGRAPHIC_THEMES,
+  type InfographicCategory,
+  type InfographicThemeId,
   downloadWelcomeInfographic,
-  generateWelcomeInfographicDataUrl
+  generateWelcomeInfographicDataUrl,
 } from '../lib/welcomeInfographicExport';
 
 import { ABOUT_STORAGE_KEY } from './AboutModal';
@@ -47,9 +37,18 @@ interface WelcomeGuideModalProps {
   onClose?: () => void;
 }
 
+const CATEGORY_TABS: Array<{ id: 'all' | InfographicCategory; label: string }> = [
+  { id: 'all', label: 'Tümü' },
+  { id: 'academic', label: 'Akademik' },
+  { id: 'faculty', label: 'Akademisyen' },
+  { id: 'campus', label: 'Kampüs Yaşamı' },
+  { id: 'tools', label: 'Kişiselleştirme' },
+];
+
 export default function WelcomeGuideModal({ forceOpen = false, onClose }: WelcomeGuideModalProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<'all' | 'academic' | 'campus' | 'tools'>('all');
+  const [activeCategory, setActiveCategory] = useState<'all' | InfographicCategory>('all');
+  const [infographicTheme, setInfographicTheme] = useState<InfographicThemeId>('forest');
   const [isExportingInfographic, setIsExportingInfographic] = useState(false);
   const [isPreparingPreview, setIsPreparingPreview] = useState(false);
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
@@ -58,14 +57,11 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
   useModalScrollLock(isOpen);
 
   useEffect(() => {
-    // If explicitly forced open via props
     if (forceOpen) {
       setIsOpen(true);
       return;
     }
 
-    // Check localStorage for first-time visit:
-    // Only auto-open if AboutModal has ALREADY been seen, but WelcomeGuide has not
     try {
       const aboutSeen = localStorage.getItem(ABOUT_STORAGE_KEY);
       const welcomeSeen = localStorage.getItem(WELCOME_STORAGE_KEY);
@@ -80,7 +76,6 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
     }
   }, [forceOpen]);
 
-  // Listen to custom event to reopen anytime
   useEffect(() => {
     const handleReopen = () => {
       setActiveCategory('all');
@@ -107,10 +102,10 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
     if (isExportingInfographic) return;
     setIsExportingInfographic(true);
     const toastId = toast.loading(
-      preferShare ? 'İnfografik paylaşım için hazırlanıyor...' : 'Tanıtım infografiği hazırlanıyor...'
+      preferShare ? 'İnfografik paylaşım için hazırlanıyor...' : 'Kurumsal infografik hazırlanıyor...'
     );
     try {
-      const res = await downloadWelcomeInfographic(preferShare);
+      const res = await downloadWelcomeInfographic(preferShare, infographicTheme);
       if (!res.success) {
         toast.error(res.error || 'İnfografik kaydedilemedi.', { id: toastId });
         return;
@@ -127,133 +122,36 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
     }
   };
 
-  const handleOpenPreview = async () => {
-    if (isPreparingPreview) return;
+  const renderPreviewForTheme = useCallback(async (themeId: InfographicThemeId) => {
     setIsPreparingPreview(true);
     try {
-      const dataUrl = await generateWelcomeInfographicDataUrl();
+      const dataUrl = await generateWelcomeInfographicDataUrl(themeId);
       setPreviewDataUrl(dataUrl);
     } catch {
       toast.error('İnfografik önizlemesi hazırlanamadı.');
     } finally {
       setIsPreparingPreview(false);
     }
+  }, []);
+
+  const handleOpenPreview = async () => {
+    if (isPreparingPreview) return;
+    await renderPreviewForTheme(infographicTheme);
   };
 
-  const featureCards = [
-    {
-      id: 'schedule',
-      category: 'academic',
-      title: 'Ders, Ödev, Sınav ve Notlar',
-      badge: 'Derslerim',
-      icon: CalendarDays,
-      iconBg: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/20',
-      description: 'Haftalık ders programınızı, ödev teslim tarihlerinizi, sınav takviminizi ve ders notlarınızı tek ekrandan yönetin. Programınızı görsel, PDF veya takvim dosyası olarak kaydedin.'
-    },
-    {
-      id: 'attendance',
-      category: 'academic',
-      title: 'Devamsızlık Takibi',
-      badge: 'Yoklama',
-      icon: UserCheck,
-      iconBg: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
-      description: 'Her ders için devamsızlık sınırınızı belirleyin ve haftalık katılım durumunuzu işaretleyin. Kalan hakkınızı ve risk durumunuzu ana sayfadaki Günün Programı kartından anında izleyin.'
-    },
-    {
-      id: 'gpa',
-      category: 'academic',
-      title: 'Not ve GNO Hesaplama',
-      badge: 'Ortalamam',
-      icon: Calculator,
-      iconBg: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/20',
-      description: 'Güncel harf notu sistemine göre vize notunuzu girip finalde kaç almanız gerektiğini hesaplayın. Derslerinizi programdan aktararak dönemlik ve genel ortalamanızı anlık görün.'
-    },
-    {
-      id: 'announcements',
-      category: 'academic',
-      title: 'Duyuru ve Haber Akışı',
-      badge: 'Birim Bazlı',
-      icon: Megaphone,
-      iconBg: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/20',
-      description: 'Rektörlük, fakülte, enstitü ve meslek yüksekokulu duyuru ile haberlerini ayrı sekmelerde takip edin. Biriminizi sabitleyin; eklenen afiş, tablo ve PDF belgelerini doğrudan açın.'
-    },
-    {
-      id: 'calendar',
-      category: 'academic',
-      title: 'Akademik Takvim',
-      badge: 'Geri Sayım',
-      icon: CalendarClock,
-      iconBg: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/20',
-      description: 'Güz ve bahar dönemleri, kayıt haftaları, sınav tarihleri ve resmi tatilleri canlı geri sayımlarla izleyin. Dilerseniz kendi biriminize özel takvimi bağlayıp takviminize aktarın.'
-    },
-    {
-      id: 'bologna',
-      category: 'academic',
-      title: 'Bologna Bilgi Paketi',
-      badge: 'Müfredat',
-      icon: Landmark,
-      iconBg: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/20',
-      description: 'Ön lisans, lisans ve lisansüstü tüm bölümlerin dönemlik ders planlarına, AKTS kredilerine ve ders içeriklerine ulaşın. Dersleri tek dokunuşla Derslerim ve GNO ekranına aktarın.'
-    },
-    {
-      id: 'weather-diorama',
-      category: 'campus',
-      title: 'Canlı Kampüs Hava Dioramı',
-      badge: 'Hava Durumu',
-      icon: CloudSun,
-      iconBg: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/20',
-      description: 'Kampüsteki anlık hava durumunu, saatlik ve haftalık tahminleri etkileşimli kampüs dioramı üzerinde izleyin. Günün 24 saatlik ışık döngüsünü kaydırarak gün ve gece geçişlerini keşfedin.'
-    },
-    {
-      id: 'menu',
-      category: 'campus',
-      title: 'Yemekhane ve Kalori Takibi',
-      badge: 'Beslenme',
-      icon: ChefHat,
-      iconBg: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/20',
-      description: 'Günlük ve aylık yemek listelerini inceleyin; yediğiniz yemekleri işaretleyerek günlük kalori hedefinizi takip edin. Rezervasyon portalına ulaşın ve hafta içi öğün hatırlatıcısı alın.'
-    },
-    {
-      id: 'campus-map',
-      category: 'campus',
-      title: 'Yerleşke Haritası ve Rota',
-      badge: 'Harita',
-      icon: MapPin,
-      iconBg: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/20',
-      description: 'Fakülteleri, kütüphaneyi, yemekhaneyi, yurtları ve spor alanlarını sokak veya uydu görünümünde kolayca bulun. Konumunuza göre kampüs içi mesafeleri ve yol tarifini görüntüleyin.'
-    },
-    {
-      id: 'campus-services',
-      category: 'campus',
-      title: 'Tesisler, Ulaşım ve Rehber',
-      badge: 'Hizmetler',
-      icon: Building2,
-      iconBg: 'bg-stone-500/15 text-stone-700 dark:text-stone-300 border-stone-500/20',
-      description: 'Akademik ve idari personel rehberi, dahili telefon hatları, otobüs güzergâhları, kütüphane katalog araması, dilekçe formları, etkinlikler, spor tesisleri ve konukevi tek merkezde.'
-    },
-    {
-      id: 'appearance-layout',
-      category: 'tools',
-      title: 'Görünüm ve Menü Düzeni',
-      badge: 'Tasarım',
-      icon: Palette,
-      iconBg: 'bg-[#8a2a43]/15 text-[#8a2a43] dark:text-[#d46682] border-[#8a2a43]/20',
-      description: 'Farklı renk paletleri, açık veya koyu tema, yazı tipi ve ikon seçenekleriyle arayüzü zevkinize göre uyarlayın. Alt menüyü, Hızlı Servisleri ve ana sayfa kartlarını dilediğiniz gibi sıralayın.'
-    },
-    {
-      id: 'notifications-backup',
-      category: 'tools',
-      title: 'Hatırlatıcılar ve Yedekleme',
-      badge: 'Veri Güvenliği',
-      icon: Database,
-      iconBg: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/20',
-      description: 'Ders, sınav, ödev ve yemekhane hatırlatıcılarını tek ekrandan yönetin. Tüm kişisel verileriniz yalnızca kendi cihazınızda saklanır; dilediğiniz zaman yedek alıp geri yükleyebilirsiniz.'
+  const handleSwitchTheme = (nextTheme: InfographicThemeId) => {
+    setInfographicTheme(nextTheme);
+    if (previewDataUrl) {
+      void renderPreviewForTheme(nextTheme);
     }
-  ];
+  };
 
-  const filteredCards = activeCategory === 'all'
-    ? featureCards
-    : featureCards.filter((card) => card.category === activeCategory);
+  const filteredItems =
+    activeCategory === 'all'
+      ? INFOGRAPHIC_ITEMS
+      : INFOGRAPHIC_ITEMS.filter((item) => item.category === activeCategory);
+
+  const activeThemeSpec = INFOGRAPHIC_THEMES[infographicTheme];
 
   if (typeof document === 'undefined') return null;
 
@@ -266,7 +164,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
           aria-modal="true"
           aria-labelledby="welcome-modal-title"
         >
-          {/* Backdrop with balanced dimming */}
+          {/* Backdrop */}
           <motion.div
             key="welcome-backdrop"
             initial={{ opacity: 0 }}
@@ -278,7 +176,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
             aria-hidden="true"
           />
 
-          {/* Symmetrical Modal Card (Same dimensions as AboutModal) */}
+          {/* Main Guide Modal */}
           <motion.div
             key="welcome-modal-card"
             initial={{ opacity: 0, y: 16 }}
@@ -286,84 +184,66 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
             exit={{ opacity: 0, y: 10 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-lg max-h-[92vh] bg-[#fcfbf9] dark:bg-[#1f3844] border border-[#e6e2d6] dark:border-white/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col z-10 font-sans mx-auto modal-gpu-layer"
+            className="relative w-full max-w-2xl max-h-[92vh] bg-[#f6f2ea] dark:bg-[#172824] border border-[#d8cdba] dark:border-white/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col z-10 font-sans mx-auto modal-gpu-layer"
           >
-            {/* Header: Symmetrical, Harmonious & Centered */}
-            <div className="relative px-5 sm:px-7 pt-5 sm:pt-6 pb-4 sm:pb-5 bg-gradient-to-br from-[#363d50] to-[#8a2a43] text-white border-b border-white/10 shrink-0 text-center">
-              {/* Close Button Positioned in Symmetrical Header Corner */}
+            {/* Institutional Header */}
+            <div
+              className="relative px-5 sm:px-7 pt-5 sm:pt-6 pb-4 sm:pb-5 text-white border-b border-white/10 shrink-0 text-center transition-colors duration-200"
+              style={{
+                background:
+                  infographicTheme === 'forest'
+                    ? 'linear-gradient(155deg, #15332a 0%, #0e231c 100%)'
+                    : 'linear-gradient(155deg, #4b1524 0%, #300b16 100%)',
+              }}
+            >
               <button
                 type="button"
                 onClick={handleDismiss}
-                className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition-all cursor-pointer border border-white/15 active:scale-95"
+                className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white/85 hover:text-white transition-all cursor-pointer border border-white/15 active:scale-95"
                 title="Pencereyi Kapat"
                 aria-label="Pencereyi Kapat"
               >
                 <X className="w-4.5 h-4.5" />
               </button>
 
-              {/* Centered Brand Stack */}
               <div className="flex flex-col items-center">
-                <div className="mb-2.5">
-                  <K7Logo className="w-12 h-12 sm:w-14 sm:h-14" />
+                <div className="mb-2">
+                  <K7Logo className="w-11 h-11 sm:w-12 sm:h-12" />
                 </div>
 
-                {/* Institutional Tag in Pure Turkish Title Case */}
-                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold text-amber-200 border border-white/15 mb-1.5">
-                  <GraduationCap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span>Kilis 7 Aralık Üniversitesi</span>
-                </div>
+                <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#e6d5b8]/90">
+                  Kilis 7 Aralık Üniversitesi · 16 Modül
+                </p>
 
                 <h2
                   id="welcome-modal-title"
-                  className="text-lg sm:text-2xl font-display font-extrabold text-white tracking-tight leading-tight"
+                  className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight leading-tight"
+                  style={{ fontFamily: '"Outfit", system-ui, sans-serif' }}
                 >
                   K7AÜ Kampüs Dijital Rehberi
                 </h2>
 
-                <p className="mt-1.5 text-xs sm:text-sm text-white/85 leading-relaxed max-w-xl mx-auto font-normal">
-                  Ders ve sınav yönetiminden canlı kampüs dioramına, yemekhane takibinden yerleşke haritasına kadar tüm kampüs araçları tek uygulamada.
+                <p className="mt-1.5 text-xs sm:text-sm text-white/80 leading-relaxed max-w-xl mx-auto font-normal">
+                  Öğrenciler ve akademisyenler için ders yönetimi, akademik araçlar, 3B canlı kampüs dioramı ve yerleşke rehberi tek uygulamada.
                 </p>
-              </div>
-
-              {/* Symmetrical Highlights Strip on Medium+ screens */}
-              <div className="hidden sm:flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-3 mt-3.5 border-t border-white/10 text-[11px] font-medium text-white/90">
-                <div className="flex items-center justify-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Ders ve Sınav Yönetimi</span>
-                </div>
-                <div className="flex items-center justify-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Canlı Kampüs Dioramı</span>
-                </div>
-                <div className="flex items-center justify-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Yerleşke Haritası</span>
-                </div>
-                <div className="flex items-center justify-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Hatırlatıcı ve Yedekleme</span>
-                </div>
               </div>
             </div>
 
-            {/* Category Tabs Filter - Balanced & Centered */}
-            <div className="px-4 sm:px-6 py-2.5 bg-stone-100/80 dark:bg-black/25 border-b border-[#e6e2d6] dark:border-white/5 flex items-center justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar shrink-0">
-              {[
-                { id: 'all' as const, label: 'Tümü' },
-                { id: 'academic' as const, label: 'Akademik' },
-                { id: 'campus' as const, label: 'Kampüs Yaşamı' },
-                { id: 'tools' as const, label: 'Kişiselleştirme' }
-              ].map((tab) => {
+            {/* Category Filter Tabs */}
+            <div className="px-4 sm:px-6 py-2.5 bg-[#ede7da]/80 dark:bg-black/25 border-b border-[#d8cdba] dark:border-white/10 flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+              {CATEGORY_TABS.map((tab) => {
                 const isActive = activeCategory === tab.id;
                 return (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveCategory(tab.id)}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       isActive
-                        ? 'bg-[#363d50] dark:bg-amber-500 text-white dark:text-stone-950 shadow-xs font-bold'
-                        : 'bg-white dark:bg-white/5 text-stone-600 dark:text-white/70 hover:bg-stone-200/70 dark:hover:bg-white/10 border border-stone-200/60 dark:border-white/10'
+                        ? infographicTheme === 'forest'
+                          ? 'bg-[#143027] text-[#f6f1e7] dark:bg-[#7b1f32] dark:text-white'
+                          : 'bg-[#461321] text-[#f6f1e7] dark:bg-[#194032] dark:text-white'
+                        : 'text-stone-700 dark:text-white/75 hover:bg-black/[0.05] dark:hover:bg-white/10'
                     }`}
                   >
                     {tab.label}
@@ -372,110 +252,171 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
               })}
             </div>
 
-            {/* Features Scrollable Body - Symmetrical Side Paddings */}
-            <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-3.5">
-              {/* Diorama Promotional Infographic Card */}
-              <div className="relative rounded-2xl overflow-hidden border border-[#e6e2d6] dark:border-white/15 bg-gradient-to-br from-[#2a3040] via-[#363d50] to-[#7d243b] text-white shadow-sm">
-                <div className="flex flex-col sm:flex-row items-stretch">
-                  <div className="relative w-full sm:w-44 h-28 sm:h-auto shrink-0 overflow-hidden bg-slate-900">
-                    <img
-                      src={dioramaPromoUrl}
-                      alt="K7AÜ Kampüs Tanıtım İnfografiği"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-center"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r from-[#2a3040]/50 via-transparent to-transparent pointer-events-none" />
-                  </div>
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-4">
+              {/* Institutional Stationery Infographic Poster Card */}
+              <div
+                className="relative rounded-2xl overflow-hidden border border-[#2c463c]/40 dark:border-white/15 shadow-sm transition-colors duration-200 p-3.5 sm:p-4"
+                style={{
+                  backgroundColor: activeThemeSpec.backdropBase,
+                }}
+              >
+                <div className="relative rounded-xl bg-[#f5f0e6] text-[#191e1b] border border-[#d6c9b0] shadow-md overflow-hidden">
+                  {/* Miniature Signature Hanging Bookmark Ribbon */}
+                  <div
+                    aria-hidden="true"
+                    className="absolute top-0 right-5 w-6 h-11 shadow-sm pointer-events-none"
+                    style={{
+                      background: `linear-gradient(180deg, ${activeThemeSpec.ribbonTop}, ${activeThemeSpec.ribbonBottom})`,
+                      clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%)',
+                    }}
+                  />
 
-                  <div className="flex-1 p-3.5 flex flex-col justify-between gap-2.5">
-                    <div>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/12 text-[10px] font-bold text-amber-200 border border-white/15 mb-1">
-                        Tanıtım Posteri
-                      </span>
-                      <h3 className="font-display font-bold text-xs sm:text-sm text-white leading-snug">
-                        K7AÜ Kampüs Rehber İnfografiği
-                      </h3>
-                      <p className="mt-0.5 text-[11px] text-white/80 leading-relaxed">
-                        Kampüs dioramı ve tüm uygulama özelliklerini özetleyen tanıtım görselini tek dokunuşla indirin veya paylaşın.
-                      </p>
+                  <div className="flex flex-col sm:flex-row items-stretch">
+                    <div className="relative w-full sm:w-48 h-36 sm:h-auto shrink-0 p-2.5 bg-[#efe9dc] border-b sm:border-b-0 sm:border-r border-[#d6c9b0]">
+                      <div className="w-full h-full rounded-md overflow-hidden border border-[#cfc0a5] bg-black flex items-center justify-center p-1.5">
+                        <img
+                          src={CAMPUS_DIORAMA_IMAGE_URL}
+                          alt="K7AÜ Kampüs Kurumsal Tanıtım İnfografiği"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain object-center"
+                        />
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadInfographic(false)}
-                        disabled={isExportingInfographic}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-stone-950 text-[11px] font-bold shadow-xs transition-all cursor-pointer active:scale-95"
-                      >
-                        <Download className="w-3.5 h-3.5 shrink-0" />
-                        <span>{isExportingInfographic ? 'Hazırlanıyor...' : 'İnfografiği İndir'}</span>
-                      </button>
+                    <div className="flex-1 p-3.5 sm:p-4 pr-12 sm:pr-14 flex flex-col justify-between gap-3">
+                      <div>
+                        <p
+                          className="text-[10px] font-bold tracking-[0.14em] uppercase"
+                          style={{ color: activeThemeSpec.accentInk, fontFamily: '"Outfit", system-ui, sans-serif' }}
+                        >
+                          Kurumsal Defter Baskısı · 16 Modül
+                        </p>
+                        <h3
+                          className="mt-0.5 text-sm sm:text-base font-bold text-[#191e1b] leading-snug"
+                          style={{ fontFamily: '"Outfit", system-ui, sans-serif' }}
+                        >
+                          K7AÜ Kampüs Rehber İnfografiği
+                        </h3>
+                        <p className="mt-1 text-[11px] sm:text-xs text-[#4f4a41] leading-relaxed">
+                          Tüm öğrenci ve akademisyen modüllerini özetleyen yüksek çözünürlüklü kurumsal posteri çam yeşili veya bordo temayla indirin.
+                        </p>
+                      </div>
 
-                      <button
-                        type="button"
-                        onClick={handleOpenPreview}
-                        disabled={isPreparingPreview}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/12 hover:bg-white/20 disabled:opacity-60 text-white text-[11px] font-semibold border border-white/15 transition-all cursor-pointer active:scale-95"
-                      >
-                        <Eye className="w-3.5 h-3.5 shrink-0" />
-                        <span>{isPreparingPreview ? 'Açılıyor...' : 'Önizle'}</span>
-                      </button>
+                      {/* Theme Switcher + Export Controls */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#ddd1bc]">
+                        <div
+                          className="inline-flex items-center p-0.5 rounded-lg bg-[#e8e0d0] border border-[#d6c9b0]"
+                          role="group"
+                          aria-label="İnfografik renk teması"
+                        >
+                          {(['forest', 'burgundy'] as const).map((tId) => {
+                            const spec = INFOGRAPHIC_THEMES[tId];
+                            const selected = infographicTheme === tId;
+                            return (
+                              <button
+                                key={tId}
+                                type="button"
+                                onClick={() => handleSwitchTheme(tId)}
+                                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                                  selected
+                                    ? 'bg-[#f8f4ec] text-[#191e1b] shadow-xs'
+                                    : 'text-[#5b554a] hover:text-[#191e1b]'
+                                }`}
+                              >
+                                <span
+                                  className="w-2.5 h-2.5 rounded-sm shrink-0 border border-black/15"
+                                  style={{ backgroundColor: spec.backdropBase }}
+                                  aria-hidden="true"
+                                />
+                                <span>{spec.shortLabel}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={handleOpenPreview}
+                            disabled={isPreparingPreview}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#ebe3d4] hover:bg-[#e1d6c2] disabled:opacity-60 text-[#1d201e] text-[11px] font-semibold border border-[#d1c2a7] transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            <Eye className="w-3.5 h-3.5 shrink-0" />
+                            <span>{isPreparingPreview ? 'Açılıyor...' : 'Önizle'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadInfographic(false)}
+                            disabled={isExportingInfographic}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[#f7f2e8] disabled:opacity-60 text-[11px] font-semibold transition-opacity hover:opacity-95 cursor-pointer whitespace-nowrap"
+                            style={{ backgroundColor: activeThemeSpec.backdropBase }}
+                          >
+                            <Download className="w-3.5 h-3.5 shrink-0" />
+                            <span>{isExportingInfographic ? 'Hazırlanıyor...' : 'İndir'}</span>
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
-                {filteredCards.map((feat) => {
-                  const IconComponent = feat.icon;
-                  return (
-                    <div
-                      key={feat.id}
-                      className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#264653]/70 border border-[#e6e2d6] dark:border-white/10 shadow-xs hover:border-[#8a2a43]/40 dark:hover:border-amber-500/40 transition-all flex flex-col justify-between group"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2 mb-2">
-                          <div className={`p-2 rounded-xl border ${feat.iconBg}`}>
-                            <IconComponent className="w-4 h-4" />
-                          </div>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-white/70 border border-stone-200 dark:border-white/10">
-                            {feat.badge}
-                          </span>
+              {/* Clean Editorial 2-Column Module Ledger */}
+              <div className="rounded-2xl bg-[#fbf8f2] dark:bg-[#1d312c]/70 border border-[#ded4c1] dark:border-white/10 divide-y divide-[#e6decb] dark:divide-white/10 overflow-hidden">
+                <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 divide-[#e6decb] dark:divide-white/10">
+                  {filteredItems.map((feat, idx) => {
+                    const globalIdx = INFOGRAPHIC_ITEMS.findIndex((x) => x.id === feat.id) + 1;
+                    const numStr = String(globalIdx).padStart(2, '0');
+                    const isRightCol = idx % 2 === 1;
+                    const isAfterFirstRow = idx >= 2;
+                    return (
+                      <div
+                        key={feat.id}
+                        className={`p-4 flex flex-col justify-start ${
+                          isRightCol ? 'sm:border-l border-[#e6decb] dark:border-white/10' : ''
+                        } ${isAfterFirstRow ? 'sm:border-t border-[#e6decb] dark:border-white/10' : ''}`}
+                      >
+                        <div
+                          className="text-[10.5px] font-bold tracking-[0.12em] uppercase tabular-nums text-[#781d30] dark:text-[#e3c89e]"
+                        >
+                          {numStr} <span aria-hidden="true">·</span> {feat.kicker}
                         </div>
-                        <h3 className="font-display font-bold text-xs sm:text-sm text-stone-900 dark:text-white leading-snug group-hover:text-[#8a2a43] dark:group-hover:text-amber-400 transition-colors">
+                        <h3 className="mt-1 font-display font-bold text-xs sm:text-sm text-[#1b1e1c] dark:text-white leading-snug">
                           {feat.title}
                         </h3>
-                        <p className="mt-1 text-[11px] sm:text-xs text-stone-600 dark:text-white/70 leading-relaxed">
+                        <p className="mt-1 text-[11.5px] sm:text-xs text-[#514c44] dark:text-white/75 leading-relaxed">
                           {feat.description}
                         </p>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
-            {/* Footer Actions - Minimalized & Sleek */}
-            <div className="px-4 sm:px-6 py-2.5 sm:py-3 bg-stone-50/90 dark:bg-[#1a2e38]/90 border-t border-[#e6e2d6] dark:border-white/10 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shrink-0">
-              <div className="hidden md:flex items-center gap-1.5 text-[11px] text-stone-400 dark:text-white/40 mr-auto">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                <span>Tekrar açmak için: <span className="font-medium text-stone-600 dark:text-white/70">Ayarlar → Rehber</span></span>
+            {/* Footer Actions */}
+            <div className="px-4 sm:px-6 py-3 bg-[#efe9dc] dark:bg-[#13221f] border-t border-[#d8cdba] dark:border-white/10 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shrink-0">
+              <div className="hidden md:block text-[11px] text-[#5e584e] dark:text-white/55 mr-auto">
+                Tekrar açmak için: <span className="font-semibold text-[#1e221f] dark:text-white/80">Ayarlar → Rehber</span>
               </div>
 
               <button
                 type="button"
                 onClick={() => handleDownloadInfographic(false)}
                 disabled={isExportingInfographic}
-                className="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl bg-white dark:bg-white/10 hover:bg-stone-100 dark:hover:bg-white/15 border border-[#e6e2d6] dark:border-white/15 text-stone-800 dark:text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-60 whitespace-nowrap"
+                className="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl bg-[#fbf8f2] dark:bg-white/10 hover:bg-white dark:hover:bg-white/15 border border-[#d4c7ae] dark:border-white/15 text-[#1c201d] dark:text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
-                <ImageDown className="w-4 h-4 text-[#8a2a43] dark:text-amber-400 shrink-0" />
+                <ImageDown className="w-4 h-4 text-[#781d30] dark:text-[#e3c89e] shrink-0" />
                 <span>{isExportingInfographic ? 'İndiriliyor...' : 'İnfografik İndir'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleDismiss}
-                className="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#363d50] to-[#8a2a43] hover:from-[#2e3444] hover:to-[#782339] text-white text-xs sm:text-sm font-bold tracking-wide shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 whitespace-nowrap"
+                className="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl text-[#f7f2e8] text-xs sm:text-sm font-semibold tracking-wide shadow-sm hover:opacity-95 transition-opacity flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                style={{ backgroundColor: activeThemeSpec.backdropBase }}
               >
                 <span>Keşfetmeye Başla</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
@@ -489,43 +430,83 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
                 onClick={() => setPreviewDataUrl(null)}
               >
                 <div
-                  className="relative w-full max-w-md max-h-[92vh] bg-[#fcfbf9] dark:bg-[#1f3844] rounded-3xl border border-white/15 shadow-2xl overflow-hidden flex flex-col"
+                  className="relative w-full max-w-lg max-h-[92vh] bg-[#f5f0e6] dark:bg-[#162723] rounded-3xl border border-[#d6c9b0] dark:border-white/15 shadow-2xl overflow-hidden flex flex-col"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="px-4 py-3 border-b border-[#e6e2d6] dark:border-white/10 flex items-center justify-between bg-[#fcfbf9] dark:bg-[#264653]">
-                    <div>
-                      <h3 className="text-xs sm:text-sm font-display font-bold text-stone-900 dark:text-white">
-                        Tanıtım İnfografiği Önizlemesi
+                  <div className="px-4 py-3 border-b border-[#dcd0ba] dark:border-white/10 flex items-center justify-between gap-2 bg-[#f5f0e6] dark:bg-[#192c27]">
+                    <div className="min-w-0">
+                      <h3
+                        className="text-xs sm:text-sm font-bold text-[#191e1b] dark:text-white truncate"
+                        style={{ fontFamily: '"Outfit", system-ui, sans-serif' }}
+                      >
+                        Kurumsal İnfografik Önizlemesi
                       </h3>
-                      <p className="text-[10px] text-stone-500 dark:text-white/60">
-                        K7AÜ Kampüs Dijital Rehberi Posteri
+                      <p className="text-[11px] text-[#5e584e] dark:text-white/65 truncate">
+                        {activeThemeSpec.label}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewDataUrl(null)}
-                      className="p-1.5 rounded-xl hover:bg-stone-200/70 dark:hover:bg-white/10 text-stone-500 dark:text-stone-300 transition-colors cursor-pointer"
-                      aria-label="Önizlemeyi Kapat"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {/* Instant Theme Switcher inside Preview */}
+                      <div
+                        className="inline-flex items-center p-0.5 rounded-lg bg-[#e7dfd0] dark:bg-black/30 border border-[#d5c7ad] dark:border-white/10"
+                        role="group"
+                        aria-label="Önizleme teması"
+                      >
+                        {(['forest', 'burgundy'] as const).map((tId) => {
+                          const spec = INFOGRAPHIC_THEMES[tId];
+                          const selected = infographicTheme === tId;
+                          return (
+                            <button
+                              key={tId}
+                              type="button"
+                              onClick={() => handleSwitchTheme(tId)}
+                              disabled={isPreparingPreview}
+                              className={`px-2 py-1 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1 ${
+                                selected
+                                  ? 'bg-[#fbf8f2] dark:bg-white/15 text-[#191e1b] dark:text-white shadow-xs'
+                                  : 'text-[#5b554a] dark:text-white/65 hover:text-[#191e1b] dark:hover:text-white'
+                              }`}
+                            >
+                              <span
+                                className="w-2 h-2 rounded-sm shrink-0 border border-black/15"
+                                style={{ backgroundColor: spec.backdropBase }}
+                                aria-hidden="true"
+                              />
+                              <span>{spec.shortLabel}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setPreviewDataUrl(null)}
+                        className="p-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 text-stone-600 dark:text-stone-300 transition-colors cursor-pointer"
+                        aria-label="Önizlemeyi Kapat"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-stone-100 dark:bg-stone-950/60 flex justify-center">
+                  <div className="relative flex-1 overflow-y-auto p-3 sm:p-4 bg-[#e8e1d2] dark:bg-[#0d1815] flex justify-center">
                     <img
                       src={previewDataUrl}
-                      alt="K7AÜ Kampüs Dijital Rehberi İnfografik Posteri"
+                      alt="K7AÜ Kampüs Dijital Rehberi Kurumsal İnfografik Posteri"
                       referrerPolicy="no-referrer"
-                      className="w-full h-auto rounded-2xl shadow-lg border border-[#e6e2d6] dark:border-white/10"
+                      className={`w-full h-auto rounded-xl shadow-lg border border-black/10 transition-opacity duration-200 ${
+                        isPreparingPreview ? 'opacity-60' : 'opacity-100'
+                      }`}
                     />
                   </div>
 
-                  <div className="px-4 py-3 border-t border-[#e6e2d6] dark:border-white/10 bg-[#fcfbf9] dark:bg-[#264653] flex items-center gap-2">
+                  <div className="px-4 py-3 border-t border-[#dcd0ba] dark:border-white/10 bg-[#f5f0e6] dark:bg-[#192c27] flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleDownloadInfographic(true)}
-                      disabled={isExportingInfographic}
-                      className="px-3.5 py-2 rounded-xl bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/15 text-stone-800 dark:text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 disabled:opacity-60"
+                      disabled={isExportingInfographic || isPreparingPreview}
+                      className="px-3.5 py-2 rounded-xl bg-[#e9e1d2] dark:bg-white/10 hover:bg-[#dfd5c1] dark:hover:bg-white/15 text-[#1b1f1c] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
                     >
                       <Share2 className="w-3.5 h-3.5" />
                       <span>Paylaş</span>
@@ -533,8 +514,9 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
                     <button
                       type="button"
                       onClick={() => handleDownloadInfographic(false)}
-                      disabled={isExportingInfographic}
-                      className="flex-1 px-4 py-2 rounded-xl bg-gradient-to-r from-[#363d50] to-[#8a2a43] hover:from-[#2e3444] hover:to-[#782339] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95 disabled:opacity-60"
+                      disabled={isExportingInfographic || isPreparingPreview}
+                      className="flex-1 px-4 py-2 rounded-xl text-[#f7f2e8] text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                      style={{ backgroundColor: activeThemeSpec.backdropBase }}
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>{isExportingInfographic ? 'İndiriliyor...' : 'Cihaza İndir'}</span>

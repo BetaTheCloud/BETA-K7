@@ -19,6 +19,7 @@ import {
   drawEditorialTopRule,
   drawEditorialSectionHeader
 } from './pdfPalette';
+import { compareScheduleGrades, getScheduleGradeLabel } from './scheduleGrades';
 
 export interface MergedCourseGroup {
   key: string;
@@ -173,7 +174,7 @@ export function groupNotesByCourseAndGrade(
     const gradeLabel =
       note.gradeLabel ||
       matchedCourse?.gradeLabel ||
-      (grade > 0 ? `${grade}. Sınıf` : 'Genel / Ortak');
+      getScheduleGradeLabel(grade);
 
     const cleanCode = (note.courseCode || matchedCourse?.courseCode || 'DERS')
       .trim()
@@ -205,7 +206,9 @@ export function groupNotesByCourseAndGrade(
     g.notes.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
   });
 
-  return groups.sort((a, b) => a.grade - b.grade || a.courseName.localeCompare(b.courseName));
+  return groups.sort(
+    (a, b) => compareScheduleGrades(a.grade, b.grade) || a.courseName.localeCompare(b.courseName)
+  );
 }
 
 /**
@@ -321,7 +324,7 @@ export function buildCourseNotesPdfDoc(options: {
   const courseName = courseGroup?.courseName || primaryNote.courseName || 'Ders Notları';
   const gradeLabel =
     courseGroup?.gradeLabel ||
-    (primaryNote.grade ? `${primaryNote.grade}. Sınıf` : 'Akademik Dönem');
+    (primaryNote.grade !== undefined ? getScheduleGradeLabel(primaryNote.grade) : 'Akademik Dönem');
   const instructor = courseGroup?.instructor || primaryNote.instructor || 'Öğretim Elemanı';
   const department = courseGroup?.department || 'Kilis 7 Aralık Üniversitesi';
 

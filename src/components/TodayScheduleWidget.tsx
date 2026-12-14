@@ -49,6 +49,11 @@ import ScheduleNotificationModal from './schedule/ScheduleNotificationModal';
 import CourseNoteFormModal from './schedule/CourseNoteFormModal';
 import AttendanceTrackerModal from './schedule/AttendanceTrackerModal';
 import SectionHeader from './SectionHeader';
+import {
+  SCHEDULE_GRADE_OPTIONS,
+  getScheduleGradeLabel,
+  isValidSelectableGrade,
+} from '../lib/scheduleGrades';
 import toast from 'react-hot-toast';
 
 interface TodayScheduleWidgetProps {
@@ -177,7 +182,7 @@ export default function TodayScheduleWidget({ onOpenManager }: TodayScheduleWidg
   const [showOnlyExams, setShowOnlyExams] = useState(false);
   const [selectedGradeFilter, setSelectedGradeFilter] = useState<number>(() => {
     const g = getActiveGrade();
-    return g >= 1 && g <= 4 ? g : 0;
+    return isValidSelectableGrade(g) ? g : 0;
   });
 
   const loadData = () => {
@@ -226,7 +231,7 @@ export default function TodayScheduleWidget({ onOpenManager }: TodayScheduleWidg
     return courses
       .filter((c) => {
         if (c.day !== activeViewDay) return false;
-        if (selectedGradeFilter !== 0 && c.grade !== selectedGradeFilter) return false;
+        if (selectedGradeFilter !== 0 && c.grade !== selectedGradeFilter && c.grade !== 0) return false;
         return true;
       })
       .sort((a, b) => a.startTime.localeCompare(b.startTime));
@@ -344,7 +349,7 @@ export default function TodayScheduleWidget({ onOpenManager }: TodayScheduleWidg
   const passedExamsCount = Math.max(0, displayExams.length - upcomingExams.length);
 
   const sectionSubtitle = showOnlyExams
-    ? `${selectedGradeFilter === 0 ? 'Tüm Sınıflar' : `${selectedGradeFilter}. Sınıf`} · ${upcomingExams.length} Yaklaşan Sınav`
+    ? `${selectedGradeFilter === 0 ? 'Tüm Sınıflar' : getScheduleGradeLabel(selectedGradeFilter, 'short')} · ${upcomingExams.length} Yaklaşan Sınav`
     : `${activeViewDay === currentTodayDay ? `Bugün (${currentTodayDay})` : activeViewDay} · ${dayCourses.length} Ders`;
 
   return (
@@ -405,7 +410,7 @@ export default function TodayScheduleWidget({ onOpenManager }: TodayScheduleWidg
               if (day === currentTodayDay || day === tomorrowDay) return null;
               const count = courses.filter((c) => {
                 if (c.day !== day) return false;
-                if (selectedGradeFilter !== 0 && c.grade !== selectedGradeFilter) return false;
+                if (selectedGradeFilter !== 0 && c.grade !== selectedGradeFilter && c.grade !== 0) return false;
                 return true;
               }).length;
               return (
@@ -475,22 +480,22 @@ export default function TodayScheduleWidget({ onOpenManager }: TodayScheduleWidg
             >
               Tümü
             </button>
-            {[1, 2, 3, 4].map((g) => {
+            {SCHEDULE_GRADE_OPTIONS.map((opt) => {
               const count = showOnlyExams
-                ? exams.filter((e) => e.grade === g).length
-                : courses.filter((c) => c.grade === g).length;
+                ? exams.filter((e) => e.grade === opt.value).length
+                : courses.filter((c) => c.grade === opt.value).length;
               return (
                 <button
-                  key={g}
+                  key={opt.value}
                   type="button"
-                  onClick={() => setSelectedGradeFilter(g)}
+                  onClick={() => setSelectedGradeFilter(opt.value)}
                   className={`min-h-[32px] px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    selectedGradeFilter === g
+                    selectedGradeFilter === opt.value
                       ? 'bg-[var(--brand-active-bg)] text-[var(--brand-active-text)] font-semibold'
                       : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/10'
                   }`}
                 >
-                  {g}. Sınıf
+                  {opt.shortLabel}
                   {count > 0 && (
                     <span className="tabular-nums text-[10px] opacity-75 ml-1">({count})</span>
                   )}
@@ -832,7 +837,7 @@ export default function TodayScheduleWidget({ onOpenManager }: TodayScheduleWidg
                 <BookOpen className="w-8 h-8 text-stone-300 dark:text-white/25 mx-auto" />
                 <p className="text-sm font-semibold text-stone-800 dark:text-white">
                   {activeViewDay} günü için{' '}
-                  {selectedGradeFilter !== 0 ? `${selectedGradeFilter}. Sınıf ` : ''}
+                  {selectedGradeFilter !== 0 ? `${getScheduleGradeLabel(selectedGradeFilter, 'short')} ` : ''}
                   kayıtlı ders bulunmuyor.
                 </p>
                 <p className="text-xs text-stone-500 dark:text-white/55 max-w-sm mx-auto">
@@ -1003,7 +1008,7 @@ export default function TodayScheduleWidget({ onOpenManager }: TodayScheduleWidg
                 <CalendarClock className="w-8 h-8 text-stone-300 dark:text-white/25 mx-auto" />
                 <p className="text-sm font-semibold text-stone-800 dark:text-white">
                   {selectedGradeFilter !== 0
-                    ? `${selectedGradeFilter}. Sınıf için kayıtlı sınav bulunmuyor.`
+                    ? `${getScheduleGradeLabel(selectedGradeFilter, 'short')} için kayıtlı sınav bulunmuyor.`
                     : 'Henüz kayıtlı bir sınav bulunmuyor.'}
                 </p>
                 <div className="pt-1 flex items-center justify-center gap-2">

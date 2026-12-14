@@ -28,6 +28,7 @@ import {
   toggleItemNotification,
   NOTIFICATIONS_CONFIG_CHANGED_EVENT
 } from '../../lib/scheduleNotificationService';
+import { SCHEDULE_GRADE_OPTIONS } from '../../lib/scheduleGrades';
 import toast from 'react-hot-toast';
 
 interface ExamScheduleViewProps {
@@ -208,17 +209,17 @@ export default function ExamScheduleView({
           >
             Tüm Sınıflar
           </button>
-          {[1, 2, 3, 4].map((g) => (
+          {SCHEDULE_GRADE_OPTIONS.map((opt) => (
             <button
-              key={g}
-              onClick={() => onGradeChange(g)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors ${
-                selectedGrade === g
+              key={opt.value}
+              onClick={() => onGradeChange(opt.value)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                selectedGrade === opt.value
                   ? 'bg-rose-600 text-white shadow-sm font-semibold'
                   : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5'
               }`}
             >
-              {g}. Sınıf
+              {opt.shortLabel}
             </button>
           ))}
         </div>

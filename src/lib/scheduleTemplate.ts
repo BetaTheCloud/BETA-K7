@@ -13,6 +13,7 @@ import {
   batchImportItems
 } from './scheduleStorage';
 import { getCurrentAcademicYear } from './utils';
+import { getScheduleGradeLabel } from './scheduleGrades';
 
 export interface ScheduleTemplateMetadata {
   title: string;
@@ -74,7 +75,7 @@ export function createScheduleExportPackage(options: {
       title,
       department,
       grade: options.grade ?? 0,
-      gradeLabel: options.grade ? `${options.grade}. Sınıf` : 'Tüm Sınıflar / Ortak',
+      gradeLabel: options.grade ? getScheduleGradeLabel(options.grade) : 'Tüm Sınıflar / Ortak',
       academicYear: getCurrentAcademicYear(),
       description: options.description?.trim() || '',
       author: options.author?.trim() || 'K7AÜ Öğrencisi'
@@ -219,21 +220,27 @@ export function parseAndValidateSchedulePackage(raw: string | object): {
 
     // Normalize IDs so they do not collide if imported multiple times
     const timestamp = Date.now();
-    const normalizedCourses: CourseItem[] = courses.map((c, idx) => ({
-      ...c,
-      id: c.id ? `crs-${timestamp}-${idx}` : `crs-${timestamp}-${idx}`,
-      isEnrolled: c.isEnrolled !== undefined ? c.isEnrolled : true,
-      grade: typeof c.grade === 'number' ? c.grade : (metadata.grade || 1),
-      gradeLabel: c.gradeLabel || (metadata.grade ? `${metadata.grade}. Sınıf` : 'Ortak')
-    }));
+    const normalizedCourses: CourseItem[] = courses.map((c, idx) => {
+      const resolvedGrade = typeof c.grade === 'number' ? c.grade : (metadata.grade || 1);
+      return {
+        ...c,
+        id: c.id ? `crs-${timestamp}-${idx}` : `crs-${timestamp}-${idx}`,
+        isEnrolled: c.isEnrolled !== undefined ? c.isEnrolled : true,
+        grade: resolvedGrade,
+        gradeLabel: c.gradeLabel || getScheduleGradeLabel(resolvedGrade)
+      };
+    });
 
-    const normalizedExams: ExamItem[] = exams.map((e, idx) => ({
-      ...e,
-      id: e.id ? `ex-${timestamp}-${idx}` : `ex-${timestamp}-${idx}`,
-      isEnrolled: e.isEnrolled !== undefined ? e.isEnrolled : true,
-      grade: typeof e.grade === 'number' ? e.grade : (metadata.grade || 1),
-      gradeLabel: e.gradeLabel || (metadata.grade ? `${metadata.grade}. Sınıf` : 'Ortak')
-    }));
+    const normalizedExams: ExamItem[] = exams.map((e, idx) => {
+      const resolvedGrade = typeof e.grade === 'number' ? e.grade : (metadata.grade || 1);
+      return {
+        ...e,
+        id: e.id ? `ex-${timestamp}-${idx}` : `ex-${timestamp}-${idx}`,
+        isEnrolled: e.isEnrolled !== undefined ? e.isEnrolled : true,
+        grade: resolvedGrade,
+        gradeLabel: e.gradeLabel || getScheduleGradeLabel(resolvedGrade)
+      };
+    });
 
     const finalPkg: ScheduleExportPackage = {
       format: 'k7au_schedule_template',

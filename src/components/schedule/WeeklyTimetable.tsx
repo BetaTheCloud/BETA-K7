@@ -37,6 +37,10 @@ import {
   getAttendanceHealthStatus,
   ATTENDANCE_CHANGED_EVENT
 } from '../../lib/attendanceStorage';
+import {
+  SCHEDULE_GRADE_OPTIONS,
+  normalizeSelectableGrade
+} from '../../lib/scheduleGrades';
 import toast from 'react-hot-toast';
 
 interface WeeklyTimetableProps {
@@ -125,7 +129,7 @@ export default function WeeklyTimetable({
 
   // Filter courses by grade and enrolled status
   const filteredCourses = useMemo(() => {
-    const activeG = selectedGrade > 0 ? selectedGrade : 1;
+    const activeG = normalizeSelectableGrade(selectedGrade, 1);
     return courses.filter((c) => {
       if (onlyEnrolled && !c.isEnrolled) return false;
       if (c.grade !== activeG && c.grade !== 0) return false;
@@ -162,21 +166,24 @@ export default function WeeklyTimetable({
     <div className="space-y-5">
       {/* Grade Selector & Filter Controls Bar (Option 2: Birleştirilmiş Filtre Çubuğu) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 sm:p-3.5 rounded-2xl bg-white dark:bg-[#1d3540] border border-stone-200/80 dark:border-white/10 shadow-xs">
-        {/* Sınıf Seçici: Segmented Control (1., 2., 3., 4. Sınıf) */}
+        {/* Sınıf Seçici: Segmented Control (Hazırlık, 1.–6. Sınıf, Lisansüstü) */}
         <div className="flex items-center p-1 rounded-xl bg-stone-100 dark:bg-white/5 overflow-x-auto scrollbar-none max-w-full min-w-0">
-          {[1, 2, 3, 4].map((g) => (
-            <button
-              key={g}
-              onClick={() => onGradeChange(g)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                (selectedGrade === g || (selectedGrade === 0 && g === 1))
-                  ? 'bg-amber-600 text-white shadow-xs font-bold'
-                  : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
-              }`}
-            >
-              {g}. Sınıf
-            </button>
-          ))}
+          {SCHEDULE_GRADE_OPTIONS.map((opt) => {
+            const activeG = normalizeSelectableGrade(selectedGrade, 1);
+            return (
+              <button
+                key={opt.value}
+                onClick={() => onGradeChange(opt.value)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  activeG === opt.value
+                    ? 'bg-amber-600 text-white shadow-xs font-bold'
+                    : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
+                }`}
+              >
+                {opt.shortLabel}
+              </button>
+            );
+          })}
         </div>
 
         {/* View mode & Only enrolled toggle */}

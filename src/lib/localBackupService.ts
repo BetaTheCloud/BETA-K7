@@ -52,6 +52,7 @@ export const SETTINGS_BACKUP_KEYS = [
   'k7_app_font_theme',
   'k7_selected_icon_pack',
   'k7_home_widgets_v5',
+  'k7_quick_services_v5',
   'k7_quick_services_v4',
   'k7_bottom_nav_v1',
   'k7_campus_services_v1',

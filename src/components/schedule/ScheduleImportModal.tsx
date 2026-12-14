@@ -28,6 +28,10 @@ import {
 import { batchImportItems } from '../../lib/scheduleStorage';
 import { parseAndValidateSchedulePackage } from '../../lib/scheduleTemplate';
 import { CourseItem, ExamItem, ParsedDocumentResult } from '../../types/schedule';
+import {
+  SCHEDULE_GRADE_OPTIONS,
+  getScheduleGradeLabel,
+} from '../../lib/scheduleGrades';
 import { useModalScrollLock } from '../../lib/scrollLock';
 
 interface ScheduleImportModalProps {
@@ -111,15 +115,16 @@ export default function ScheduleImportModal({ isOpen, onClose, onSuccess }: Sche
       let finalExams = res.exams;
 
       if (preImportGradeMode > 0) {
+        const forcedLabel = getScheduleGradeLabel(preImportGradeMode);
         finalCourses = finalCourses.map((c) => ({
           ...c,
           grade: preImportGradeMode,
-          gradeLabel: `${preImportGradeMode}. Sınıf`,
+          gradeLabel: forcedLabel,
         }));
         finalExams = finalExams.map((ex) => ({
           ...ex,
           grade: preImportGradeMode,
-          gradeLabel: `${preImportGradeMode}. Sınıf`,
+          gradeLabel: forcedLabel,
         }));
       }
 
@@ -277,34 +282,36 @@ export default function ScheduleImportModal({ isOpen, onClose, onSuccess }: Sche
                     Sınıf Tercihi:
                   </span>
                   <span className="text-[11px] text-stone-500 dark:text-stone-400">
-                    {preImportGradeMode === 0 ? 'Ders koduna göre otomatik algılanır' : `Tüm dersler ${preImportGradeMode}. sınıfa atanır`}
+                    {preImportGradeMode === 0
+                      ? 'Ders koduna göre otomatik algılanır'
+                      : `Tüm dersler ${getScheduleGradeLabel(preImportGradeMode)} olarak atanır`}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-xs font-medium">
+                <div className="flex flex-wrap gap-1.5 text-xs font-medium">
                   <button
                     type="button"
                     onClick={() => setPreImportGradeMode(0)}
-                    className={`py-1.5 px-2 rounded-xl border text-center transition-all ${
+                    className={`py-1.5 px-2.5 rounded-xl border text-center transition-all cursor-pointer ${
                       preImportGradeMode === 0
                         ? 'bg-amber-600 text-white border-amber-600 font-bold shadow-sm'
                         : 'bg-white dark:bg-white/5 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-white/10 hover:border-amber-500'
                     }`}
                   >
-                    Otomatik (1-4)
+                    Otomatik
                   </button>
-                  {[1, 2, 3, 4].map((g) => (
+                  {SCHEDULE_GRADE_OPTIONS.map((opt) => (
                     <button
-                      key={g}
+                      key={opt.value}
                       type="button"
-                      onClick={() => setPreImportGradeMode(g)}
-                      className={`py-1.5 px-2 rounded-xl border text-center transition-all ${
-                        preImportGradeMode === g
+                      onClick={() => setPreImportGradeMode(opt.value)}
+                      className={`py-1.5 px-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+                        preImportGradeMode === opt.value
                           ? 'bg-amber-600 text-white border-amber-600 font-bold shadow-sm'
                           : 'bg-white dark:bg-white/5 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-white/10 hover:border-amber-500'
                       }`}
                     >
-                      {g}. Sınıf
+                      {opt.shortLabel}
                     </button>
                   ))}
                 </div>
@@ -334,10 +341,11 @@ export default function ScheduleImportModal({ isOpen, onClose, onSuccess }: Sche
                       className="text-xs p-1.5 rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#152730] text-stone-800 dark:text-white font-semibold [color-scheme:light] dark:[color-scheme:dark]"
                     >
                       <option value={0}>Otomatik / Bologna Kodu</option>
-                      <option value={1}>1. Sınıf</option>
-                      <option value={2}>2. Sınıf</option>
-                      <option value={3}>3. Sınıf</option>
-                      <option value={4}>4. Sınıf</option>
+                      {SCHEDULE_GRADE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
 

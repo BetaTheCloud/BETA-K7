@@ -75,12 +75,12 @@ export const DEFAULT_QUICK_SERVICES: QuickServiceConfig[] = [
     order: 3
   },
   {
-    id: 'sports',
-    title: 'Spor',
-    subtitle: 'Tesisler',
-    iconName: 'Trophy',
-    to: '/campus?tab=sports',
-    colorName: 'green',
+    id: 'academy',
+    title: 'Akademi',
+    subtitle: 'Akademisyen',
+    iconName: 'School',
+    to: '/academy',
+    colorName: 'teal',
     visible: true,
     order: 4
   },
@@ -116,6 +116,16 @@ export const DEFAULT_QUICK_SERVICES: QuickServiceConfig[] = [
   },
   // Extra customizable campus shortcuts that users can turn on:
   {
+    id: 'sports',
+    title: 'Spor',
+    subtitle: 'Tesisler',
+    iconName: 'Trophy',
+    to: '/campus?tab=sports',
+    colorName: 'green',
+    visible: false,
+    order: 8
+  },
+  {
     id: 'transport',
     title: 'Ulaşım',
     subtitle: 'Otobüs & Dolmuş',
@@ -123,7 +133,7 @@ export const DEFAULT_QUICK_SERVICES: QuickServiceConfig[] = [
     to: '/campus?tab=transport',
     colorName: 'blue',
     visible: false,
-    order: 8
+    order: 9
   },
   {
     id: 'hotel',
@@ -133,7 +143,7 @@ export const DEFAULT_QUICK_SERVICES: QuickServiceConfig[] = [
     to: '/campus?tab=hotel',
     colorName: 'cyan',
     visible: false,
-    order: 9
+    order: 10
   },
   {
     id: 'calendar',
@@ -143,7 +153,7 @@ export const DEFAULT_QUICK_SERVICES: QuickServiceConfig[] = [
     to: '/calendar',
     colorName: 'teal',
     visible: false,
-    order: 10
+    order: 11
   },
   {
     id: 'phonebook',
@@ -153,22 +163,13 @@ export const DEFAULT_QUICK_SERVICES: QuickServiceConfig[] = [
     to: '/campus?tab=phonebook',
     colorName: 'amber',
     visible: false,
-    order: 11
-  },
-  {
-    id: 'academy',
-    title: 'Akademi',
-    subtitle: 'Akademisyen',
-    iconName: 'School',
-    to: '/academy',
-    colorName: 'teal',
-    visible: true,
     order: 12
   }
 ];
 
-export const QUICK_SERVICES_STORAGE_KEY = 'k7_quick_services_v4';
-const PREV_STORAGE_KEY = 'k7_quick_services_v3';
+export const QUICK_SERVICES_STORAGE_KEY = 'k7_quick_services_v5';
+const PREV_STORAGE_KEY_V4 = 'k7_quick_services_v4';
+const PREV_STORAGE_KEY_V3 = 'k7_quick_services_v3';
 export const QUICK_SERVICES_CHANGED_EVENT = 'k7_quick_services_changed';
 
 function hydrateQuickServices(parsed: Array<{ id?: string; visible?: boolean; order?: number }>): QuickServiceConfig[] {
@@ -205,6 +206,35 @@ function hydrateQuickServices(parsed: Array<{ id?: string; visible?: boolean; or
   return result.map((item, idx) => ({ ...item, order: idx }));
 }
 
+function swapSportsWithAcademy(
+  list: Array<{ id?: string; visible?: boolean; order?: number }>
+): Array<{ id?: string; visible?: boolean; order?: number }> {
+  const sportsEntry = list.find((p) => p?.id === 'sports');
+  const targetOrder = typeof sportsEntry?.order === 'number' ? sportsEntry.order : 4;
+  const maxOrder = list.reduce(
+    (max, item, idx) => Math.max(max, typeof item?.order === 'number' ? item.order : idx),
+    list.length
+  );
+
+  let hasAcademy = false;
+  const migrated = list.map((p) => {
+    if (p?.id === 'sports') {
+      return { id: 'sports', visible: false, order: maxOrder + 1 };
+    }
+    if (p?.id === 'academy') {
+      hasAcademy = true;
+      return { id: 'academy', visible: true, order: targetOrder };
+    }
+    return p;
+  });
+
+  if (!hasAcademy) {
+    migrated.push({ id: 'academy', visible: true, order: targetOrder });
+  }
+
+  return migrated;
+}
+
 export function getQuickServicesConfigs(): QuickServiceConfig[] {
   if (typeof window === 'undefined') return DEFAULT_QUICK_SERVICES;
 
@@ -217,8 +247,22 @@ export function getQuickServicesConfigs(): QuickServiceConfig[] {
       }
     }
 
-    // One-time migration from v3: replace legacy 'schedule' (Derslerim) slot with 'bologna'
-    const prevRaw = localStorage.getItem(PREV_STORAGE_KEY);
+    // One-time migration from v4: pin 'academy' in place of 'sports' (sports remains selectable)
+    const prevV4Raw = readPreference(PREV_STORAGE_KEY_V4);
+    if (prevV4Raw) {
+      const prevV4Parsed = JSON.parse(prevV4Raw);
+      if (Array.isArray(prevV4Parsed) && prevV4Parsed.length > 0) {
+        const hydrated = hydrateQuickServices(swapSportsWithAcademy(prevV4Parsed));
+        saveQuickServicesConfigs(hydrated);
+        try {
+          localStorage.removeItem(PREV_STORAGE_KEY_V4);
+        } catch {}
+        return hydrated;
+      }
+    }
+
+    // Legacy migration from v3: replace 'schedule' with 'bologna' AND pin 'academy' in place of 'sports'
+    const prevRaw = localStorage.getItem(PREV_STORAGE_KEY_V3);
     if (prevRaw) {
       const prevParsed = JSON.parse(prevRaw);
       if (Array.isArray(prevParsed) && prevParsed.length > 0) {
@@ -244,10 +288,10 @@ export function getQuickServicesConfigs(): QuickServiceConfig[] {
           });
         }
 
-        const hydrated = hydrateQuickServices(migratedList);
+        const hydrated = hydrateQuickServices(swapSportsWithAcademy(migratedList));
         saveQuickServicesConfigs(hydrated);
         try {
-          localStorage.removeItem(PREV_STORAGE_KEY);
+          localStorage.removeItem(PREV_STORAGE_KEY_V3);
         } catch {}
         return hydrated;
       }
@@ -309,7 +353,8 @@ export function resetQuickServicesConfigs(): QuickServiceConfig[] {
   if (typeof window !== 'undefined') {
     try {
       deletePreference(QUICK_SERVICES_STORAGE_KEY);
-      localStorage.removeItem(PREV_STORAGE_KEY);
+      deletePreference(PREV_STORAGE_KEY_V4);
+      localStorage.removeItem(PREV_STORAGE_KEY_V3);
       window.dispatchEvent(new CustomEvent(QUICK_SERVICES_CHANGED_EVENT, { detail: DEFAULT_QUICK_SERVICES }));
     } catch {}
   }

@@ -6,6 +6,11 @@
 import { CourseItem, ExamItem, DayOfWeek, ExamType } from '../types/schedule';
 import { formatIsoDateOffset } from './utils';
 import { idbClearStore, idbPutMany } from './indexedDbStorage';
+import {
+  getScheduleGradeLabel,
+  isValidStoredGrade,
+  normalizeSelectableGrade,
+} from './scheduleGrades';
 
 export type { CourseItem, ExamItem, DayOfWeek, ExamType };
 export type CourseScheduleItem = CourseItem;
@@ -480,14 +485,14 @@ export function getCurrentDayOfWeek(): DayOfWeek {
 }
 
 // --- Active Grade Management ---
-// Default grade is 1 (1. Sınıf) since "Tümü" category has been removed
+// Default grade is 1 (1. Sınıf); supports Hazırlık (7), 1..6. Sınıf, and Lisansüstü (8)
 export function getActiveGrade(): number {
   if (typeof window === 'undefined') return 1;
   try {
     const raw = localStorage.getItem(ACTIVE_GRADE_STORAGE_KEY);
     if (!raw) return 1;
     const num = parseInt(raw, 10);
-    return isNaN(num) || num === 0 ? 1 : num;
+    return normalizeSelectableGrade(num, 1);
   } catch {
     return 1;
   }
@@ -496,7 +501,7 @@ export function getActiveGrade(): number {
 export function setActiveGrade(grade: number): void {
   if (typeof window === 'undefined') return;
   try {
-    const validGrade = grade === 0 ? 1 : grade;
+    const validGrade = normalizeSelectableGrade(grade, 1);
     localStorage.setItem(ACTIVE_GRADE_STORAGE_KEY, String(validGrade));
     notifyScheduleChange();
   } catch (err) {
@@ -633,11 +638,11 @@ export function upsertCourse(course: CourseItem): void {
 }
 
 export function addCourse(course: Partial<CourseItem>): CourseItem {
-  const gradeNum = typeof course.grade === 'number' && course.grade > 0 ? course.grade : 1;
+  const gradeNum = isValidStoredGrade(course.grade) ? course.grade : 1;
   const newItem: CourseItem = {
     id: course.id || 'crs-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
     grade: gradeNum,
-    gradeLabel: course.gradeLabel || `${gradeNum}. Sınıf`,
+    gradeLabel: course.gradeLabel || getScheduleGradeLabel(gradeNum),
     department: (course.department || '').trim(),
     category: (course.category || '').trim(),
     day: course.day || 'Pazartesi',
@@ -684,14 +689,14 @@ function normalizeExam(e: any): ExamItem {
   if (dotMatch) {
     date = `${dotMatch[3]}-${dotMatch[2].padStart(2, '0')}-${dotMatch[1].padStart(2, '0')}`;
   }
-  const gradeNum = typeof e.grade === 'number' && e.grade > 0 ? e.grade : 1;
+  const gradeNum = isValidStoredGrade(e.grade) ? e.grade : 1;
   return {
     ...e,
     date,
     startTime: time,
     time: time,
     grade: gradeNum,
-    gradeLabel: e.gradeLabel || `${gradeNum}. Sınıf`,
+    gradeLabel: e.gradeLabel || getScheduleGradeLabel(gradeNum),
     department: (e.department || '').trim(),
     category: (e.category || '').trim(),
     isEnrolled: e.isEnrolled !== undefined ? e.isEnrolled : true,
@@ -759,11 +764,11 @@ export function upsertExam(exam: ExamItem): void {
 
 export function addExam(exam: Partial<ExamItem>): ExamItem {
   const time = exam.startTime || exam.time || '10:00';
-  const gradeNum = typeof exam.grade === 'number' ? exam.grade : 1;
+  const gradeNum = isValidStoredGrade(exam.grade) ? exam.grade : 1;
   const newItem: ExamItem = normalizeExam({
     id: exam.id || 'ex-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
     grade: gradeNum,
-    gradeLabel: exam.gradeLabel || (gradeNum === 0 ? 'Genel / Ortak' : `${gradeNum}. Sınıf`),
+    gradeLabel: exam.gradeLabel || getScheduleGradeLabel(gradeNum),
     department: (exam.department || '').trim(),
     category: (exam.category || '').trim(),
     courseName: (exam.courseName || '').trim() || 'Ders Adı',

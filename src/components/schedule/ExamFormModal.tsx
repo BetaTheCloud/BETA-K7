@@ -11,6 +11,10 @@ import { ExamItem, ExamType } from '../../types/schedule';
 import { upsertExam } from '../../lib/scheduleStorage';
 import { generateUniqueId } from '../../lib/scheduleParser';
 import { useModalScrollLock } from '../../lib/scrollLock';
+import {
+  SCHEDULE_FORM_GRADE_OPTIONS,
+  getScheduleGradeLabel,
+} from '../../lib/scheduleGrades';
 import toast from 'react-hot-toast';
 
 interface ExamFormModalProps {
@@ -90,7 +94,7 @@ export default function ExamFormModal({
     const exam: ExamItem = {
       id: initialExam?.id || generateUniqueId('exam'),
       grade,
-      gradeLabel: grade === 0 ? 'Genel' : `${grade}. Sınıf`,
+      gradeLabel: getScheduleGradeLabel(grade),
       department: department.trim(),
       examType,
       date,
@@ -154,11 +158,11 @@ export default function ExamFormModal({
                 onChange={(e) => setGrade(Number(e.target.value))}
                 className={inputClass}
               >
-                <option value={1}>1. Sınıf</option>
-                <option value={2}>2. Sınıf</option>
-                <option value={3}>3. Sınıf</option>
-                <option value={4}>4. Sınıf</option>
-                <option value={0}>Ortak / Genel</option>
+                {SCHEDULE_FORM_GRADE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div>

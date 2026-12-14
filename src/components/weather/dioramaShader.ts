@@ -39,6 +39,8 @@ export interface DioramaRenderParams {
   seasonSummer: number;
   seasonAutumn: number;
   seasonWinter: number;
+  // 0..1 cold-weather / frost intensity driven by winter season, live temperature & damp chill
+  winterChill: number;
   // Wind vector (normalized speed in UV/sec)
   windVelX: number;
   windVelY: number;
@@ -168,6 +170,7 @@ export function computeDioramaParams(opts: {
   windSpeed: number;
   windDirection: number;
   rainChance: number;
+  temperature?: number;
   timeStr?: string;
   sunrise?: string;
   sunset?: string;
@@ -321,6 +324,27 @@ export function computeDioramaParams(opts: {
     staggerSports = nightFallback * 0.85;
   }
 
+  // Compute realistic winter chill / frost intensity (0..1) combining winter season, temperature & weather dampness
+  const tempVal = typeof opts.temperature === 'number' && !isNaN(opts.temperature) ? opts.temperature : null;
+  let winterChill = 0;
+  if (opts.season === 'winter') {
+    // Rich unmistakable winter baseline even when simulating Winter on a milder day,
+    // intensifying sharply as real temperature drops below 12°C -> 4°C -> freezing (<= 0°C)
+    const tempCold = tempVal !== null
+      ? 1.0 - smoothstepJS(-2, 14, tempVal)
+      : 0.62;
+    const dampBoost =
+      (preset === 'overcast' ? 0.08 : 0) +
+      (preset === 'fog' ? 0.14 : 0) +
+      (preset === 'drizzle' || preset === 'rain' ? 0.10 : 0) +
+      (preset === 'snow' ? 0.22 : 0);
+    const windChillBoost = clampedWind > 20 ? ((clampedWind - 20) / 35) * 0.08 : 0;
+    winterChill = Math.max(0.58, Math.min(1.0, 0.54 + tempCold * 0.42 + dampBoost + windChillBoost));
+  } else if (tempVal !== null && tempVal < 7) {
+    // Subtle cold-snap frost response during chilly late autumn / early spring mornings
+    winterChill = (1.0 - smoothstepJS(-1, 7, tempVal)) * 0.34;
+  }
+
   return {
     cloudCoverage,
     cloudDensity,
@@ -337,6 +361,7 @@ export function computeDioramaParams(opts: {
     seasonSummer: opts.season === 'summer' ? 1 : 0,
     seasonAutumn: opts.season === 'autumn' ? 1 : 0,
     seasonWinter: opts.season === 'winter' ? 1 : 0,
+    winterChill,
     windVelX: (rawX / normLen) * baseDrift,
     windVelY: (rawY / normLen) * baseDrift,
     windSpeedKmh: clampedWind,
@@ -369,6 +394,7 @@ export function lerpParams(
     seasonSummer: l(current.seasonSummer, target.seasonSummer),
     seasonAutumn: l(current.seasonAutumn, target.seasonAutumn),
     seasonWinter: l(current.seasonWinter, target.seasonWinter),
+    winterChill: l(current.winterChill, target.winterChill),
     windVelX: l(current.windVelX, target.windVelX),
     windVelY: l(current.windVelY, target.windVelY),
     windSpeedKmh: l(current.windSpeedKmh, target.windSpeedKmh),

@@ -524,12 +524,28 @@ export default function AcademicCvTab({ onOpenProfile }: AcademicCvTabProps) {
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                   <div className="sm:col-span-12">
-                    <label className={LABEL_CLASS}>Kurum / Üniversite Adı</label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-semibold text-stone-600 dark:text-white/75">
+                        Kurum / Üniversite Adı{' '}
+                        <span className="font-normal text-stone-400 dark:text-white/45">
+                          (İsteğe Bağlı)
+                        </span>
+                      </label>
+                      {cv.institution.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => updateCv((p) => ({ ...p, institution: '' }))}
+                          className="text-[11px] font-semibold text-stone-500 dark:text-white/55 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                        >
+                          Temizle
+                        </button>
+                      )}
+                    </div>
                     <input
                       type="text"
                       value={cv.institution}
                       onChange={(e) => updateCv((p) => ({ ...p, institution: e.target.value }))}
-                      placeholder="Kilis 7 Aralık Üniversitesi"
+                      placeholder="Opsiyonel — Örn. Kilis 7 Aralık Üniversitesi (Boş bırakılırsa CV'de görünmez)"
                       className={INPUT_CLASS}
                     />
                   </div>

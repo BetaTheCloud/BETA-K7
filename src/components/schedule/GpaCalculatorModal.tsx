@@ -30,6 +30,7 @@ import {
   calculateSemesterGpa,
   calculateCumulativeGpa,
   getStoredGpaCourses,
+  hasStoredGpaCourses,
   saveStoredGpaCourses,
   syncGpaCoursesFromSchedule,
   scoreToLetterGrade,
@@ -75,9 +76,8 @@ export default function GpaCalculatorModal({
     setActiveTab(initialTab);
     setConfirmingReset(false);
     const loadGpa = () => {
-      const stored = getStoredGpaCourses();
-      if (stored.length > 0) {
-        setGpaCourses(stored);
+      if (hasStoredGpaCourses()) {
+        setGpaCourses(getStoredGpaCourses());
       } else {
         const synced = syncGpaCoursesFromSchedule(courses);
         setGpaCourses(synced);

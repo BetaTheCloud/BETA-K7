@@ -78,6 +78,7 @@ import {
   ASSIGNMENTS_CHANGED_EVENT,
 } from '../lib/scheduleAssignmentsStorage';
 import { CourseItem, ExamItem, CourseNoteItem, AssignmentItem } from '../types/schedule';
+import { isValidSelectableGrade, normalizeSelectableGrade } from '../lib/scheduleGrades';
 import toast from 'react-hot-toast';
 
 export default function SchedulePage() {
@@ -115,7 +116,7 @@ export default function SchedulePage() {
     const gradeParam = searchParams.get('grade') || (location.state as any)?.grade;
     if (gradeParam !== null && gradeParam !== undefined) {
       const parsedGrade = parseInt(String(gradeParam), 10);
-      if (!Number.isNaN(parsedGrade) && parsedGrade >= 1 && parsedGrade <= 4) {
+      if (isValidSelectableGrade(parsedGrade)) {
         setSelectedGrade(parsedGrade);
         setActiveGrade(parsedGrade);
       }
@@ -139,14 +140,21 @@ export default function SchedulePage() {
       setAssignmentInitialCourse(null);
       setIsAssignmentFormOpen(true);
     }
-  }, [searchParams, location.state]);
+
+    if (searchParams.has('action') || searchParams.has('gpaTab') || searchParams.has('grade')) {
+      const cleaned = new URLSearchParams(searchParams);
+      cleaned.delete('action');
+      cleaned.delete('gpaTab');
+      cleaned.delete('grade');
+      setSearchParams(cleaned, { replace: true });
+    }
+  }, [searchParams, setSearchParams, location.state]);
   const [courses, setCourses] = useState<CourseItem[]>(getStoredCourses);
   const [exams, setExams] = useState<ExamItem[]>(getStoredExams);
   const [notes, setNotes] = useState<CourseNoteItem[]>(getStoredCourseNotes);
   const [assignments, setAssignments] = useState<AssignmentItem[]>(getStoredAssignments);
   const [selectedGrade, setSelectedGrade] = useState<number>(() => {
-    const g = getActiveGrade();
-    return g > 0 ? g : 1;
+    return normalizeSelectableGrade(getActiveGrade(), 1);
   });
   const [onlyEnrolled, setOnlyEnrolled] = useState<boolean>(false);
 
@@ -186,7 +194,8 @@ export default function SchedulePage() {
     setExams(getStoredExams());
     setNotes(getStoredCourseNotes());
     setAssignments(getStoredAssignments());
-    setSelectedGrade(getActiveGrade());
+    const nextGrade = getActiveGrade();
+    setSelectedGrade(normalizeSelectableGrade(nextGrade, 1));
   }, []);
 
   useEffect(() => {
@@ -944,10 +953,10 @@ export default function SchedulePage() {
           setEditingCourse(null);
         }}
         initialCourse={editingCourse}
-        defaultGrade={selectedGrade > 0 ? selectedGrade : 1}
+        defaultGrade={normalizeSelectableGrade(selectedGrade, 1)}
         onSaved={(savedCourse) => {
           reloadData();
-          if (savedCourse && savedCourse.grade && savedCourse.grade !== selectedGrade) {
+          if (savedCourse && isValidSelectableGrade(savedCourse.grade) && savedCourse.grade !== selectedGrade) {
             handleGradeChange(savedCourse.grade);
           }
         }}
@@ -960,10 +969,10 @@ export default function SchedulePage() {
           setEditingExam(null);
         }}
         initialExam={editingExam}
-        defaultGrade={selectedGrade > 0 ? selectedGrade : 1}
+        defaultGrade={normalizeSelectableGrade(selectedGrade, 1)}
         onSaved={(savedExam) => {
           reloadData();
-          if (savedExam && savedExam.grade && savedExam.grade !== selectedGrade) {
+          if (savedExam && isValidSelectableGrade(savedExam.grade) && savedExam.grade !== selectedGrade) {
             handleGradeChange(savedExam.grade);
           }
         }}
@@ -990,7 +999,7 @@ export default function SchedulePage() {
           setAssignmentInitialCourse(null);
         }}
         courses={courses}
-        defaultGrade={selectedGrade > 0 ? selectedGrade : 1}
+        defaultGrade={normalizeSelectableGrade(selectedGrade, 1)}
         initialCourse={assignmentInitialCourse}
         initialAssignment={editingAssignment}
         onSaved={reloadData}

@@ -37,6 +37,10 @@ import {
   parseAndValidateSchedulePackage,
   applySchedulePackage
 } from '../../lib/scheduleTemplate';
+import {
+  SCHEDULE_FORM_GRADE_OPTIONS,
+  getScheduleGradeLabel,
+} from '../../lib/scheduleGrades';
 
 interface ScheduleTemplateModalProps {
   isOpen: boolean;
@@ -347,10 +351,11 @@ export default function ScheduleTemplateModal({
                         onChange={(e) => setExportGrade(Number(e.target.value))}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1a2c36] text-xs sm:text-sm text-stone-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 [color-scheme:light] dark:[color-scheme:dark]"
                       >
-                        <option value={1}>1. Sınıf</option>
-                        <option value={2}>2. Sınıf</option>
-                        <option value={3}>3. Sınıf</option>
-                        <option value={4}>4. Sınıf</option>
+                        {SCHEDULE_FORM_GRADE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -508,7 +513,10 @@ export default function ScheduleTemplateModal({
                       </h4>
                       {stagedPackage.metadata.department && (
                         <p className="text-xs text-stone-500 dark:text-stone-400">
-                          Bölüm: {stagedPackage.metadata.department} {stagedPackage.metadata.grade ? `(${stagedPackage.metadata.grade}. Sınıf)` : ''}
+                          Bölüm: {stagedPackage.metadata.department}{' '}
+                          {stagedPackage.metadata.grade
+                            ? `(${stagedPackage.metadata.gradeLabel || getScheduleGradeLabel(stagedPackage.metadata.grade)})`
+                            : ''}
                         </p>
                       )}
                     </div>

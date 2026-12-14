@@ -18,6 +18,12 @@ import {
   getStoredGpaCourses,
   saveStoredGpaCourses
 } from './gpaCalculator';
+import {
+  GRADUATE_GRADE,
+  HAZIRLIK_GRADE,
+  getScheduleGradeLabel,
+  isValidSelectableGrade
+} from './scheduleGrades';
 
 const WEEKDAY_SLOTS: Array<{ day: DayOfWeek; startTime: string; endTime: string }> = [
   { day: 'Pazartesi', startTime: '08:30', endTime: '10:15' },
@@ -63,10 +69,14 @@ export function getBolognaCourseCredits(course: BolognaCourse): number {
   return 3;
 }
 
-export function semesterToScheduleGrade(semester: number): number {
-  if (semester === 0) return 0;
+export function semesterToScheduleGrade(semester: number, degreeType?: string): number {
+  if (semester === 0) return HAZIRLIK_GRADE;
+  const normalizedDegree = (degreeType || '').trim().toLowerCase();
+  if (normalizedDegree === 'yls' || normalizedDegree === 'dok') {
+    return GRADUATE_GRADE;
+  }
   if (!semester || semester < 0) return 1;
-  return Math.min(4, Math.max(1, Math.ceil(semester / 2)));
+  return Math.min(6, Math.max(1, Math.ceil(semester / 2)));
 }
 
 export function isBolognaCourseInSchedule(
@@ -127,15 +137,23 @@ export function buildCourseDraftFromBologna(
   meta: {
     departmentName?: string;
     facultyName?: string;
+    degreeType?: string;
     existingCourses?: CourseItem[];
   } = {}
 ): Partial<CourseItem> {
   const existingCourses = meta.existingCourses ?? getStoredCourses();
-  const grade = semesterToScheduleGrade(course.semester);
+  const grade = semesterToScheduleGrade(course.semester, meta.degreeType);
   const slot = findNextAvailableSlot(grade, existingCourses, existingCourses.length);
   const ects = getBolognaCourseCredits(course);
   const localCredit = course.credit !== undefined && course.credit !== null ? String(course.credit).trim() : '';
-  const semesterTag = course.semester === 0 ? 'Hazırlık' : `${course.semester}. Yarıyıl`;
+  const degreeTag =
+    meta.degreeType === 'yls'
+      ? 'Yüksek Lisans · '
+      : meta.degreeType === 'dok'
+        ? 'Doktora · '
+        : '';
+  const semesterTag =
+    course.semester === 0 ? 'Hazırlık Sınıfı' : `${degreeTag}${course.semester}. Yarıyıl`;
   const creditParts: string[] = [`${ects} AKTS`];
   if (localCredit) {
     creditParts.push(`Kredi: ${localCredit}`);
@@ -143,7 +161,7 @@ export function buildCourseDraftFromBologna(
 
   return {
     grade,
-    gradeLabel: grade === 0 ? 'Ortak / Seçmeli' : `${grade}. Sınıf`,
+    gradeLabel: getScheduleGradeLabel(grade),
     department: (meta.departmentName || '').trim(),
     category: (course.type || 'Zorunlu').trim(),
     day: slot.day,
@@ -173,6 +191,7 @@ export function addBolognaCoursesToSchedule(
   meta: {
     departmentName?: string;
     facultyName?: string;
+    degreeType?: string;
     switchActiveGrade?: boolean;
   } = {}
 ): AddToScheduleResult {
@@ -185,7 +204,7 @@ export function addBolognaCoursesToSchedule(
   let addedCount = 0;
   let skippedCount = 0;
   let totalEctsAdded = 0;
-  const targetGrade = semesterToScheduleGrade(bolognaCourses[0].semester);
+  const targetGrade = semesterToScheduleGrade(bolognaCourses[0].semester, meta.degreeType);
 
   for (let i = 0; i < bolognaCourses.length; i++) {
     const bc = bolognaCourses[i];
@@ -194,20 +213,27 @@ export function addBolognaCoursesToSchedule(
       continue;
     }
 
-    const grade = semesterToScheduleGrade(bc.semester);
+    const grade = semesterToScheduleGrade(bc.semester, meta.degreeType);
     const slot = findNextAvailableSlot(grade, workingList, workingList.length + i);
     const ects = getBolognaCourseCredits(bc);
     const creditParts: string[] = [`${ects} AKTS`];
     if (bc.credit && String(bc.credit).trim()) {
       creditParts.push(`Kredi: ${String(bc.credit).trim()}`);
     }
-    const semesterTag = bc.semester === 0 ? 'Hazırlık' : `${bc.semester}. Yarıyıl`;
+    const degreeTag =
+      meta.degreeType === 'yls'
+        ? 'Yüksek Lisans · '
+        : meta.degreeType === 'dok'
+          ? 'Doktora · '
+          : '';
+    const semesterTag =
+      bc.semester === 0 ? 'Hazırlık Sınıfı' : `${degreeTag}${bc.semester}. Yarıyıl`;
     const noteText = `Bologna (${semesterTag} • ${creditParts.join(' • ')}) — Ders saati ve dersliği programınızdan düzenleyebilirsiniz.`;
 
     const newCourse: CourseItem = {
       id: `bologna-crs-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
       grade,
-      gradeLabel: `${grade}. Sınıf`,
+      gradeLabel: getScheduleGradeLabel(grade),
       department: (meta.departmentName || '').trim(),
       category: (bc.type || 'Zorunlu').trim(),
       day: slot.day,
@@ -231,7 +257,7 @@ export function addBolognaCoursesToSchedule(
 
   if (addedCount > 0) {
     saveStoredCourses(workingList);
-    if (meta.switchActiveGrade !== false) {
+    if (meta.switchActiveGrade !== false && isValidSelectableGrade(targetGrade)) {
       setActiveGrade(targetGrade);
     }
   }

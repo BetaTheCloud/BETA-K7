@@ -25,8 +25,7 @@ import {
 const A4_W = 1240;
 const A4_H = 1754;
 const MARGIN = 78;
-const FOOTER_Y = A4_H - 76;
-const CONTENT_BOTTOM = FOOTER_Y - 28;
+const CONTENT_BOTTOM = A4_H - MARGIN;
 
 const FONT_DISPLAY = '"Outfit", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
 const FONT_BODY = '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
@@ -53,7 +52,6 @@ interface CvLabels {
   contact: string;
   thesisPrefix: string;
   emptyNotice: string;
-  pageOf: (page: number, total: number) => string;
 }
 
 const LABELS_BY_LANG: Record<CvLanguageMode, CvLabels> = {
@@ -73,7 +71,6 @@ const LABELS_BY_LANG: Record<CvLanguageMode, CvLabels> = {
     contact: 'İLETİŞİM',
     thesisPrefix: 'Tez:',
     emptyNotice: 'Özgeçmiş bölümlerini sol panelden doldurdukça A4 önizleme anında güncellenir.',
-    pageOf: (p, t) => `Sayfa ${p} / ${t}`,
   },
   en: {
     docSubtitle: 'CURRICULUM VITAE',
@@ -91,7 +88,6 @@ const LABELS_BY_LANG: Record<CvLanguageMode, CvLabels> = {
     contact: 'CONTACT',
     thesisPrefix: 'Thesis:',
     emptyNotice: 'Fill in the sections on the left panel to populate your live A4 CV preview.',
-    pageOf: (p, t) => `Page ${p} / ${t}`,
   },
 };
 
@@ -322,101 +318,18 @@ class CvPageWriter {
     this.ctx = ctx;
 
     if (this.isSidebar) {
-      // Subtle matching left architectural column on continuation pages
+      // Keep clean left structural column tint without any running header text
       ctx.fillStyle = this.palette.softBg;
       ctx.fillRect(0, 0, this.sidebarW, A4_H);
-      ctx.fillStyle = this.palette.primary;
-      ctx.fillRect(0, 0, this.sidebarW, 10);
       ctx.strokeStyle = this.palette.border;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(this.sidebarW, 0);
       ctx.lineTo(this.sidebarW, A4_H);
       ctx.stroke();
-
-      // Quiet identity reminder inside left column top
-      ctx.fillStyle = this.palette.primary;
-      ctx.font = `700 13px ${FONT_BODY}`;
-      ctx.fillText(
-        truncateToWidth(ctx, this.labels.docSubtitle, this.sidebarW - 64),
-        32,
-        46
-      );
-      ctx.fillStyle = INK_DARK;
-      ctx.font = `700 19px ${FONT_DISPLAY}`;
-      const nameLines = wrapTextLines(
-        ctx,
-        `${this.identity.title} ${this.identity.fullName}`.trim(),
-        this.sidebarW - 64
-      );
-      let sy = drawLines(ctx, nameLines, 32, 72, 26);
-      if (this.identity.department) {
-        ctx.fillStyle = INK_MUTED;
-        ctx.font = `500 14px ${FONT_BODY}`;
-        const deptLines = wrapTextLines(ctx, this.identity.department, this.sidebarW - 64);
-        sy = drawLines(ctx, deptLines, 32, sy + 6, 20);
-      }
-      if (this.identity.email) {
-        ctx.fillStyle = INK_SUBTLE;
-        ctx.font = `500 13px ${FONT_BODY}`;
-        ctx.fillText(truncateToWidth(ctx, this.identity.email, this.sidebarW - 64), 32, sy + 12);
-      }
-
-      // Running top accent bar on right column
-      ctx.fillStyle = this.palette.primary;
-      ctx.fillRect(this.bodyX, 46, 44, 4);
-      ctx.fillStyle = INK_SUBTLE;
-      ctx.font = `600 13px ${FONT_BODY}`;
-      ctx.fillText(
-        truncateToWidth(
-          ctx,
-          `${this.identity.title} ${this.identity.fullName} · ${this.labels.docSubtitle}`,
-          this.bodyW - 60
-        ),
-        this.bodyX + 56,
-        41
-      );
-      ctx.strokeStyle = RULE_LIGHT;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(this.bodyX, 74);
-      ctx.lineTo(this.bodyX + this.bodyW, 74);
-      ctx.stroke();
-      this.y = 104;
-    } else {
-      // Classic / Editorial running header
-      ctx.fillStyle = this.palette.primary;
-      ctx.fillRect(0, 0, A4_W, 8);
-
-      ctx.fillStyle = this.palette.primary;
-      ctx.font = `700 14px ${FONT_DISPLAY}`;
-      ctx.fillText(
-        truncateToWidth(
-          ctx,
-          `${this.identity.title} ${this.identity.fullName}`.trim(),
-          this.bodyW * 0.62
-        ),
-        this.bodyX,
-        44
-      );
-
-      ctx.save();
-      ctx.textAlign = 'right';
-      ctx.fillStyle = INK_SUBTLE;
-      ctx.font = `600 13px ${FONT_BODY}`;
-      ctx.fillText(this.labels.docSubtitle, this.bodyX + this.bodyW, 45);
-      ctx.restore();
-
-      ctx.strokeStyle = RULE_LIGHT;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(this.bodyX, 74);
-      ctx.lineTo(this.bodyX + this.bodyW, 74);
-      ctx.stroke();
-
-      this.y = 104;
     }
 
+    this.y = MARGIN;
     return ctx;
   }
 
@@ -452,49 +365,6 @@ class CvPageWriter {
 
     this.y += headerHeight;
   }
-
-  stampFooters(): void {
-    const total = this.pages.length;
-    const dateStr = new Date().toLocaleDateString('tr-TR', {
-      month: 'long',
-      year: 'numeric',
-    });
-
-    this.pages.forEach((canvas, idx) => {
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.save();
-      ctx.textBaseline = 'top';
-
-      const lineStartX = this.isSidebar ? this.bodyX : MARGIN;
-      const lineEndX = A4_W - MARGIN;
-
-      ctx.strokeStyle = RULE_LIGHT;
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.moveTo(lineStartX, FOOTER_Y);
-      ctx.lineTo(lineEndX, FOOTER_Y);
-      ctx.stroke();
-
-      ctx.fillStyle = INK_SUBTLE;
-      ctx.font = `500 13px ${FONT_BODY}`;
-      ctx.textAlign = 'left';
-      ctx.fillText(
-        truncateToWidth(
-          ctx,
-          `${this.identity.institution} · ${dateStr}`,
-          lineEndX - lineStartX - 150
-        ),
-        lineStartX,
-        FOOTER_Y + 14
-      );
-
-      ctx.textAlign = 'right';
-      ctx.font = `600 13px ${FONT_BODY}`;
-      ctx.fillText(this.labels.pageOf(idx + 1, total), lineEndX, FOOTER_Y + 14);
-      ctx.restore();
-    });
-  }
 }
 
 function drawClassicHeader(
@@ -516,18 +386,13 @@ function drawClassicHeader(
   const textW = hasPhoto ? writer.bodyW - photoSize - 32 : writer.bodyW;
   let y = 52;
 
-  // Institution & CV subtitle kicker
+  // Optional institution & CV subtitle kicker
+  const classicKicker = identity.institution
+    ? `${identity.institution.toLocaleUpperCase('tr-TR')}  ·  ${labels.docSubtitle}`
+    : labels.docSubtitle;
   ctx.fillStyle = palette.primary;
   ctx.font = `700 13px ${FONT_BODY}`;
-  ctx.fillText(
-    truncateToWidth(
-      ctx,
-      `${identity.institution.toLocaleUpperCase('tr-TR')}  ·  ${labels.docSubtitle}`,
-      textW
-    ),
-    writer.bodyX,
-    y
-  );
+  ctx.fillText(truncateToWidth(ctx, classicKicker, textW), writer.bodyX, y);
   y += 26;
 
   // Title + Full Name
@@ -640,17 +505,12 @@ function drawEditorialHeader(
   }
 
   let ty = Math.max(40, Math.round((bannerH - textBlockH) / 2));
+  const editorialKicker = identity.institution
+    ? `${identity.institution.toLocaleUpperCase('tr-TR')}  ·  ${labels.docSubtitle}`
+    : labels.docSubtitle;
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
   ctx.font = `700 13px ${FONT_BODY}`;
-  ctx.fillText(
-    truncateToWidth(
-      ctx,
-      `${identity.institution.toLocaleUpperCase('tr-TR')}  ·  ${labels.docSubtitle}`,
-      textW
-    ),
-    textX,
-    ty
-  );
+  ctx.fillText(truncateToWidth(ctx, editorialKicker, textW), textX, ty);
   ty += 26;
 
   ctx.fillStyle = '#ffffff';
@@ -875,17 +735,12 @@ function drawSidebarLayoutFirstPage(
 
   // Right column top identity block
   let ry = 56;
+  const sidebarKicker = identity.institution
+    ? `${identity.institution.toLocaleUpperCase('tr-TR')}  ·  ${labels.docSubtitle}`
+    : labels.docSubtitle;
   ctx.fillStyle = palette.primary;
   ctx.font = `700 13px ${FONT_BODY}`;
-  ctx.fillText(
-    truncateToWidth(
-      ctx,
-      `${identity.institution.toLocaleUpperCase('tr-TR')}  ·  ${labels.docSubtitle}`,
-      writer.bodyW
-    ),
-    writer.bodyX,
-    ry
-  );
+  ctx.fillText(truncateToWidth(ctx, sidebarKicker, writer.bodyW), writer.bodyX, ry);
   ry += 26;
 
   ctx.fillStyle = INK_DARK;
@@ -987,7 +842,6 @@ export async function renderAcademicCvPages(
     ctx.font = `500 15px ${FONT_BODY}`;
     const emptyLines = wrapTextLines(ctx, labels.emptyNotice, writer.bodyW - 48);
     drawLines(ctx, emptyLines, writer.bodyX + 24, writer.y + 34, 24);
-    writer.stampFooters();
     return writer.pages;
   }
 
@@ -1357,7 +1211,6 @@ export async function renderAcademicCvPages(
     }
   }
 
-  writer.stampFooters();
   return writer.pages;
 }
 

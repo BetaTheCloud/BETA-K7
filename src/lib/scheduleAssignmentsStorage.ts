@@ -10,6 +10,7 @@ import {
   AssignmentPriority
 } from '../types/schedule';
 import { formatIsoDateOffset } from './utils';
+import { getScheduleGradeLabel } from './scheduleGrades';
 
 const ASSIGNMENTS_STORAGE_KEY = 'k7_schedule_assignments_v1';
 const ASSIGNMENTS_INIT_KEY = 'k7_schedule_assignments_init_v1';
@@ -123,7 +124,7 @@ function normalizeAssignment(raw: Partial<AssignmentItem>): AssignmentItem {
     courseCode: (raw.courseCode || '').trim().toUpperCase(),
     courseName: (raw.courseName || '').trim() || 'Genel Ders',
     grade: gradeNum,
-    gradeLabel: raw.gradeLabel || (gradeNum === 0 ? 'Genel / Ortak' : `${gradeNum}. Sınıf`),
+    gradeLabel: raw.gradeLabel || getScheduleGradeLabel(gradeNum),
     title: (raw.title || '').trim() || 'Teslim Görevi',
     category: validCategories.includes(raw.category as AssignmentCategory)
       ? (raw.category as AssignmentCategory)

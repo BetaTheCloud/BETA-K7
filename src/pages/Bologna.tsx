@@ -215,7 +215,7 @@ const FALLBACK_BOLOGNA_FACULTIES: Record<string, BolognaFaculty[]> = {
  * Helper to compute rich descriptive Turkish labels for semesters
  * (1. Sınıf - Güz Dönemi, Hazırlık Sınıfı, vb.)
  */
-export function getSemesterInfo(semester: number) {
+export function getSemesterInfo(semester: number, degreeType?: string) {
   if (semester === 0) {
     return {
       semesterNumber: 0,
@@ -227,9 +227,23 @@ export function getSemesterInfo(semester: number) {
     };
   }
 
-  const grade = Math.ceil(semester / 2);
   const isFall = semester % 2 === 1;
   const termText = isFall ? 'Güz Dönemi' : 'Bahar Dönemi';
+  const normalizedDegree = (degreeType || '').trim().toLowerCase();
+
+  if (normalizedDegree === 'yls' || normalizedDegree === 'dok') {
+    const degreeLabel = normalizedDegree === 'dok' ? 'Doktora' : 'Yüksek Lisans';
+    return {
+      semesterNumber: semester,
+      title: `${semester}. Yarıyıl (${degreeLabel} - ${termText})`,
+      shortLabel: `${semester}. Yarıyıl`,
+      classText: degreeLabel,
+      termText,
+      fullTitle: `${semester}. Yarıyıl (${degreeLabel} - ${termText})`
+    };
+  }
+
+  const grade = Math.ceil(semester / 2);
 
   return {
     semesterNumber: semester,
@@ -280,9 +294,10 @@ export default function Bologna() {
     return buildCourseDraftFromBologna(activeDraftBolognaCourse, {
       departmentName: activeDepartment?.name,
       facultyName: activeFaculty?.name,
+      degreeType: activeDegreeType?.id,
       existingCourses: scheduleCourses,
     });
-  }, [activeDraftBolognaCourse, activeDepartment?.name, activeFaculty?.name, scheduleCourses]);
+  }, [activeDraftBolognaCourse, activeDepartment?.name, activeFaculty?.name, activeDegreeType?.id, scheduleCourses]);
 
   useEffect(() => {
     const syncSchedule = () => setScheduleCourses(getStoredCourses());
@@ -392,8 +407,8 @@ export default function Bologna() {
   };
 
   const handleTransferCourseToSchedule = (course: BolognaCourse) => {
+    const targetGrade = semesterToScheduleGrade(course.semester, activeDegreeType?.id);
     if (isBolognaCourseInSchedule(course, scheduleCourses)) {
-      const targetGrade = semesterToScheduleGrade(course.semester);
       navigate(`/schedule?grade=${targetGrade}`);
       return;
     }
@@ -402,7 +417,7 @@ export default function Bologna() {
     setScheduleQueueIndex(0);
     setScheduleQueueContextLabel(null);
     setScheduleQueueAddedCount(0);
-    setScheduleQueueLastGrade(semesterToScheduleGrade(course.semester));
+    setScheduleQueueLastGrade(targetGrade);
   };
 
   const handleTransferCourseToGpa = (course: BolognaCourse) => {
@@ -431,6 +446,7 @@ export default function Bologna() {
 
     const result = importBolognaCourseToAcademy(course, {
       departmentName: activeDepartment?.name,
+      degreeType: activeDegreeType?.id,
     });
     setAcademyCourses(getSectionCourses());
 
@@ -450,7 +466,7 @@ export default function Bologna() {
 
   const handleTransferSemesterToSchedule = (semCourses: BolognaCourse[], semesterLabel: string) => {
     if (!semCourses.length) return;
-    const targetGrade = semesterToScheduleGrade(semCourses[0].semester);
+    const targetGrade = semesterToScheduleGrade(semCourses[0].semester, activeDegreeType?.id);
     const pendingCourses = semCourses.filter((c) => !isBolognaCourseInSchedule(c, scheduleCourses));
     if (pendingCourses.length === 0) {
       navigate(`/schedule?grade=${targetGrade}`);
@@ -612,7 +628,7 @@ export default function Bologna() {
         facultyName: activeFaculty?.name,
         departmentName: activeDepartment?.name,
         course: activeCourse,
-        semesterTitle: getSemesterInfo(activeCourse.semester).title
+        semesterTitle: getSemesterInfo(activeCourse.semester, activeDegreeType?.id).title
       });
       if (result.success) {
         toast.success(result.message);
@@ -648,7 +664,7 @@ export default function Bologna() {
         : allSemCourses;
 
       const totalEcts = allSemCourses.reduce((sum, c) => sum + (c.ects || 0), 0);
-      const info = getSemesterInfo(sem);
+      const info = getSemesterInfo(sem, activeDegreeType?.id);
 
       return {
         semester: sem,
@@ -663,7 +679,7 @@ export default function Bologna() {
       if (query) return group.matchingCoursesCount > 0;
       return group.totalCourses > 0;
     });
-  }, [activeDepartment, searchQuery]);
+  }, [activeDepartment, searchQuery, activeDegreeType?.id]);
 
   if (loading) {
     return <LoadingState message="Bologna Bilgi Paketi Yükleniyor..." subtitle="Program ve müfredat verileri alınıyor" />;
@@ -939,7 +955,7 @@ export default function Bologna() {
                     key={dep.id}
                     onClick={async () => {
                       if (!dep.courses && dep.sUnitId) {
-                        const courseCacheKey = `k7_bologna_courses_${dep.sUnitId}`;
+                        const courseCacheKey = `k7_bologna_courses_v2_${dep.sUnitId}`;
                         const cachedCourses = getStoredWithTTL<BolognaCourse[]>(courseCacheKey, CACHE_TTL.BOLOGNA, []);
                         if (cachedCourses.isFresh && cachedCourses.data.length > 0) {
                           setActiveDepartment({ ...dep, courses: cachedCourses.data });
@@ -1284,13 +1300,19 @@ export default function Bologna() {
                                         <tr
                                           key={course.id}
                                           onClick={async () => {
-                                            const detailKey = `k7_bologna_detail_${activeDepartment?.sUnitId}_${course.code}_${course.detailTarget}`;
+                                            const detailKey = `k7_bologna_detail_v2_${activeDepartment?.sUnitId}_${course.code}_${course.detailTarget}`;
                                             const cached = getStoredWithTTL<any>(detailKey, CACHE_TTL.BOLOGNA, null);
+                                            let resolvedCourse: BolognaCourse = { ...course };
+
                                             if (cached.isFresh && cached.data) {
-                                              course.description = cached.data.description || course.description;
-                                              course.outcomes = cached.data.outcomes || [];
-                                              course.weeklyTopics = cached.data.weeklyTopics || [];
-                                              course.detailsLoaded = true;
+                                              resolvedCourse = {
+                                                ...course,
+                                                description: cached.data.description || course.description,
+                                                language: cached.data.language || course.language,
+                                                outcomes: cached.data.outcomes || [],
+                                                weeklyTopics: cached.data.weeklyTopics || [],
+                                                detailsLoaded: true,
+                                              };
                                             } else if (!course.detailsLoaded && course.detailTarget && activeDepartment?.sUnitId) {
                                               setLoading(true);
                                               try {
@@ -1303,10 +1325,14 @@ export default function Bologna() {
                                                 );
                                                 if (res.ok) {
                                                   const details = await res.json();
-                                                  course.description = details.description || course.description;
-                                                  course.outcomes = details.outcomes || [];
-                                                  course.weeklyTopics = details.weeklyTopics || [];
-                                                  course.detailsLoaded = true;
+                                                  resolvedCourse = {
+                                                    ...course,
+                                                    description: details.description || course.description,
+                                                    language: details.language || course.language,
+                                                    outcomes: details.outcomes || [],
+                                                    weeklyTopics: details.weeklyTopics || [],
+                                                    detailsLoaded: true,
+                                                  };
                                                   setStoredWithTTL(detailKey, details);
                                                 }
                                               } catch (err) {
@@ -1314,7 +1340,20 @@ export default function Bologna() {
                                               }
                                               setLoading(false);
                                             }
-                                            setActiveCourse({ ...course });
+
+                                            if (resolvedCourse.detailsLoaded && activeDepartment?.courses) {
+                                              setActiveDepartment((prev) =>
+                                                prev && prev.courses
+                                                  ? {
+                                                      ...prev,
+                                                      courses: prev.courses.map((c) =>
+                                                        c.id === resolvedCourse.id ? resolvedCourse : c
+                                                      ),
+                                                    }
+                                                  : prev
+                                              );
+                                            }
+                                            setActiveCourse(resolvedCourse);
                                           }}
                                           className="border-b border-stone-100 dark:border-white/5 hover:bg-amber-500/5 dark:hover:bg-white/5 cursor-pointer transition-colors group"
                                         >
@@ -1447,7 +1486,7 @@ export default function Bologna() {
 
               <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="text-xs font-semibold text-stone-500 dark:text-white/60">
-                  {getSemesterInfo(activeCourse.semester).title}
+                  {getSemesterInfo(activeCourse.semester, activeDegreeType?.id).title}
                 </span>
                 <button
                   type="button"

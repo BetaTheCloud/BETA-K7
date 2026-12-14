@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -139,8 +139,20 @@ export default function SectionProgressTab({
     };
   }, []);
 
+  const appliedInitialCourseRef = useRef<string | null>(
+    initialCourseId && courses.some((c) => c.id === initialCourseId) ? initialCourseId : null
+  );
+
   useEffect(() => {
-    if (initialCourseId && courses.some((c) => c.id === initialCourseId)) {
+    if (!initialCourseId) {
+      appliedInitialCourseRef.current = null;
+      return;
+    }
+    if (
+      appliedInitialCourseRef.current !== initialCourseId &&
+      courses.some((c) => c.id === initialCourseId)
+    ) {
+      appliedInitialCourseRef.current = initialCourseId;
       setSelectedCourseId(initialCourseId);
       setGradeFilter('all');
     }
@@ -164,13 +176,15 @@ export default function SectionProgressTab({
   // Count courses per class level
   const gradeCounts = useMemo(() => {
     const counts: Record<CourseGradeLevel, number> = {
+      hazirlik: 0,
       '1': 0,
       '2': 0,
       '3': 0,
       '4': 0,
+      '5': 0,
+      '6': 0,
       yl: 0,
       dr: 0,
-      hazirlik: 0,
       ortak: 0,
     };
     sortedCourses.forEach((c) => {
@@ -180,10 +194,10 @@ export default function SectionProgressTab({
     return counts;
   }, [sortedCourses]);
 
-  // Always show 1-4. Sınıf plus any extra grade levels that currently have courses
+  // Always show 1-4. Sınıf plus any extra grade levels (Hazırlık, 5-6. Sınıf, YL, DR, Ortak) that have courses
   const visibleGradeFilters = useMemo(() => {
     const core: CourseGradeLevel[] = ['1', '2', '3', '4'];
-    const extras: CourseGradeLevel[] = ['hazirlik', 'yl', 'dr', 'ortak'].filter(
+    const extras: CourseGradeLevel[] = ['hazirlik', '5', '6', 'yl', 'dr', 'ortak'].filter(
       (g) => gradeCounts[g as CourseGradeLevel] > 0
     ) as CourseGradeLevel[];
     const combined = [...core, ...extras];

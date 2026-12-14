@@ -24,7 +24,7 @@ export const ACADEMY_DATA_CHANGED_EVENT = 'k7_academy_data_changed';
 
 export type WeekStatus = 'pending' | 'done' | 'partial' | 'makeup';
 
-export type CourseGradeLevel = '1' | '2' | '3' | '4' | 'yl' | 'dr' | 'hazirlik' | 'ortak';
+export type CourseGradeLevel = '1' | '2' | '3' | '4' | '5' | '6' | 'yl' | 'dr' | 'hazirlik' | 'ortak';
 
 export const COURSE_GRADE_LEVELS: Array<{
   value: CourseGradeLevel;
@@ -33,6 +33,13 @@ export const COURSE_GRADE_LEVELS: Array<{
   order: number;
   badgeClass: string;
 }> = [
+  {
+    value: 'hazirlik',
+    label: 'Hazırlık',
+    shortLabel: 'Hazırlık',
+    order: 0,
+    badgeClass: 'bg-teal-500/15 text-teal-800 dark:text-teal-300 border-teal-500/25',
+  },
   {
     value: '1',
     label: '1. Sınıf',
@@ -62,31 +69,38 @@ export const COURSE_GRADE_LEVELS: Array<{
     badgeClass: 'bg-rose-500/15 text-rose-800 dark:text-rose-300 border-rose-500/25',
   },
   {
+    value: '5',
+    label: '5. Sınıf',
+    shortLabel: '5. Sınıf',
+    order: 5,
+    badgeClass: 'bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/25',
+  },
+  {
+    value: '6',
+    label: '6. Sınıf',
+    shortLabel: '6. Sınıf',
+    order: 6,
+    badgeClass: 'bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border-cyan-500/25',
+  },
+  {
     value: 'yl',
     label: 'Yüksek Lisans',
     shortLabel: 'Y. Lisans',
-    order: 5,
+    order: 7,
     badgeClass: 'bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 border-indigo-500/25',
   },
   {
     value: 'dr',
     label: 'Doktora',
     shortLabel: 'Doktora',
-    order: 6,
+    order: 8,
     badgeClass: 'bg-purple-500/15 text-purple-800 dark:text-purple-300 border-purple-500/25',
-  },
-  {
-    value: 'hazirlik',
-    label: 'Hazırlık',
-    shortLabel: 'Hazırlık',
-    order: 0,
-    badgeClass: 'bg-teal-500/15 text-teal-800 dark:text-teal-300 border-teal-500/25',
   },
   {
     value: 'ortak',
     label: 'Ortak / Seçmeli',
     shortLabel: 'Ortak',
-    order: 7,
+    order: 9,
     badgeClass: 'bg-stone-500/15 text-stone-700 dark:text-stone-300 border-stone-400/25',
   },
 ];
@@ -102,15 +116,22 @@ export const COURSE_GRADE_META: Record<
   {} as Record<CourseGradeLevel, { label: string; shortLabel: string; order: number; badgeClass: string }>
 );
 
-export function inferGradeLevelFromSemester(semester?: number): CourseGradeLevel {
+export function inferGradeLevelFromSemester(
+  semester?: number,
+  degreeType?: string
+): CourseGradeLevel {
   const sem = Number(semester);
-  if (!Number.isFinite(sem) || sem < 0) return 'ortak';
   if (sem === 0) return 'hazirlik';
+  const normalizedDegree = (degreeType || '').trim().toLowerCase();
+  if (normalizedDegree === 'yls') return 'yl';
+  if (normalizedDegree === 'dok') return 'dr';
+  if (!Number.isFinite(sem) || sem < 0) return 'ortak';
   if (sem <= 2) return '1';
   if (sem <= 4) return '2';
   if (sem <= 6) return '3';
   if (sem <= 8) return '4';
-  return '4';
+  if (sem <= 10) return '5';
+  return '6';
 }
 
 export function resolveCourseGradeLevel(
@@ -1222,7 +1243,7 @@ export function isBolognaCourseInAcademy(
 
 export function importBolognaCourseToAcademy(
   bolognaCourse: BolognaCourse,
-  options?: { departmentName?: string; termLabel?: string }
+  options?: { departmentName?: string; termLabel?: string; degreeType?: string }
 ): { course: SectionCourse; alreadyExists: boolean } {
   const existingCourses = getSectionCourses();
   const matched = isBolognaCourseInAcademy(bolognaCourse, existingCourses);
@@ -1246,7 +1267,9 @@ export function importBolognaCourseToAcademy(
     const enriched: SectionCourse = {
       ...matched,
       weekCount: maxImportedWeek,
-      gradeLevel: matched.gradeLevel || inferGradeLevelFromSemester(bolognaCourse.semester),
+      gradeLevel:
+        matched.gradeLevel ||
+        inferGradeLevelFromSemester(bolognaCourse.semester, options?.degreeType),
       ects: matched.ects ?? bolognaCourse.ects,
       credit: matched.credit || bolognaCourse.credit,
       language: matched.language || bolognaCourse.language || 'Türkçe',
@@ -1283,13 +1306,18 @@ export function importBolognaCourseToAcademy(
   const sem = Number(bolognaCourse.semester || 0);
   const inferredTerm =
     options?.termLabel ||
-    (sem > 0 ? `${sem}. Yarıyıl (${sem % 2 === 1 ? 'Güz' : 'Bahar'})` : 'Güncel Dönem');
+    (sem === 0
+      ? 'Hazırlık Sınıfı'
+      : sem > 0
+        ? `${sem}. Yarıyıl (${sem % 2 === 1 ? 'Güz' : 'Bahar'})`
+        : 'Güncel Dönem');
 
+  const uidSuffix = Math.random().toString(36).slice(2, 6);
   const newCourse: SectionCourse = {
-    id: `course-${Date.now()}`,
+    id: `course-${Date.now()}-${uidSuffix}`,
     code: (bolognaCourse.code || '').trim().toLocaleUpperCase('tr-TR'),
     title: (bolognaCourse.name || 'İsimsiz Ders').trim(),
-    gradeLevel: inferGradeLevelFromSemester(bolognaCourse.semester),
+    gradeLevel: inferGradeLevelFromSemester(bolognaCourse.semester, options?.degreeType),
     term: inferredTerm,
     weekCount,
     ects: typeof bolognaCourse.ects === 'number' ? bolognaCourse.ects : undefined,
@@ -1310,7 +1338,7 @@ export function importBolognaCourseToAcademy(
     topics,
     sections: [
       {
-        id: `sec-${Date.now()}-main`,
+        id: `sec-${Date.now()}-${uidSuffix}-main`,
         name: 'Genel Sınıf',
         scheduleLabel: '',
         lastNote: '',
@@ -1539,7 +1567,7 @@ export const DEFAULT_ACADEMIC_CV: AcademicCvData = {
   theme: 'burgundy',
   layoutStyle: 'classic',
   languageMode: 'tr',
-  institution: 'Kilis 7 Aralık Üniversitesi',
+  institution: '',
   title: 'Dr. Öğr. Üyesi',
   fullName: '',
   faculty: '',
@@ -1819,7 +1847,7 @@ export function resolveEffectiveCvIdentity(
     .join(' · ');
 
   return {
-    institution: cv.institution.trim() || 'Kilis 7 Aralık Üniversitesi',
+    institution: cv.institution.trim(),
     title: (useProfile && academic.title.trim()) || cv.title.trim() || 'Öğretim Elemanı',
     fullName: (useProfile && academic.fullName.trim()) || cv.fullName.trim() || 'Adınız Soyadınız',
     faculty: (useProfile && academic.faculty.trim()) || cv.faculty.trim(),

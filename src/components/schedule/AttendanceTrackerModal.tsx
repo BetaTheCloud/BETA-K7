@@ -40,6 +40,7 @@ import {
   ATTENDANCE_CHANGED_EVENT
 } from '../../lib/attendanceStorage';
 import { getCurrentDayOfWeek } from '../../lib/scheduleStorage';
+import { compareScheduleGrades, getScheduleGradeLabel } from '../../lib/scheduleGrades';
 import { useModalScrollLock } from '../../lib/scrollLock';
 import toast from 'react-hot-toast';
 
@@ -66,7 +67,7 @@ const DAY_ORDER: Record<DayOfWeek, number> = {
 };
 
 function getGradeLabel(grade: number): string {
-  return grade === 0 ? 'Ortak' : `${grade}. Sınıf`;
+  return getScheduleGradeLabel(grade, 'short');
 }
 
 export default function AttendanceTrackerModal({
@@ -96,15 +97,11 @@ export default function AttendanceTrackerModal({
     [courses]
   );
 
-  // Available grades sorted: 1, 2, 3, 4, then 0 (Ortak)
+  // Available grades sorted: Hazırlık (7), 1..6. Sınıf, Lisansüstü (8), then 0 (Ortak)
   const availableGrades = useMemo(() => {
     const gradeSet = new Set<number>();
     enrolledCourses.forEach((c) => gradeSet.add(c.grade ?? 0));
-    return Array.from(gradeSet).sort((a, b) => {
-      if (a === 0) return 1;
-      if (b === 0) return -1;
-      return a - b;
-    });
+    return Array.from(gradeSet).sort(compareScheduleGrades);
   }, [enrolledCourses]);
 
   // Sync storage records

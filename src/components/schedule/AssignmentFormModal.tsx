@@ -31,6 +31,10 @@ import {
 } from '../../lib/scheduleAssignmentsStorage';
 import { formatIsoDateOffset } from '../../lib/utils';
 import { useModalScrollLock } from '../../lib/scrollLock';
+import {
+  SCHEDULE_FORM_GRADE_OPTIONS,
+  getScheduleGradeLabel,
+} from '../../lib/scheduleGrades';
 import toast from 'react-hot-toast';
 
 interface AssignmentFormModalProps {
@@ -153,14 +157,14 @@ export default function AssignmentFormModal({
     let courseName = '';
     let courseCode = '';
     let grade = customGrade;
-    let gradeLabel = grade === 0 ? 'Genel / Ortak' : `${grade}. Sınıf`;
+    let gradeLabel = getScheduleGradeLabel(grade);
 
     if (activeCourse) {
       courseId = activeCourse.id;
       courseName = activeCourse.courseName;
       courseCode = activeCourse.courseCode || '';
-      grade = activeCourse.grade || 1;
-      gradeLabel = activeCourse.gradeLabel || `${grade}. Sınıf`;
+      grade = typeof activeCourse.grade === 'number' ? activeCourse.grade : 1;
+      gradeLabel = activeCourse.gradeLabel || getScheduleGradeLabel(grade);
     } else {
       if (!customCourseName.trim()) {
         toast.error('Lütfen ilişkili ders adını girin.');
@@ -309,18 +313,18 @@ export default function AssignmentFormModal({
                     Sınıf:
                   </span>
                   <div className="flex items-center gap-1 flex-wrap">
-                    {[1, 2, 3, 4].map((g) => (
+                    {SCHEDULE_FORM_GRADE_OPTIONS.map((opt) => (
                       <button
-                        key={g}
+                        key={opt.value}
                         type="button"
-                        onClick={() => setCustomGrade(g)}
+                        onClick={() => setCustomGrade(opt.value)}
                         className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                          customGrade === g
+                          customGrade === opt.value
                             ? 'bg-[#8a2a43] text-white'
                             : 'bg-white dark:bg-white/10 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-white/10'
                         }`}
                       >
-                        {g}. Sınıf
+                        {opt.shortLabel}
                       </button>
                     ))}
                   </div>

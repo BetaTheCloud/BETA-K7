@@ -25,6 +25,7 @@ import {
   shareScheduleImage
 } from '../../lib/scheduleImageExport';
 import { useModalScrollLock } from '../../lib/scrollLock';
+import { getScheduleGradeLabel, normalizeSelectableGrade } from '../../lib/scheduleGrades';
 import toast from 'react-hot-toast';
 
 interface ScheduleExportImageModalProps {
@@ -44,7 +45,7 @@ export default function ScheduleExportImageModal({
   const [isExporting, setIsExporting] = useState(false);
 
   const gradeCourses = useMemo(() => {
-    const activeG = activeGrade > 0 ? activeGrade : 1;
+    const activeG = normalizeSelectableGrade(activeGrade, 1);
     const filtered = courses.filter((c) => {
       if (!c.isEnrolled) return false;
       if (activeGrade !== 0 && c.grade !== activeG && c.grade !== 0) return false;
@@ -54,7 +55,7 @@ export default function ScheduleExportImageModal({
   }, [courses, activeGrade]);
 
   const enrolledCount = gradeCourses.length;
-  const gradeLabel = activeGrade === 0 ? 'Ortak / Seçmeli' : `${activeGrade}. Sınıf`;
+  const gradeLabel = getScheduleGradeLabel(activeGrade);
 
   useModalScrollLock(isOpen);
 

@@ -44,6 +44,7 @@ import {
   generateMasterBookletPdf,
   MergedCourseGroup
 } from '../../lib/schedulePdfService';
+import { SCHEDULE_GRADE_OPTIONS } from '../../lib/scheduleGrades';
 import toast from 'react-hot-toast';
 
 interface CourseNotesViewProps {
@@ -400,18 +401,18 @@ export default function CourseNotesView({
             >
               Tüm Sınıflar
             </button>
-            {[1, 2, 3, 4].map((g) => (
+            {SCHEDULE_GRADE_OPTIONS.map((opt) => (
               <button
-                key={g}
+                key={opt.value}
                 type="button"
-                onClick={() => setSelectedGradeFilter(g)}
+                onClick={() => setSelectedGradeFilter(opt.value)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                  selectedGradeFilter === g
+                  selectedGradeFilter === opt.value
                     ? 'bg-[#8a2a43] text-white shadow-sm'
                     : 'bg-white dark:bg-[#1d3540] text-stone-600 dark:text-stone-300 hover:bg-stone-100 border border-[#e6e2d6] dark:border-white/10'
                 }`}
               >
-                {g}. Sınıf
+                {opt.shortLabel}
               </button>
             ))}
           </div>
