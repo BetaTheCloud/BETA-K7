@@ -136,54 +136,13 @@ export function buildAcademicCalendarPdfDoc(
       doc.setLineWidth(0.35);
       doc.line(marginX, currentY, pageWidth - marginX, currentY);
       currentY += 5.5;
-    } else {
-      setPdfTypography(doc, 'body', 'bold');
-      doc.setFontSize(8.2);
-      setTextRgb(doc, PDF_PRINT_PALETTE.burgundy);
-      doc.text('K7AÜ KAMPÜS DİJİTAL', marginX, currentY);
-
-      setPdfTypography(doc, 'body', 'normal');
-      setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
-      doc.text(
-        truncateTextToWidth(
-          doc,
-          formatPdfText(`${academicYearLabel} Akademik Takvim • ${scopeLabel}`),
-          contentWidth - 48
-        ),
-        pageWidth - marginX,
-        currentY,
-        { align: 'right' }
-      );
-
-      currentY += 3.5;
-      setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
-      doc.setLineWidth(0.3);
-      doc.line(marginX, currentY, pageWidth - marginX, currentY);
-      currentY += 5.5;
     }
-  };
-
-  const drawPageFooter = (pageNum: number, totalPages: number) => {
-    const footerY = pageHeight - PDF_PAGE_MARGINS.footerOffset;
-    setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
-    doc.setLineWidth(0.3);
-    doc.line(marginX, footerY - 2.5, pageWidth - marginX, footerY - 2.5);
-
-    setPdfTypography(doc, 'body', 'normal');
-    doc.setFontSize(7.5);
-    setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
-    const sourceLabel = options.sourceUrl
-      ? `K7AÜ Kampüs Dijital • Kaynak: ${options.sourceUrl.replace(/^https?:\/\//, '')}`
-      : 'K7AÜ Kampüs Dijital • Resmi Akademik Takvim';
-    doc.text(truncateTextToWidth(doc, formatPdfText(sourceLabel), contentWidth - 30), marginX, footerY);
-    doc.text(`Sayfa ${pageNum} / ${totalPages}`, pageWidth - marginX, footerY, { align: 'right' });
   };
 
   const ensureSpace = (neededHeight: number) => {
     if (currentY + neededHeight > pageHeight - bottomMargin) {
       doc.addPage();
       currentY = marginTop;
-      drawPageHeader(false);
     }
   };
 
@@ -337,13 +296,6 @@ export function buildAcademicCalendarPdfDoc(
     }
 
     currentY += 4.2;
-  }
-
-  // Footers on all pages
-  const totalPages = doc.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p);
-    drawPageFooter(p, totalPages);
   }
 
   const safeSlug = scopeLabel

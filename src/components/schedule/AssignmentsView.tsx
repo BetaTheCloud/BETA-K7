@@ -29,7 +29,7 @@ import {
   getAssignmentDaysRemaining
 } from '../../lib/scheduleAssignmentsStorage';
 import { downloadFile } from '../../lib/scheduleParser';
-import { getScheduleGradeLabel, normalizeSelectableGrade } from '../../lib/scheduleGrades';
+import { SCHEDULE_GRADE_OPTIONS } from '../../lib/scheduleGrades';
 import toast from 'react-hot-toast';
 
 interface AssignmentsViewProps {
@@ -268,12 +268,12 @@ export default function AssignmentsView({
                 ))}
               </div>
 
-              {/* Grade Scope Toggle */}
-              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-100 dark:bg-white/5 border border-stone-200/80 dark:border-white/10">
+              {/* Grade Scope Selector (Tümü, Hazırlık, 1.–6. Sınıf, Lisansüstü) */}
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-stone-100 dark:bg-white/5 border border-stone-200/80 dark:border-white/10 overflow-x-auto scrollbar-none max-w-full">
                 <button
                   type="button"
                   onClick={() => setShowAllGrades(true)}
-                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                     showAllGrades
                       ? 'bg-white dark:bg-[#264653] text-stone-900 dark:text-white shadow-2xs'
                       : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
@@ -281,20 +281,26 @@ export default function AssignmentsView({
                 >
                   Tüm Sınıflar
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAllGrades(false);
-                    if (selectedGrade === 0) onGradeChange(1);
-                  }}
-                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                    !showAllGrades
-                      ? 'bg-white dark:bg-[#264653] text-stone-900 dark:text-white shadow-2xs'
-                      : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
-                  }`}
-                >
-                  {getScheduleGradeLabel(normalizeSelectableGrade(selectedGrade, 1), 'short')}
-                </button>
+                {SCHEDULE_GRADE_OPTIONS.map((opt) => {
+                  const isActive = !showAllGrades && selectedGrade === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        setShowAllGrades(false);
+                        onGradeChange(opt.value);
+                      }}
+                      className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'bg-white dark:bg-[#264653] text-stone-900 dark:text-white shadow-2xs'
+                          : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {opt.shortLabel}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

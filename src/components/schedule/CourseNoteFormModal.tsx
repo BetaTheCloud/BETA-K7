@@ -4,6 +4,12 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, BookOpen, Calendar, Clock, MapPin, User, Save, FileText, CheckCircle2 } from '../icons/AdaptiveIcon';
 import { CourseItem, CourseNoteItem } from '../../types/schedule';
 import { saveCourseNote } from '../../lib/scheduleNotesStorage';
+import {
+  SCHEDULE_FORM_GRADE_OPTIONS,
+  getScheduleGradeLabel,
+  isValidStoredGrade,
+  normalizeSelectableGrade,
+} from '../../lib/scheduleGrades';
 import { useModalScrollLock } from '../../lib/scrollLock';
 import toast from 'react-hot-toast';
 
@@ -11,6 +17,7 @@ interface CourseNoteFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   courses: CourseItem[];
+  defaultGrade?: number;
   initialCourse?: CourseItem | null;
   initialNote?: CourseNoteItem | null;
   onSaved?: (note: CourseNoteItem) => void;
@@ -20,6 +27,7 @@ export default function CourseNoteFormModal({
   isOpen,
   onClose,
   courses,
+  defaultGrade = 1,
   initialCourse,
   initialNote,
   onSaved
@@ -29,6 +37,7 @@ export default function CourseNoteFormModal({
   const [customCourseCode, setCustomCourseCode] = useState('');
   const [customInstructor, setCustomInstructor] = useState('');
   const [customClassroom, setCustomClassroom] = useState('');
+  const [customGrade, setCustomGrade] = useState<number>(normalizeSelectableGrade(defaultGrade, 1));
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -42,12 +51,17 @@ export default function CourseNoteFormModal({
 
   // Synchronize initial values when modal opens
   useEffect(() => {
+    const fallbackGrade = normalizeSelectableGrade(defaultGrade, 1);
     if (initialNote) {
-      setSelectedCourseId(initialNote.courseId);
+      const matchedCourse = courses.find((c) => c.id === initialNote.courseId);
+      setSelectedCourseId(matchedCourse ? matchedCourse.id : 'custom');
       setCustomCourseName(initialNote.courseName || '');
       setCustomCourseCode(initialNote.courseCode || '');
       setCustomInstructor(initialNote.instructor || '');
       setCustomClassroom(initialNote.classroom || '');
+      setCustomGrade(
+        isValidStoredGrade(initialNote.grade) ? initialNote.grade : fallbackGrade
+      );
       setTitle(initialNote.title || '');
       setContent(initialNote.content || '');
       setDate(initialNote.date || new Date().toISOString().split('T')[0]);
@@ -57,15 +71,23 @@ export default function CourseNoteFormModal({
       setCustomCourseCode(initialCourse.courseCode || '');
       setCustomInstructor(initialCourse.instructor || '');
       setCustomClassroom(initialCourse.classroom || '');
+      setCustomGrade(
+        isValidStoredGrade(initialCourse.grade) ? initialCourse.grade : fallbackGrade
+      );
       setTitle('');
       setContent('');
       setDate(new Date().toISOString().split('T')[0]);
     } else if (courses.length > 0) {
-      setSelectedCourseId(courses[0].id);
+      const preferredCourse =
+        courses.find((c) => c.grade === fallbackGrade) || courses[0];
+      setSelectedCourseId(preferredCourse.id);
       setCustomCourseName('');
       setCustomCourseCode('');
       setCustomInstructor('');
       setCustomClassroom('');
+      setCustomGrade(
+        isValidStoredGrade(preferredCourse.grade) ? preferredCourse.grade : fallbackGrade
+      );
       setTitle('');
       setContent('');
       setDate(new Date().toISOString().split('T')[0]);
@@ -75,11 +97,12 @@ export default function CourseNoteFormModal({
       setCustomCourseCode('');
       setCustomInstructor('');
       setCustomClassroom('');
+      setCustomGrade(fallbackGrade);
       setTitle('');
       setContent('');
       setDate(new Date().toISOString().split('T')[0]);
     }
-  }, [initialNote, initialCourse, courses, isOpen]);
+  }, [initialNote, initialCourse, courses, defaultGrade, isOpen]);
 
   const isCustomCourse = selectedCourseId === 'custom' || courses.length === 0;
   const activeCourse = !isCustomCourse ? courses.find((c) => c.id === selectedCourseId) || initialCourse : null;
@@ -122,13 +145,18 @@ export default function CourseNoteFormModal({
       return;
     }
 
+    const resolvedGrade = activeCourse
+      ? (isValidStoredGrade(activeCourse.grade) ? activeCourse.grade : 1)
+      : customGrade;
+    const resolvedGradeLabel = activeCourse?.gradeLabel || getScheduleGradeLabel(resolvedGrade);
+
     const saved = saveCourseNote({
       id: initialNote?.id,
       courseId,
       courseName,
       courseCode,
-      grade: activeCourse?.grade ?? initialNote?.grade,
-      gradeLabel: activeCourse?.gradeLabel ?? initialNote?.gradeLabel,
+      grade: resolvedGrade,
+      gradeLabel: resolvedGradeLabel,
       instructor,
       classroom,
       day,
@@ -245,6 +273,27 @@ export default function CourseNoteFormModal({
                       placeholder="Örn: Doç. Dr. Ahmet Yılmaz"
                       className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#264653] border border-stone-200 dark:border-white/10 text-xs text-stone-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#8a2a43]"
                     />
+                  </div>
+                </div>
+                <div>
+                  <span className="block text-[11px] font-medium text-stone-600 dark:text-stone-400 mb-1.5">
+                    Sınıf / Düzey
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {SCHEDULE_FORM_GRADE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setCustomGrade(opt.value)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          customGrade === opt.value
+                            ? 'bg-[#8a2a43] text-white'
+                            : 'bg-white dark:bg-[#264653] text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-white/10 hover:border-[#8a2a43]/50'
+                        }`}
+                      >
+                        {opt.shortLabel}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>

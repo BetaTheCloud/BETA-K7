@@ -4,6 +4,9 @@
  * Kilis 7 Aralık Üniversitesi - Ders & Sınav Programı Paylaşılabilir Şablon Sistemi
  */
 
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { CourseItem, ExamItem } from '../types/schedule';
 import {
   getStoredCourses,
@@ -96,21 +99,61 @@ export function downloadSchedulePackage(pkg: ScheduleExportPackage, filename?: s
   if (typeof window === 'undefined') return;
 
   const jsonStr = JSON.stringify(pkg, null, 2);
-  const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-
   const cleanName = (filename || pkg.metadata.title || 'k7au_program_sablonu')
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, '_')
-    .replace(/_+/g, '_');
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '') || 'k7au_program_sablonu';
+  const fullFilename = `${cleanName}.k7plan`;
+
+  if (
+    Capacitor.isNativePlatform() &&
+    Capacitor.isPluginAvailable('Filesystem') &&
+    Capacitor.isPluginAvailable('Share')
+  ) {
+    (async () => {
+      try {
+        await Filesystem.writeFile({
+          path: fullFilename,
+          data: jsonStr,
+          directory: Directory.Cache,
+          encoding: Encoding.UTF8,
+        });
+        const uriRes = await Filesystem.getUri({
+          path: fullFilename,
+          directory: Directory.Cache,
+        });
+        await Share.share({
+          title: pkg.metadata.title || 'K7AÜ Program Şablonu',
+          text: `K7AÜ Ders & Sınav Programı Şablonu (${pkg.summary.courseCount} ders, ${pkg.summary.examCount} sınav)`,
+          files: [uriRes.uri],
+          dialogTitle: 'Program Şablonunu (.k7plan) Kaydet veya Paylaş',
+        });
+      } catch (err: any) {
+        const msg = String(err?.message || '').toLowerCase();
+        if (!msg.includes('cancel') && !msg.includes('abort')) {
+          console.warn('[ScheduleTemplate] Native download/share failed:', err);
+        }
+      }
+    })();
+    return;
+  }
+
+  const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
 
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `${cleanName}.k7plan`;
+  anchor.download = fullFilename;
+  anchor.style.display = 'none';
   document.body.appendChild(anchor);
   anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
+  setTimeout(() => {
+    try {
+      document.body.removeChild(anchor);
+    } catch {}
+    URL.revokeObjectURL(url);
+  }, 15000);
 }
 
 /**
@@ -129,13 +172,51 @@ export async function copySchedulePackageToClipboard(pkg: ScheduleExportPackage)
 }
 
 /**
- * Uses Web Share API if supported on device (especially mobile)
+ * Uses Capacitor Share on Native APK or Web Share API if supported on device
  */
 export async function shareSchedulePackage(pkg: ScheduleExportPackage): Promise<boolean> {
+  const jsonStr = JSON.stringify(pkg, null, 2);
+  const cleanName = (pkg.metadata.title || 'k7au_program')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '') || 'k7au_program';
+  const fullFilename = `${cleanName}.k7plan`;
+
+  if (
+    Capacitor.isNativePlatform() &&
+    Capacitor.isPluginAvailable('Filesystem') &&
+    Capacitor.isPluginAvailable('Share')
+  ) {
+    try {
+      await Filesystem.writeFile({
+        path: fullFilename,
+        data: jsonStr,
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8,
+      });
+      const uriRes = await Filesystem.getUri({
+        path: fullFilename,
+        directory: Directory.Cache,
+      });
+      await Share.share({
+        title: pkg.metadata.title,
+        text: `K7AÜ Kampüs Dijital Ders & Sınav Programı Şablonu (${pkg.summary.courseCount} ders, ${pkg.summary.examCount} sınav)`,
+        files: [uriRes.uri],
+        dialogTitle: 'Program Şablonunu Paylaş',
+      });
+      return true;
+    } catch (err: any) {
+      const msg = String(err?.message || '').toLowerCase();
+      if (msg.includes('cancel') || msg.includes('abort')) return true;
+      console.warn('Native paylaşım başarısız:', err);
+      return false;
+    }
+  }
+
   if (typeof navigator === 'undefined' || !navigator.share) return false;
   try {
-    const jsonStr = JSON.stringify(pkg, null, 2);
-    const file = new File([jsonStr], `${pkg.metadata.title || 'k7au_program'}.k7plan`, {
+    const file = new File([jsonStr], fullFilename, {
       type: 'application/json'
     });
 

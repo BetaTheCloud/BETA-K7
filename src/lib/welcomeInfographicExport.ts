@@ -182,7 +182,7 @@ export const INFOGRAPHIC_ITEMS: InfographicItem[] = [
     title: 'Sınıf Takibi, İzlence ve ÖÇ Matrisi',
     kicker: 'DERS & MATRİS',
     description:
-      '1–4. sınıf ve lisansüstü ders ilerlemesini kaydedin; Bologna bağlantılı A4 PDF ders izlencesi, haftalık ders föyleri ve Bloom düzeyli ÖÇ–Soru matrisi üretin.',
+      'Hazırlık, 1–6. sınıf ve lisansüstü ders ilerlemesini kaydedin; Bologna bağlantılı A4 PDF ders izlencesi, haftalık ders föyleri ve Bloom düzeyli ÖÇ–Soru matrisi üretin.',
   },
   {
     id: 'academy-advising',
@@ -727,7 +727,7 @@ export async function renderWelcomeInfographicToCanvas(
 
   ctx.fillStyle = theme.titleInk;
   ctx.font = '800 48px "Outfit", system-ui, sans-serif';
-  ctx.fillText('K7AÜ Kampüs Dijital Rehberi', innerX, sheetY + 130);
+  ctx.fillText('K7AÜ Kampüs Dijital', innerX, sheetY + 130);
 
   ctx.fillStyle = theme.bodyInk;
   ctx.font = '400 18px "Outfit", system-ui, sans-serif';
@@ -840,14 +840,6 @@ export async function renderWelcomeInfographicToCanvas(
   ctx.stroke();
   ctx.restore();
 
-  // Clean Outfit figure caption beneath the plate
-  ctx.fillStyle = theme.mutedInk;
-  ctx.font = '500 14.5px "Outfit", system-ui, sans-serif';
-  ctx.fillText(
-    'Şekil 01 — Gerçek zamanlı bulutlar, yağış, kar, mevsim dokuları ve 24 saatlik ışık döngüsüne sahip 3B Merkez Kampüs Dioramı.',
-    innerX + 2,
-    plateY + plateH + 26
-  );
   ctx.restore();
 
   // 6. Four Institutional Chapters (16 Modules — Clean 2-Column Archival Editorial Ledger)
@@ -856,7 +848,7 @@ export async function renderWelcomeInfographicToCanvas(
   const centerRuleX = innerX + colW + colGap / 2;
   const rowH = 136;
 
-  let cursorY = plateY + plateH + 58; // 832
+  let cursorY = plateY + plateH + 38;
   let globalIndex = 1;
 
   INFOGRAPHIC_SECTIONS.forEach((section, secIdx) => {
@@ -933,7 +925,7 @@ export async function renderWelcomeInfographicToCanvas(
     cursorY = gridStartY + totalRows * rowH + (secIdx < INFOGRAPHIC_SECTIONS.length - 1 ? 26 : 0);
   });
 
-  // 7. Ruled Notebook Colophon Footer (Echoing the Bottom Ruled Lines in the Reference Stationery)
+  // 7. Subtle Blank Ruled Notebook Lines (Echoing the Reference Stationery Without Any Footer Text)
   const footerTopY = Math.max(cursorY + 34, sheetY + sheetH - 188);
   const lineGap = 36;
 
@@ -948,43 +940,6 @@ export async function renderWelcomeInfographicToCanvas(
     ctx.lineTo(innerX + innerW, ly);
     ctx.stroke();
   }
-
-  // Row 1 inside notebook lines
-  ctx.fillStyle = theme.titleInk;
-  ctx.font = '700 19px "Outfit", system-ui, sans-serif';
-  ctx.fillText('K7AÜ Kampüs Dijital Rehberi', innerX + 2, footerTopY + 26);
-
-  ctx.fillStyle = theme.accentInk;
-  ctx.font = '700 13.5px "Outfit", system-ui, sans-serif';
-  drawTrackedText(ctx, 'BETA  ·  ŞAHİN MÜHENDİSLİK', innerX + innerW - 2, footerTopY + 25, 1.8, 'right');
-
-  // Row 2 inside notebook lines
-  ctx.fillStyle = theme.bodyInk;
-  ctx.font = '400 15px "Outfit", system-ui, sans-serif';
-  ctx.fillText(
-    'Öğrenciler ve akademisyenler için geliştirildi · Tüm kişisel veriler yalnızca kendi cihazınızda saklanır.',
-    innerX + 2,
-    footerTopY + lineGap + 25
-  );
-
-  ctx.fillStyle = theme.mutedInk;
-  ctx.font = '600 13.5px "Outfit", system-ui, sans-serif';
-  drawTrackedText(ctx, '16 MODÜL  ·  4 BÖLÜM', innerX + innerW - 2, footerTopY + lineGap + 25, 1.4, 'right');
-
-  // Row 3 quiet archival edition note
-  ctx.fillStyle = theme.mutedInk;
-  ctx.font = '500 14px "Outfit", system-ui, sans-serif';
-  ctx.fillText(
-    theme.id === 'forest'
-      ? 'Kurumsal Defter Serisi — Çam Yeşili Baskı'
-      : 'Kurumsal Defter Serisi — Bordo Baskı',
-    innerX + 2,
-    footerTopY + lineGap * 2 + 25
-  );
-
-  ctx.fillStyle = theme.secondaryInk;
-  ctx.font = '700 13.5px "Outfit", system-ui, sans-serif';
-  drawTrackedText(ctx, 'K7AÜ', innerX + innerW - 2, footerTopY + lineGap * 2 + 25, 2.6, 'right');
 
   ctx.restore();
 
@@ -1018,9 +973,9 @@ export async function downloadWelcomeInfographic(
   const filename = `k7au-kampus-dijital-rehberi-${themeSuffix}.png`;
   return saveImageBlobToDevice(blob, {
     filename,
-    title: 'K7AÜ Kampüs Dijital Rehberi',
-    text: 'K7AÜ Kampüs Dijital Rehberi — Kurumsal Tanıtım İnfografiği',
+    title: 'K7AÜ Kampüs Dijital',
+    text: 'K7AÜ Kampüs Dijital — Tanıtım İnfografiği',
     preferShare,
-    useWebShareOnMobile: true,
+    useWebShareOnMobile: preferShare,
   });
 }

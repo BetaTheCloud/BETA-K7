@@ -82,7 +82,13 @@ const PUBLICATION_CATEGORIES: CvPublicationCategory[] = [
   'Editörlük / Hakemlik',
 ];
 
-const COURSE_LEVELS: CvCourseLevel[] = ['Lisans', 'Yüksek Lisans', 'Doktora'];
+const COURSE_LEVELS: CvCourseLevel[] = [
+  'Hazırlık',
+  'Ön Lisans',
+  'Lisans',
+  'Yüksek Lisans',
+  'Doktora',
+];
 
 function moveArrayItem<T>(list: T[], index: number, direction: -1 | 1): T[] {
   const target = index + direction;
@@ -221,7 +227,13 @@ export default function AcademicCvTab({ onOpenProfile }: AcademicCvTabProps) {
         const displayName = sc.code.trim() ? `${sc.code.trim()} – ${sc.title.trim()}` : sc.title.trim();
         const grade = resolveCourseGradeLevel(sc);
         const level: CvCourseLevel =
-          grade === 'dr' ? 'Doktora' : grade === 'yl' ? 'Yüksek Lisans' : 'Lisans';
+          grade === 'hazirlik'
+            ? 'Hazırlık'
+            : grade === 'dr'
+              ? 'Doktora'
+              : grade === 'yl'
+                ? 'Yüksek Lisans'
+                : 'Lisans';
         return {
           id: `crs-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           level,

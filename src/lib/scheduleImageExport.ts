@@ -120,7 +120,7 @@ export async function renderScheduleToCanvas(
 
   // 3. Grid Layout
   const contentTop = headerY + (isStory ? 120 : 100);
-  const contentBottom = height - (isStory ? 100 : 70);
+  const contentBottom = height - (isStory ? 48 : 40);
   const contentHeight = contentBottom - contentTop;
   const contentWidth = width - marginX * 2;
 
@@ -343,16 +343,6 @@ export async function renderScheduleToCanvas(
       }
     });
   }
-
-  // 4. Footer Branding
-  const footerY = height - (isStory ? 48 : 34);
-  ctx.fillStyle = '#64748b';
-  ctx.font = '14px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('K7AÜ Kampüs Dijital', marginX, footerY);
-
-  const footerRight = 'Öğrenci Ders Takip Portalı';
-  const frW = ctx.measureText(footerRight).width;
-  ctx.fillText(footerRight, width - marginX - frW, footerY);
 
   return canvas;
 }

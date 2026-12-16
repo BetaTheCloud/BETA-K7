@@ -39,9 +39,8 @@ const A4_H = 1754;
 const MARGIN = 80;
 const CONTENT_W = A4_W - MARGIN * 2;
 const CONTENT_TOP_FIRST = 72;
-const CONTENT_TOP_RUNNING = 132;
-const FOOTER_LINE_Y = A4_H - 92;
-const CONTENT_BOTTOM = FOOTER_LINE_Y - 26;
+const CONTENT_TOP_RUNNING = 72;
+const CONTENT_BOTTOM = A4_H - 72;
 
 const FONT_DISPLAY = '"Outfit", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
 const FONT_BODY = '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
@@ -307,32 +306,7 @@ class A4DocumentEngine {
 
     this.pages.push({ canvas, ctx, isCover });
     this.ctx = ctx;
-
-    if (withRunningHeader && !isCover) {
-      ctx.font = `700 15px ${FONT_BODY}`;
-      ctx.fillStyle = INK_SUBTLE;
-      const rightText = this.headerRight ? truncateToWidth(ctx, this.headerRight, 260) : '';
-      const rightW = rightText ? ctx.measureText(rightText).width : 0;
-      const leftMaxW = CONTENT_W - (rightW > 0 ? rightW + 24 : 0);
-      ctx.fillText(truncateToWidth(ctx, this.headerLeft, leftMaxW), MARGIN, 62);
-
-      if (rightText) {
-        ctx.font = `600 14px ${FONT_BODY}`;
-        ctx.fillStyle = '#a8a29e';
-        const rw = ctx.measureText(rightText).width;
-        ctx.fillText(rightText, A4_W - MARGIN - rw, 63);
-      }
-
-      ctx.strokeStyle = BORDER_SOFT;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(MARGIN, 96);
-      ctx.lineTo(A4_W - MARGIN, 96);
-      ctx.stroke();
-      this.y = CONTENT_TOP_RUNNING;
-    } else {
-      this.y = CONTENT_TOP_FIRST;
-    }
+    this.y = withRunningHeader && !isCover ? CONTENT_TOP_RUNNING : CONTENT_TOP_FIRST;
   }
 
   /**
@@ -466,39 +440,7 @@ class A4DocumentEngine {
     this.y += totalH + 16;
   }
 
-  finalizeFooters() {
-    const contentPages = this.pages.filter((p) => !p.isCover);
-    const totalContentPages = contentPages.length;
-    let contentIndex = 0;
-
-    this.pages.forEach((page) => {
-      if (page.isCover) return;
-      contentIndex += 1;
-      const ctx = page.ctx;
-      ctx.textBaseline = 'top';
-      ctx.textAlign = 'left';
-
-      ctx.strokeStyle = BORDER_SOFT;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(MARGIN, FOOTER_LINE_Y);
-      ctx.lineTo(A4_W - MARGIN, FOOTER_LINE_Y);
-      ctx.stroke();
-
-      const pageText = `Sayfa ${contentIndex} / ${totalContentPages}`;
-      ctx.font = `700 15px ${FONT_BODY}`;
-      ctx.fillStyle = INK_SUBTLE;
-      const pw = ctx.measureText(pageText).width;
-      ctx.fillText(pageText, A4_W - MARGIN - pw, FOOTER_LINE_Y + 18);
-
-      ctx.font = `600 15px ${FONT_BODY}`;
-      ctx.fillStyle = INK_SUBTLE;
-      ctx.fillText(truncateToWidth(ctx, this.footerLeft, CONTENT_W - pw - 28), MARGIN, FOOTER_LINE_Y + 18);
-    });
-  }
-
   toPdf(): jsPDF {
-    this.finalizeFooters();
     const pdf = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
@@ -524,27 +466,36 @@ async function savePdfToDevice(
     Capacitor.isPluginAvailable('Filesystem') &&
     Capacitor.isPluginAvailable('Share')
   ) {
-    const dataUri = pdf.output('datauristring');
-    const base64 = dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
-    await Filesystem.writeFile({
-      path: filename,
-      data: base64,
-      directory: Directory.Cache,
-    });
-    const uriRes = await Filesystem.getUri({
-      path: filename,
-      directory: Directory.Cache,
-    });
-    await Share.share({
-      title: shareTitle,
-      text: shareText,
-      files: [uriRes.uri],
-      dialogTitle: 'PDF Belgesini Kaydet veya Paylaş',
-    });
-    return {
-      success: true,
-      message: 'PDF belgesi hazırlandı. Paylaşım menüsünden kaydedebilir veya gönderebilirsiniz.',
-    };
+    try {
+      const dataUri = pdf.output('datauristring');
+      const base64 = dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
+      await Filesystem.writeFile({
+        path: filename,
+        data: base64,
+        directory: Directory.Cache,
+      });
+      const uriRes = await Filesystem.getUri({
+        path: filename,
+        directory: Directory.Cache,
+      });
+      await Share.share({
+        title: shareTitle,
+        text: shareText,
+        files: [uriRes.uri],
+        dialogTitle: 'PDF Belgesini Kaydet veya Paylaş',
+      });
+      return {
+        success: true,
+        message: 'PDF belgesi hazırlandı. Paylaşım menüsünden kaydedebilir veya gönderebilirsiniz.',
+      };
+    } catch (err: any) {
+      const msg = String(err?.message || '').toLowerCase();
+      const name = String(err?.name || '').toLowerCase();
+      if (name === 'aborterror' || msg.includes('cancel') || msg.includes('abort')) {
+        return { success: true, message: 'Paylaşım iptal edildi.' };
+      }
+      throw err;
+    }
   }
 
   pdf.save(filename);
@@ -1257,11 +1208,6 @@ export async function downloadCourseBookletPdf(
     coverCtx.fillText(truncateToWidth(coverCtx, linkLine, infoMaxW), infoX, boxY + 164);
   }
 
-  // Quiet institutional signature at bottom of cover
-  coverCtx.font = `600 16px ${FONT_BODY}`;
-  coverCtx.fillStyle = 'rgba(255,255,255,0.52)';
-  coverCtx.fillText('K7AÜ Kampüs · Akademi', cx, A4_H - 94);
-
   // ---- PAGE 2: TABLE OF CONTENTS ----
   book.addPage(true, false);
   book.drawSectionTitle('İçindekiler ve Haftalık Akış', 90);
@@ -1733,7 +1679,6 @@ export async function downloadOutcomeMatrixPng(
 ) {
   await waitForFonts();
   const book = renderOutcomeMatrixDocument(course, matrix, academic);
-  book.finalizeFooters();
   const firstCanvas = book.pages[0].canvas;
   const blob = await new Promise<Blob>((resolve, reject) => {
     firstCanvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Görsel oluşturulamadı'))), 'image/png');

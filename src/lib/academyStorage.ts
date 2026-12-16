@@ -148,8 +148,10 @@ export function resolveCourseGradeLevel(
     if (firstDigit === '2') return '2';
     if (firstDigit === '3') return '3';
     if (firstDigit === '4') return '4';
-    if (firstDigit === '5') return 'yl';
-    if (firstDigit === '6' || firstDigit === '7') return 'dr';
+    if (firstDigit === '5') return '5';
+    if (firstDigit === '6') return '6';
+    if (firstDigit === '7') return 'yl';
+    if (firstDigit === '8') return 'dr';
   }
   return '1';
 }
@@ -1472,7 +1474,12 @@ export type CvPublicationCategory =
   | 'Bildiri'
   | 'Kitap / Bölüm'
   | 'Editörlük / Hakemlik';
-export type CvCourseLevel = 'Lisans' | 'Yüksek Lisans' | 'Doktora';
+export type CvCourseLevel =
+  | 'Hazırlık'
+  | 'Ön Lisans'
+  | 'Lisans'
+  | 'Yüksek Lisans'
+  | 'Doktora';
 
 export interface CvEducationItem {
   id: string;

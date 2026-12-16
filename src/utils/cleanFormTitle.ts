@@ -5,7 +5,12 @@
  */
 export function cleanTurkishFormTitle(raw: string): string {
   if (!raw) return 'Dilekçe / Form';
-  let title = decodeURIComponent(raw).trim();
+  let title = raw.trim();
+  try {
+    title = decodeURIComponent(raw).trim();
+  } catch {
+    title = raw.trim();
+  }
 
   // Strip path if URL
   if (title.includes('/')) {

@@ -114,7 +114,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
         toast.dismiss(toastId);
         return;
       }
-      toast.success(res.message || 'Tanıtım infografiği cihazınıza indirildi.', { id: toastId });
+      toast.success(res.message || 'Tanıtım infografiği galerinize kaydedildi.', { id: toastId });
     } catch {
       toast.error('İnfografik oluşturulurken bir sorun oluştu.', { id: toastId });
     } finally {
@@ -220,7 +220,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
                   className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight leading-tight"
                   style={{ fontFamily: '"Outfit", system-ui, sans-serif' }}
                 >
-                  K7AÜ Kampüs Dijital Rehberi
+                  K7AÜ Kampüs Dijital
                 </h2>
 
                 <p className="mt-1.5 text-xs sm:text-sm text-white/80 leading-relaxed max-w-xl mx-auto font-normal">
@@ -290,13 +290,13 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
                           className="text-[10px] font-bold tracking-[0.14em] uppercase"
                           style={{ color: activeThemeSpec.accentInk, fontFamily: '"Outfit", system-ui, sans-serif' }}
                         >
-                          Kurumsal Defter Baskısı · 16 Modül
+                          16 Modül
                         </p>
                         <h3
                           className="mt-0.5 text-sm sm:text-base font-bold text-[#191e1b] leading-snug"
                           style={{ fontFamily: '"Outfit", system-ui, sans-serif' }}
                         >
-                          K7AÜ Kampüs Rehber İnfografiği
+                          K7AÜ Kampüs Dijital
                         </h3>
                         <p className="mt-1 text-[11px] sm:text-xs text-[#4f4a41] leading-relaxed">
                           Tüm öğrenci ve akademisyen modüllerini özetleyen yüksek çözünürlüklü kurumsal posteri çam yeşili veya bordo temayla indirin.
@@ -354,7 +354,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
                             style={{ backgroundColor: activeThemeSpec.backdropBase }}
                           >
                             <Download className="w-3.5 h-3.5 shrink-0" />
-                            <span>{isExportingInfographic ? 'Hazırlanıyor...' : 'İndir'}</span>
+                            <span>{isExportingInfographic ? 'Kaydediliyor...' : 'Galeriye Kaydet'}</span>
                           </button>
                         </div>
                       </div>
@@ -409,7 +409,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
                 className="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl bg-[#fbf8f2] dark:bg-white/10 hover:bg-white dark:hover:bg-white/15 border border-[#d4c7ae] dark:border-white/15 text-[#1c201d] dark:text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
                 <ImageDown className="w-4 h-4 text-[#781d30] dark:text-[#e3c89e] shrink-0" />
-                <span>{isExportingInfographic ? 'İndiriliyor...' : 'İnfografik İndir'}</span>
+                <span>{isExportingInfographic ? 'Kaydediliyor...' : 'Galeriye Kaydet'}</span>
               </button>
 
               <button
@@ -519,7 +519,7 @@ export default function WelcomeGuideModal({ forceOpen = false, onClose }: Welcom
                       style={{ backgroundColor: activeThemeSpec.backdropBase }}
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>{isExportingInfographic ? 'İndiriliyor...' : 'Cihaza İndir'}</span>
+                      <span>{isExportingInfographic ? 'Kaydediliyor...' : 'Galeriye Kaydet'}</span>
                     </button>
                   </div>
                 </div>

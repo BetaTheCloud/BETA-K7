@@ -30,8 +30,7 @@ const A4_W = 1240;
 const A4_H = 1754;
 const MARGIN = 84;
 const CONTENT_W = A4_W - MARGIN * 2;
-const FOOTER_Y = A4_H - 76;
-const CONTENT_BOTTOM = FOOTER_Y - 26;
+const CONTENT_BOTTOM = A4_H - MARGIN;
 
 const FONT_DISPLAY = '"Outfit", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
 const FONT_BODY = '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
@@ -166,44 +165,16 @@ class MinutesPageWriter {
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
 
-    // Top institutional accent line
-    ctx.fillStyle = this.palette.primary;
-    ctx.fillRect(0, 0, A4_W, isFirst ? 10 : 6);
+    if (isFirst) {
+      // Top institutional accent line on page 1 only
+      ctx.fillStyle = this.palette.primary;
+      ctx.fillRect(0, 0, A4_W, 10);
+    }
 
     this.pages.push(canvas);
     this.ctx = ctx;
     this.pageNumber = this.pages.length;
-
-    if (isFirst) {
-      this.y = 54;
-    } else {
-      // Compact running header on continuation pages
-      ctx.font = `600 13px ${FONT_BODY}`;
-      ctx.fillStyle = INK_MUTED;
-      ctx.textAlign = 'left';
-      ctx.fillText(
-        `${this.header.unitName} · ${this.header.docTitle}`,
-        MARGIN,
-        36
-      );
-
-      ctx.textAlign = 'right';
-      ctx.fillText(
-        `Toplantı No: ${this.record.meetingNumber || '—'} · ${formatDateTR(this.record.meetingDate)}`,
-        A4_W - MARGIN,
-        36
-      );
-      ctx.textAlign = 'left';
-
-      ctx.strokeStyle = RULE_LIGHT;
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.moveTo(MARGIN, 62);
-      ctx.lineTo(A4_W - MARGIN, 62);
-      ctx.stroke();
-
-      this.y = 84;
-    }
+    this.y = isFirst ? 54 : MARGIN;
   }
 
   ensureSpace(neededHeight: number): boolean {
@@ -279,40 +250,6 @@ class MinutesPageWriter {
     }
 
     this.y += afterGap;
-  }
-
-  stampFooters(): void {
-    const total = this.pages.length;
-    const leftText = [
-      this.header.institution,
-      this.header.unitName,
-      this.record.meetingNumber ? `Sayı: ${this.record.meetingNumber}` : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
-
-    this.pages.forEach((canvas, idx) => {
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      ctx.strokeStyle = RULE_LIGHT;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(MARGIN, FOOTER_Y - 12);
-      ctx.lineTo(A4_W - MARGIN, FOOTER_Y - 12);
-      ctx.stroke();
-
-      ctx.font = `500 13px ${FONT_BODY}`;
-      ctx.fillStyle = INK_SUBTLE;
-      ctx.textBaseline = 'top';
-      ctx.textAlign = 'left';
-      ctx.fillText(leftText, MARGIN, FOOTER_Y);
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = INK_MUTED;
-      ctx.fillText(`Sayfa ${idx + 1} / ${total}`, A4_W - MARGIN, FOOTER_Y);
-      ctx.textAlign = 'left';
-    });
   }
 }
 
@@ -799,28 +736,40 @@ export async function renderMeetingMinutesPages(
     drawSignatureBlock(writer, record, header, palette);
   }
 
-  writer.stampFooters();
   return writer.pages;
 }
 
 async function savePdfDocument(pdf: jsPDF, filename: string, shareTitle: string): Promise<void> {
-  if (Capacitor.isNativePlatform()) {
+  if (
+    Capacitor.isNativePlatform() &&
+    Capacitor.isPluginAvailable('Filesystem') &&
+    Capacitor.isPluginAvailable('Share')
+  ) {
     const dataUri = pdf.output('datauristring');
     const base64Data = dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
     try {
-      const saved = await Filesystem.writeFile({
+      await Filesystem.writeFile({
         path: filename,
         data: base64Data,
+        directory: Directory.Cache,
+      });
+      const uriRes = await Filesystem.getUri({
+        path: filename,
         directory: Directory.Cache,
       });
       await Share.share({
         title: shareTitle,
         text: shareTitle,
-        url: saved.uri,
+        files: [uriRes.uri],
         dialogTitle: shareTitle,
       });
       return;
-    } catch (err) {
+    } catch (err: any) {
+      const msg = String(err?.message || '').toLowerCase();
+      const name = String(err?.name || '').toLowerCase();
+      if (name === 'aborterror' || msg.includes('cancel') || msg.includes('abort')) {
+        return;
+      }
       console.warn('Native PDF share fallback:', err);
     }
   }

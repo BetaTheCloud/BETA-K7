@@ -75,6 +75,16 @@ export function calculateRequiredFinalScore(
   // finalScore = (targetMin - (vizeScore * (vizeWeight / 100))) / (finalWeight / 100)
   const vizeContribution = vizeScore * (vizeWeight / 100);
   const neededFromFinal = targetMin - vizeContribution;
+  if (finalWeight <= 0) {
+    const achieved = neededFromFinal <= 0;
+    return {
+      requiredScore: achieved ? 0 : 101,
+      isPossible: achieved,
+      message: achieved
+        ? `Vize ağırlığınız ile ${targetGrade} hedefine zaten ulaşılmış durumda.`
+        : `Final ağırlığı %0 olduğu için final notu ile ${targetGrade} hedefine ulaşılamaz.`
+    };
+  }
   const requiredFinal = Math.ceil(neededFromFinal / (finalWeight / 100));
 
   if (requiredFinal <= 0) {

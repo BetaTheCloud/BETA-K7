@@ -222,30 +222,48 @@ export async function deliverPdf(
 ): Promise<{ success: boolean; method: 'native-share' | 'browser-download'; message: string }> {
   const safeFilename = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
 
-  if (Capacitor.isNativePlatform()) {
+  if (
+    Capacitor.isNativePlatform() &&
+    Capacitor.isPluginAvailable('Filesystem') &&
+    Capacitor.isPluginAvailable('Share')
+  ) {
     try {
       const dataUri = doc.output('datauristring');
-      const base64Data = dataUri.split(',')[1];
+      const base64Data = dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
 
-      const fileResult = await Filesystem.writeFile({
+      await Filesystem.writeFile({
         path: safeFilename,
         data: base64Data,
         directory: Directory.Cache
       });
 
+      const uriRes = await Filesystem.getUri({
+        path: safeFilename,
+        directory: Directory.Cache
+      });
+
       await Share.share({
         title: safeFilename,
-        text: shareMeta?.text || 'K7AÜ Kampüs Dijital Ders Notları PDF Raporu',
-        url: fileResult.uri,
-        dialogTitle: shareMeta?.dialogTitle || 'Ders Notları PDF Dosyasını Kaydet / Aç'
+        text: shareMeta?.text || 'K7AÜ Kampüs Dijital PDF Raporu',
+        files: [uriRes.uri],
+        dialogTitle: shareMeta?.dialogTitle || 'PDF Dosyasını Kaydet / Paylaş'
       });
 
       return {
         success: true,
         method: 'native-share',
-        message: 'PDF Android paylaşım menüsüne aktarıldı. Dilediğiniz uygulama ile açabilir veya kaydedebilirsiniz.'
+        message: 'PDF paylaşım menüsüne aktarıldı. Dilediğiniz uygulama ile açabilir veya kaydedebilirsiniz.'
       };
     } catch (err: any) {
+      const msg = String(err?.message || '').toLowerCase();
+      const name = String(err?.name || '').toLowerCase();
+      if (name === 'aborterror' || msg.includes('cancel') || msg.includes('abort')) {
+        return {
+          success: true,
+          method: 'native-share',
+          message: 'Paylaşım iptal edildi.'
+        };
+      }
       console.warn('Capacitor native share failed, attempting fallback download:', err);
     }
   }
@@ -359,53 +377,13 @@ export function buildCourseNotesPdfDoc(options: {
       doc.setLineWidth(0.35);
       doc.line(marginX, currentY, pageWidth - marginX, currentY);
       currentY += 6;
-    } else {
-      setPdfTypography(doc, 'heading', 'bold');
-      doc.setFontSize(8.2);
-      setTextRgb(doc, PDF_PRINT_PALETTE.burgundy);
-      const runningTitle = `${courseCode} - ${courseName} • Ders Notları`;
-      doc.text(truncateTextToWidth(doc, runningTitle, contentWidth - 55), marginX, currentY);
-
-      setPdfTypography(doc, 'body', 'normal');
-      doc.setFontSize(7.5);
-      setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
-      doc.text('K7AÜ Kampüs Dijital', pageWidth - marginX, currentY, { align: 'right' });
-
-      currentY += 3.5;
-      setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
-      doc.setLineWidth(0.3);
-      doc.line(marginX, currentY, pageWidth - marginX, currentY);
-      currentY += 5.5;
     }
-  };
-
-  const drawPageFooter = (pageNum: number, totalPages: number) => {
-    const footerY = pageHeight - PDF_PAGE_MARGINS.footerOffset;
-    setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
-    doc.setLineWidth(0.3);
-    doc.line(marginX, footerY - 2.5, pageWidth - marginX, footerY - 2.5);
-
-    setPdfTypography(doc, 'body', 'normal');
-    doc.setFontSize(7.5);
-    setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
-    doc.text(
-      'K7AÜ Kampüs Dijital • Akademik Notlar Arşivi',
-      marginX,
-      footerY
-    );
-    doc.text(
-      `Sayfa ${pageNum} / ${totalPages}`,
-      pageWidth - marginX,
-      footerY,
-      { align: 'right' }
-    );
   };
 
   const ensureSpace = (neededHeight: number) => {
     if (currentY + neededHeight > pageHeight - bottomMargin) {
       doc.addPage();
       currentY = marginTop;
-      drawPageHeader(false);
     }
   };
 
@@ -637,12 +615,6 @@ export function buildCourseNotesPdfDoc(options: {
     }
   }
 
-  const totalPages = doc.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p);
-    drawPageFooter(p, totalPages);
-  }
-
   const cleanDocName = `${courseCode || 'Ders'}_${gradeLabel.replace(/\s+/g, '')}_Notlari`
     .replace(/[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ_-]/g, '_');
   const filename = `${cleanDocName}.pdf`;
@@ -707,9 +679,7 @@ export function buildMasterBookletPdfDoc(
     year: 'numeric'
   });
 
-  let activeRunningHeader = 'K7AÜ KAMPÜS DİJİTAL • TÜM DERSLER NOT KİTAPÇIĞI';
-
-  const drawPageHeader = (isFirstPage: boolean, customLeftTitle?: string) => {
+  const drawPageHeader = (isFirstPage: boolean) => {
     if (isFirstPage) {
       const ruleHeight = drawEditorialTopRule(doc, marginX, currentY, contentWidth);
       currentY += ruleHeight + 6.4;
@@ -734,57 +704,13 @@ export function buildMasterBookletPdfDoc(
       doc.setLineWidth(0.35);
       doc.line(marginX, currentY, pageWidth - marginX, currentY);
       currentY += 6;
-    } else {
-      const headerLabel = customLeftTitle || activeRunningHeader;
-      setPdfTypography(doc, 'heading', 'bold');
-      doc.setFontSize(8.2);
-      setTextRgb(doc, PDF_PRINT_PALETTE.burgundy);
-      doc.text(
-        truncateTextToWidth(doc, formatPdfText(headerLabel), contentWidth - 46),
-        marginX,
-        currentY
-      );
-
-      setPdfTypography(doc, 'body', 'normal');
-      doc.setFontSize(7.5);
-      setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
-      doc.text(`Rapor: ${dateStr}`, pageWidth - marginX, currentY, { align: 'right' });
-
-      currentY += 3.5;
-      setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
-      doc.setLineWidth(0.3);
-      doc.line(marginX, currentY, pageWidth - marginX, currentY);
-      currentY += 5.5;
     }
-  };
-
-  const drawPageFooter = (pageNum: number, totalPages: number) => {
-    const footerY = pageHeight - PDF_PAGE_MARGINS.footerOffset;
-    setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
-    doc.setLineWidth(0.3);
-    doc.line(marginX, footerY - 2.5, pageWidth - marginX, footerY - 2.5);
-
-    setPdfTypography(doc, 'body', 'normal');
-    doc.setFontSize(7.5);
-    setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
-    doc.text(
-      'K7AÜ Kampüs Dijital • Genel Ders Notları Kitapçığı',
-      marginX,
-      footerY
-    );
-    doc.text(
-      `Sayfa ${pageNum} / ${totalPages}`,
-      pageWidth - marginX,
-      footerY,
-      { align: 'right' }
-    );
   };
 
   const ensureSpace = (neededHeight: number) => {
     if (currentY + neededHeight > pageHeight - bottomMargin) {
       doc.addPage();
       currentY = marginTop;
-      drawPageHeader(false);
     }
   };
 
@@ -837,13 +763,9 @@ export function buildMasterBookletPdfDoc(
     if (gIdx > 0) {
       doc.addPage();
       currentY = marginTop;
-      drawPageHeader(false, 'K7AÜ KAMPÜS DİJİTAL • TÜM DERSLER NOT KİTAPÇIĞI');
     } else {
       ensureSpace(46);
     }
-
-    // Set continuation header context in case this course spans multiple pages
-    activeRunningHeader = `BÖLÜM ${chapterNumStr} • ${group.courseCode} - ${group.courseName}`;
 
     // Clean Editorial Section Divider Strip (BÖLÜM XX / YY  ———  SINIF)
     const kickerBaselineY = currentY + 3.2;
@@ -994,12 +916,6 @@ export function buildMasterBookletPdfDoc(
         currentY += 5;
       }
     }
-  }
-
-  const totalPages = doc.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p);
-    drawPageFooter(p, totalPages);
   }
 
   const filename = `K7AU_Tum_Ders_Notlari_Kitapcigi.pdf`;

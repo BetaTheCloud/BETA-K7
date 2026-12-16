@@ -145,12 +145,18 @@ export default function CourseNotesView({
 
   // Filtered flat notes for stream mode
   const filteredNotes = useMemo(() => {
+    const courseGradeById = new Map<string, number>();
+    courses.forEach((c) => courseGradeById.set(c.id, c.grade));
+
     return notes.filter((n) => {
       if (selectedCourseFilter !== 'all' && n.courseId !== selectedCourseFilter) {
         return false;
       }
-      if (selectedGradeFilter !== 'all' && n.grade !== undefined && n.grade !== selectedGradeFilter) {
-        return false;
+      if (selectedGradeFilter !== 'all') {
+        const resolvedGrade = n.grade ?? courseGradeById.get(n.courseId);
+        if (resolvedGrade !== selectedGradeFilter) {
+          return false;
+        }
       }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();

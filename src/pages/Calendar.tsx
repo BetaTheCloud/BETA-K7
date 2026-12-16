@@ -320,8 +320,10 @@ export default function Calendar() {
       if (data && data.length > 0) {
         const classified = data.map(classifyCalendarEvent);
         classified.sort((a, b) => {
-          const timeA = a.date ? new Date(a.date).getTime() : 0;
-          const timeB = b.date ? new Date(b.date).getTime() : 0;
+          const rawA = a.date ? new Date(a.date).getTime() : 0;
+          const rawB = b.date ? new Date(b.date).getTime() : 0;
+          const timeA = Number.isFinite(rawA) ? rawA : 0;
+          const timeB = Number.isFinite(rawB) ? rawB : 0;
           return timeA - timeB;
         });
         setEvents(classified);
@@ -398,8 +400,10 @@ export default function Calendar() {
 
       const classified = result.events.map(classifyCalendarEvent);
       classified.sort((a, b) => {
-        const timeA = a.date ? new Date(a.date).getTime() : 0;
-        const timeB = b.date ? new Date(b.date).getTime() : 0;
+        const rawA = a.date ? new Date(a.date).getTime() : 0;
+        const rawB = b.date ? new Date(b.date).getTime() : 0;
+        const timeA = Number.isFinite(rawA) ? rawA : 0;
+        const timeB = Number.isFinite(rawB) ? rawB : 0;
         return timeA - timeB;
       });
       setEvents(classified);

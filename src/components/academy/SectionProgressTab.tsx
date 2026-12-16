@@ -194,10 +194,10 @@ export default function SectionProgressTab({
     return counts;
   }, [sortedCourses]);
 
-  // Always show 1-4. Sınıf plus any extra grade levels (Hazırlık, 5-6. Sınıf, YL, DR, Ortak) that have courses
+  // Always show Hazırlık and 1–6. Sınıf plus graduate/common levels (YL, DR, Ortak) when courses exist
   const visibleGradeFilters = useMemo(() => {
-    const core: CourseGradeLevel[] = ['1', '2', '3', '4'];
-    const extras: CourseGradeLevel[] = ['hazirlik', '5', '6', 'yl', 'dr', 'ortak'].filter(
+    const core: CourseGradeLevel[] = ['hazirlik', '1', '2', '3', '4', '5', '6'];
+    const extras: CourseGradeLevel[] = ['yl', 'dr', 'ortak'].filter(
       (g) => gradeCounts[g as CourseGradeLevel] > 0
     ) as CourseGradeLevel[];
     const combined = [...core, ...extras];
@@ -220,7 +220,7 @@ export default function SectionProgressTab({
     persistCourses(next);
     setGradeFilter('all');
     setSelectedCourseId(samples[0].id);
-    toast.success('1–4. sınıf örnek dönem dersleri yüklendi.');
+    toast.success('Örnek dönem dersleri yüklendi.');
   };
 
   const openCreateCourse = () => {
@@ -444,7 +444,7 @@ export default function SectionProgressTab({
             Sınıf ve Ders Takibi
           </h2>
           <p className="text-xs sm:text-sm text-stone-500 dark:text-white/65 mt-0.5">
-            1., 2., 3., 4. sınıf ve lisansüstü derslerinizi sınıf düzeyine göre düzenleyip haftalık ilerlemesini takip edin.
+            Hazırlık, 1–6. sınıf ve lisansüstü derslerinizi sınıf düzeyine göre düzenleyip haftalık ilerlemesini takip edin.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -633,7 +633,7 @@ export default function SectionProgressTab({
               Henüz ders eklenmedi
             </h3>
             <p className="text-sm text-stone-500 dark:text-white/65 leading-relaxed">
-              1., 2., 3., 4. sınıf ve lisansüstü düzeylerde girdiğiniz tüm dersleri tek listede toplayın; hangi derste kaçıncı haftada kaldığınızı, telafi konularını ve ders notlarınızı kolayca izleyin.
+              Hazırlık, 1–6. sınıf ve lisansüstü düzeylerde girdiğiniz tüm dersleri tek listede toplayın; hangi derste kaçıncı haftada kaldığınızı, telafi konularını ve ders notlarınızı kolayca izleyin.
             </p>
           </div>
           <div className="flex items-center justify-center gap-2.5 flex-wrap pt-1">
@@ -659,7 +659,7 @@ export default function SectionProgressTab({
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#e6e2d6] dark:border-white/15 bg-white dark:bg-[#1d3540] text-stone-700 dark:text-white/85 text-xs font-semibold hover:bg-stone-50 dark:hover:bg-white/5 cursor-pointer"
             >
               <BookOpen className="w-4 h-4 text-[var(--brand-fg)]" />
-              <span>1–4. Sınıf Örnek Dönem Yükle</span>
+              <span>Örnek Dönem Dersleri Yükle</span>
             </button>
           </div>
         </div>

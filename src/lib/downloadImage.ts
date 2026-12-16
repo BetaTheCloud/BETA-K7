@@ -59,21 +59,44 @@ function isAbortOrCancelError(err: any): boolean {
   return name === 'aborterror' || msg.includes('cancel') || msg.includes('abort');
 }
 
+function inferImageMimeType(blob: Blob, filename: string): string {
+  const existing = (blob.type || '').trim().toLowerCase();
+  if (existing.startsWith('image/') && existing !== 'image/*') {
+    return existing;
+  }
+  const lower = filename.toLowerCase();
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  return 'image/png';
+}
+
+function ensureTypedImageBlob(blob: Blob, filename: string): { blob: Blob; mimeType: string } {
+  const mimeType = inferImageMimeType(blob, filename);
+  if (blob.type === mimeType) {
+    return { blob, mimeType };
+  }
+  return { blob: new Blob([blob], { type: mimeType }), mimeType };
+}
+
 /**
- * Resolves a writable Android Gallery album identifier ("K7AÜ") via @capacitor-community/media.
- * With `androidGalleryMode: true` in capacitor.config.ts, calling getAlbums/createAlbum/savePhoto
- * natively triggers Android 13+ READ_MEDIA_IMAGES and Android <=12 storage permission prompts.
+ * Resolves ordered writable Gallery album identifiers ("K7AÜ") via @capacitor-community/media.
+ * On Android 11+ Scoped Storage, MediaPlugin writes via FileOutputStream, so paths MUST stay
+ * inside Media.getAlbumsPath() (app external media dir, automatically indexed by Android Gallery).
  */
-async function resolveWritableMediaAlbum(): Promise<string | undefined> {
+async function resolveWritableMediaAlbumCandidates(): Promise<Array<string | undefined>> {
+  const platform = Capacitor.getPlatform();
   let basePath: string | undefined;
 
-  try {
-    const pathRes = await Media.getAlbumsPath();
-    if (pathRes?.path) {
-      basePath = pathRes.path;
+  if (platform === 'android') {
+    try {
+      const pathRes = await Media.getAlbumsPath();
+      if (pathRes?.path) {
+        basePath = pathRes.path.replace(/\/+$/, '');
+      }
+    } catch {
+      // Optional on non-Android platforms
     }
-  } catch {
-    // Optional on non-Android platforms
   }
 
   // Trigger Media runtime permission check & list existing albums
@@ -90,58 +113,91 @@ async function resolveWritableMediaAlbum(): Promise<string | undefined> {
     }
   }
 
-  // 1. Prefer an existing K7AÜ album (especially under the app/media albums path)
-  const existingK7Album = albums.find((a) => {
-    const lower = (a.name || '').toLowerCase();
-    const isK7Name = lower === 'k7aü' || lower === 'k7au' || lower.includes('k7a') || lower.includes('kilis');
-    if (!isK7Name) return false;
-    return basePath ? a.identifier.startsWith(basePath) : true;
-  });
-  if (existingK7Album?.identifier) {
-    return existingK7Album.identifier;
-  }
-
-  // 2. Try creating a dedicated K7AÜ album
-  try {
-    await Media.createAlbum({ name: 'K7AÜ' });
-    const refreshed = await Media.getAlbums();
-    const created = refreshed?.albums?.find(
-      (a) =>
-        (a.name || '').toLowerCase() === 'k7aü' &&
-        (!basePath || a.identifier.startsWith(basePath))
-    );
-    if (created?.identifier) {
-      return created.identifier;
+  const candidates: Array<string | undefined> = [];
+  const pushUnique = (id: string | undefined) => {
+    if (id === undefined) {
+      if (!candidates.includes(undefined)) candidates.push(undefined);
+      return;
     }
+    const clean = id.replace(/\/+$/, '');
+    if (clean && !candidates.includes(clean)) {
+      candidates.push(clean);
+    }
+  };
+
+  if (platform === 'android') {
+    // 1. Existing K7AÜ album strictly inside writable basePath
+    const existingK7UnderBase = albums.find((a) => {
+      const lower = (a.name || '').toLowerCase();
+      const isK7Name = lower === 'k7aü' || lower === 'k7au' || lower.includes('k7a') || lower.includes('kilis');
+      if (!isK7Name) return false;
+      return basePath ? a.identifier.startsWith(basePath) : true;
+    });
+    if (existingK7UnderBase?.identifier) {
+      pushUnique(existingK7UnderBase.identifier);
+    }
+
+    // 2. Ensure dedicated K7AÜ album exists under basePath (handles "already exists" cleanly)
     if (basePath) {
-      return `${basePath}/K7AÜ`;
+      const targetK7Path = `${basePath}/K7AÜ`;
+      if (!candidates.includes(targetK7Path)) {
+        try {
+          await Media.createAlbum({ name: 'K7AÜ' });
+          pushUnique(targetK7Path);
+        } catch (createErr: any) {
+          const createMsg = String(createErr?.message || '').toLowerCase();
+          if (createMsg.includes('already exists')) {
+            pushUnique(targetK7Path);
+          }
+        }
+      }
+
+      // 3. Guaranteed writable fallback: any subdirectory under basePath, then basePath itself
+      const underBase = albums.find((a) => a.identifier.startsWith(basePath!));
+      if (underBase?.identifier) {
+        pushUnique(underBase.identifier);
+      }
+      pushUnique(basePath);
+    } else {
+      const preferredPublic = albums.find((a) =>
+        /pictures|dcim|download|camera/i.test(a.name || '')
+      );
+      if (preferredPublic?.identifier) pushUnique(preferredPublic.identifier);
+      if (albums[0]?.identifier) pushUnique(albums[0].identifier);
     }
-  } catch {
-    // Album may already exist or creation may be restricted on some OEM ROMs
+
+    return candidates;
   }
 
-  // 3. Fallback to any album under the writable basePath, or basePath itself
-  if (basePath) {
-    const underBase = albums.find((a) => a.identifier.startsWith(basePath!));
-    return underBase?.identifier || basePath;
+  // iOS: prefer K7AÜ album if available, always fall back to undefined (Camera Roll / Photos Library)
+  const existingIosAlbum = albums.find((a) => {
+    const lower = (a.name || '').toLowerCase();
+    return lower === 'k7aü' || lower === 'k7au' || lower.includes('k7a');
+  });
+  if (existingIosAlbum?.identifier) {
+    pushUnique(existingIosAlbum.identifier);
+  } else {
+    try {
+      await Media.createAlbum({ name: 'K7AÜ' });
+      const refreshed = await Media.getAlbums();
+      const created = refreshed?.albums?.find((a) => (a.name || '').toLowerCase() === 'k7aü');
+      if (created?.identifier) pushUnique(created.identifier);
+    } catch {
+      // Fall back to default Photos Library
+    }
   }
-
-  // 4. Last resort: Pictures / Download album if available
-  const preferredPublic = albums.find((a) =>
-    /pictures|dcim|download|camera/i.test(a.name || '')
-  );
-  return preferredPublic?.identifier || albums[0]?.identifier;
+  pushUnique(undefined);
+  return candidates;
 }
 
 /**
  * Triggers native Share sheet via Capacitor Filesystem (Cache) + Share plugin.
- * Cache directory requires zero storage permissions and lets users save or share anywhere.
+ * Omits `text` when sharing image files so Android & iOS treat the payload as a pure image
+ * (keeping Gallery / Save Image options visible in the system share sheet).
  */
 async function shareBlobViaCapacitor(
   dataUrl: string,
-  filename: string,
-  title?: string,
-  text?: string
+  filename: string
 ): Promise<ImageSaveResult> {
   const rawBase64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
   await Filesystem.writeFile({
@@ -156,32 +212,30 @@ async function shareBlobViaCapacitor(
   });
 
   await Share.share({
-    title: title || 'Kilis 7 Aralık Üniversitesi Görseli',
-    text: text || title || 'Kilis 7 Aralık Üniversitesi',
     files: [uriRes.uri],
-    dialogTitle: 'Görseli Galeriye Kaydet veya Paylaş'
+    dialogTitle: 'Görseli Kaydet veya Paylaş'
   });
 
   return {
     success: true,
     method: 'share',
-    message: 'Görsel hazırlandı. Açılan menüden galerinize kaydedebilir veya paylaşabilirsiniz.'
+    message: 'Paylaşım menüsü açıldı.'
   };
 }
 
 /**
  * Universal Image Blob Saver & Sharer.
- * Used across announcements, course schedule PNG exports, and academic calendar PNG exports.
+ * Used across announcements, infographics, course schedules, academic calendar, and Academy PNG exports.
  *
- * 1. Android APK (Capacitor Native):
- *    - `preferShare: false`: Requests Android storage/media permissions, saves directly to the device Gallery
- *      ("K7AÜ" album) via `@capacitor-community/media`, and falls back to native Share Sheet if permission is denied.
- *    - `preferShare: true`: Writes to Cache and opens the Android native Share Sheet directly.
+ * 1. Native Capacitor App (Android / iOS):
+ *    - `preferShare: false`: Saves directly to the device Gallery ("K7AÜ" album) via `@capacitor-community/media`.
+ *    - `preferShare: true`: Writes to Cache and opens the native Share Sheet with pure image files.
  * 2. Android Custom JS Bridge (Non-Capacitor wrappers):
  *    - Invokes `window.Android.saveImageToGallery` / `saveImage`.
  * 3. Mobile / Desktop Browsers & PWA:
- *    - Uses Web Share API Level 2 (when `preferShare` or mobile Web Share is preferred),
- *      falling back to programmatic `<a download>` Blob download.
+ *    - `preferShare: true` (or explicit `useWebShareOnMobile: true`): Uses Web Share API Level 2 with pure `{ files: [file] }`
+ *      so iOS & Android show "Save Image / Fotoğraflara Kaydet" inside the sheet.
+ *    - `preferShare: false`: Triggers direct `<a download>` file download (saves directly to device Downloads/Gallery without hijacking into Share Sheet).
  */
 export async function saveImageBlobToDevice(
   blob: Blob,
@@ -193,19 +247,22 @@ export async function saveImageBlobToDevice(
     useWebShareOnMobile?: boolean;
   }
 ): Promise<ImageSaveResult> {
-  const { filename, title, text, preferShare = false, useWebShareOnMobile = false } = options;
-  const fileNameWithoutExt = filename.replace(/\.[^.]+$/, '');
-  const dataUrl = await blobToDataUrl(blob);
+  const { filename, title, preferShare = false, useWebShareOnMobile = false } = options;
+  const { blob: typedBlob, mimeType } = ensureTypedImageBlob(blob, filename);
+  const baseFileName = filename.replace(/\.[^.]+$/, '');
+  const uniqueSuffix = /\d{5,}$/.test(baseFileName) ? '' : `-${Date.now().toString().slice(-5)}`;
+  const galleryFileName = `${baseFileName}${uniqueSuffix}`;
+  const dataUrl = await blobToDataUrl(typedBlob);
   const isNative = Capacitor.isNativePlatform();
 
   // -------------------------------------------------------------
-  // PATH 1: Android APK / Native Capacitor Platform
+  // PATH 1: Native Capacitor Platform (Android APK / iOS App)
   // -------------------------------------------------------------
   if (isNative) {
-    // 1.A: Explicit Share requested -> open native Android Share Sheet directly
+    // 1.A: Explicit Share requested -> open native Share Sheet directly with pure image file
     if (preferShare && Capacitor.isPluginAvailable('Filesystem') && Capacitor.isPluginAvailable('Share')) {
       try {
-        return await shareBlobViaCapacitor(dataUrl, filename, title, text);
+        return await shareBlobViaCapacitor(dataUrl, filename);
       } catch (shareErr: any) {
         if (isAbortOrCancelError(shareErr)) {
           return { success: true, method: 'cancelled' };
@@ -214,42 +271,48 @@ export async function saveImageBlobToDevice(
       }
     }
 
-    // 1.B: Direct Gallery / MediaStore Save with explicit Android permission request
+    // 1.B: Direct Gallery / MediaStore Save with resilient album fallback
     if (Capacitor.isPluginAvailable('Media')) {
       try {
-        // Request legacy public storage permission (Android <= 10) before media write
         await ensureAndroidStoragePermission();
+        const albumCandidates = await resolveWritableMediaAlbumCandidates();
+        let lastMediaErr: any = null;
 
-        // Resolve writable album (triggers Android 13+ READ_MEDIA_IMAGES / legacy storage prompt via Media plugin)
-        const albumId = await resolveWritableMediaAlbum();
-
-        const saveOptions: { path: string; fileName: string; albumIdentifier?: string } = {
-          path: dataUrl,
-          fileName: fileNameWithoutExt
-        };
-        if (albumId) {
-          saveOptions.albumIdentifier = albumId;
+        for (const albumId of albumCandidates) {
+          try {
+            const saveOptions: { path: string; fileName: string; albumIdentifier?: string } = {
+              path: dataUrl,
+              fileName: galleryFileName
+            };
+            if (albumId) {
+              saveOptions.albumIdentifier = albumId;
+            }
+            await Media.savePhoto(saveOptions);
+            return {
+              success: true,
+              method: 'gallery',
+              message: 'Görsel cihazınızın galerisine (K7AÜ albümü) kaydedildi.'
+            };
+          } catch (attemptErr: any) {
+            lastMediaErr = attemptErr;
+          }
         }
 
-        await Media.savePhoto(saveOptions);
-
-        return {
-          success: true,
-          method: 'gallery',
-          message: 'Görsel cihazınızın galerisine (K7AÜ albümü) kaydedildi.'
-        };
+        if (lastMediaErr) {
+          throw lastMediaErr;
+        }
       } catch (mediaErr: any) {
         console.warn(
-          '[ImageSave] Direct Gallery save failed or permission denied, falling back to Share sheet:',
+          '[ImageSave] Direct Gallery save failed or permission denied, trying fallback:',
           mediaErr?.message || mediaErr
         );
       }
     }
 
-    // 1.C: Zero-permission Fallback -> Cache + Android Native Share Sheet
+    // 1.C: Native Fallback -> Cache + Pure-Image Native Share Sheet
     if (Capacitor.isPluginAvailable('Filesystem') && Capacitor.isPluginAvailable('Share')) {
       try {
-        return await shareBlobViaCapacitor(dataUrl, filename, title, text);
+        return await shareBlobViaCapacitor(dataUrl, filename);
       } catch (shareErr: any) {
         if (isAbortOrCancelError(shareErr)) {
           return { success: true, method: 'cancelled' };
@@ -280,7 +343,7 @@ export async function saveImageBlobToDevice(
   }
 
   // -------------------------------------------------------------
-  // PATH 3: Web Share API Level 2 with Files
+  // PATH 3: Web Share API Level 2 (ONLY when share is explicitly requested)
   // -------------------------------------------------------------
   if (
     (preferShare || useWebShareOnMobile) &&
@@ -288,22 +351,30 @@ export async function saveImageBlobToDevice(
     typeof (navigator as any).share === 'function'
   ) {
     try {
-      const file = new File([blob], filename, { type: blob.type || 'image/png' });
+      const file = new File([typedBlob], filename, { type: mimeType });
       const canShareFiles =
         typeof (navigator as any).canShare === 'function'
           ? (navigator as any).canShare({ files: [file] })
           : true;
 
       if (canShareFiles) {
-        await (navigator as any).share({
-          files: [file],
-          title: title || 'Kilis 7 Aralık Üniversitesi Görseli',
-          text: text || title || 'Kilis 7 Aralık Üniversitesi'
-        });
+        // Share ONLY `{ files: [file] }` (without `text`) so iOS Safari and Android
+        // treat the payload as a pure image and display "Save Image / Galeriye Kaydet".
+        try {
+          await (navigator as any).share({ files: [file] });
+        } catch (pureShareErr: any) {
+          if (isAbortOrCancelError(pureShareErr)) {
+            return { success: true, method: 'cancelled' };
+          }
+          await (navigator as any).share({
+            files: [file],
+            title: title || 'Kilis 7 Aralık Üniversitesi Görseli'
+          });
+        }
         return {
           success: true,
           method: 'share',
-          message: 'Görsel hazırlandı. Açılan menüden galerinize kaydedebilir veya paylaşabilirsiniz.'
+          message: 'Paylaşım menüsü açıldı.'
         };
       }
     } catch (shareErr: any) {
@@ -315,13 +386,15 @@ export async function saveImageBlobToDevice(
   }
 
   // -------------------------------------------------------------
-  // PATH 4: Standard Web Browser Download (<a download>)
+  // PATH 4: Direct Browser / PWA Download (<a download>)
+  // Directly saves the image to device Downloads / Gallery without Share Sheet hijacking.
   // -------------------------------------------------------------
-  const blobUrl = window.URL.createObjectURL(blob);
+  const blobUrl = window.URL.createObjectURL(typedBlob);
   const link = document.createElement('a');
   link.style.display = 'none';
   link.href = blobUrl;
   link.download = filename;
+  link.rel = 'noopener';
   document.body.appendChild(link);
   link.click();
 
@@ -335,7 +408,7 @@ export async function saveImageBlobToDevice(
   return {
     success: true,
     method: 'download',
-    message: 'Görsel başarıyla cihazınıza indirildi.'
+    message: 'Görsel cihazınıza indirildi.'
   };
 }
 
@@ -403,7 +476,7 @@ export async function downloadImageToDevice(
       filename,
       title: title || 'Kilis 7 Aralık Üniversitesi Görseli',
       preferShare: false,
-      useWebShareOnMobile: true
+      useWebShareOnMobile: false
     });
   } catch (err: any) {
     console.error('Download image error:', err);

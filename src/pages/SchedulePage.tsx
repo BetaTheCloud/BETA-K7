@@ -986,6 +986,7 @@ export default function SchedulePage() {
           setNoteInitialCourse(null);
         }}
         courses={courses}
+        defaultGrade={normalizeSelectableGrade(selectedGrade, 1)}
         initialCourse={noteInitialCourse}
         initialNote={editingNote}
         onSaved={reloadData}

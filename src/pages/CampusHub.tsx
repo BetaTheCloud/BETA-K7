@@ -65,7 +65,20 @@ export default function CampusHub() {
     if (path === 'sports') return 'sports';
     if (path === 'hotel') return 'hotel';
     if (path === 'campus-map') return 'map';
-    return (searchParams.get('tab') as CampusTabKey) || 'all';
+    const rawTab = searchParams.get('tab');
+    const validTabs: CampusTabKey[] = [
+      'all',
+      'phonebook',
+      'directory',
+      'events',
+      'transport',
+      'forms',
+      'library',
+      'sports',
+      'hotel',
+      'map',
+    ];
+    return rawTab && validTabs.includes(rawTab as CampusTabKey) ? (rawTab as CampusTabKey) : 'all';
   };
 
   const [activeTab, setActiveTab] = useState<CampusTabKey>(getTabFromLocation());

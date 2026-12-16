@@ -1215,23 +1215,36 @@ export async function renderAcademicCvPages(
 }
 
 async function savePdfDocument(pdf: jsPDF, filename: string, shareTitle: string): Promise<void> {
-  if (Capacitor.isNativePlatform()) {
+  if (
+    Capacitor.isNativePlatform() &&
+    Capacitor.isPluginAvailable('Filesystem') &&
+    Capacitor.isPluginAvailable('Share')
+  ) {
     const dataUri = pdf.output('datauristring');
     const base64Data = dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
     try {
-      const saved = await Filesystem.writeFile({
+      await Filesystem.writeFile({
         path: filename,
         data: base64Data,
+        directory: Directory.Cache,
+      });
+      const uriRes = await Filesystem.getUri({
+        path: filename,
         directory: Directory.Cache,
       });
       await Share.share({
         title: shareTitle,
         text: shareTitle,
-        url: saved.uri,
+        files: [uriRes.uri],
         dialogTitle: shareTitle,
       });
       return;
-    } catch (err) {
+    } catch (err: any) {
+      const msg = String(err?.message || '').toLowerCase();
+      const name = String(err?.name || '').toLowerCase();
+      if (name === 'aborterror' || msg.includes('cancel') || msg.includes('abort')) {
+        return;
+      }
       console.warn('Native PDF share fallback:', err);
     }
   }

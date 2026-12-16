@@ -1,5 +1,57 @@
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { CalendarEvent } from '../types';
 import { classifyCalendarEvent } from './calendarClassifier';
+
+function dispatchIcsDownload(icsText: string, filename: string, shareTitle: string): void {
+  if (
+    Capacitor.isNativePlatform() &&
+    Capacitor.isPluginAvailable('Filesystem') &&
+    Capacitor.isPluginAvailable('Share')
+  ) {
+    (async () => {
+      try {
+        await Filesystem.writeFile({
+          path: filename,
+          data: icsText,
+          directory: Directory.Cache,
+          encoding: Encoding.UTF8,
+        });
+        const uriRes = await Filesystem.getUri({
+          path: filename,
+          directory: Directory.Cache,
+        });
+        await Share.share({
+          title: shareTitle,
+          files: [uriRes.uri],
+          dialogTitle: 'Takvim Dosyasını (.ics) Aç veya Kaydet',
+        });
+      } catch (err: any) {
+        const msg = String(err?.message || '').toLowerCase();
+        if (!msg.includes('cancel') && !msg.includes('abort')) {
+          console.warn('[CalendarICS] Native export failed:', err);
+        }
+      }
+    })();
+    return;
+  }
+
+  const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    try {
+      document.body.removeChild(a);
+    } catch {}
+    URL.revokeObjectURL(url);
+  }, 15000);
+}
 
 const MONTH_MAP: Record<string, number> = {
   'ocak': 0, 'şubat': 1, 'subat': 1, 'mart': 2, 'nisan': 3, 'mayıs': 4, 'mayis': 4,
@@ -409,15 +461,8 @@ export function downloadEventIcs(event: CalendarEvent, info: ParsedEventInfo): v
     'END:VCALENDAR'
   ];
 
-  const blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `K7AU_${safeTitle.slice(0, 25).replace(/\s+/g, '_')}.ics`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  const filename = `K7AU_${safeTitle.slice(0, 25).replace(/[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ_-]+/g, '_')}.ics`;
+  dispatchIcsDownload(icsLines.join('\r\n'), filename, `K7AÜ: ${safeTitle}`);
 }
 
 /**
@@ -473,13 +518,5 @@ export function downloadAllCalendarIcs(events: CalendarEvent[]): void {
     'END:VCALENDAR'
   ].join('\r\n');
 
-  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `K7AU_Akademik_Takvim_Tum_Etkinlikler.ics`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  dispatchIcsDownload(icsContent, 'K7AU_Akademik_Takvim_Tum_Etkinlikler.ics', 'K7AÜ Akademik Takvim');
 }

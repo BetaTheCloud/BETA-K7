@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { CourseItem, ExamItem, ParsedDocumentResult, DetectedGradeSummary, DayOfWeek, ExamType } from '../types/schedule';
 import {
   GRADUATE_GRADE,
@@ -33,15 +36,16 @@ function getRandomColor(seed: string): string {
 
 /**
  * Infer grade from Turkish course code (Bologna convention)
- * e.g. MAT101 -> 1, BLG203 -> 2, BIL305 -> 3, CSE492 -> 4
+ * e.g. HZR001 -> Hazırlık (7), MAT101 -> 1, BLG203 -> 2, ..., TIP501 -> 5, TIP601 -> 6
  */
 export function extractGradeFromCourseCode(code: string): number {
   if (!code) return 0;
-  // Match course code like MAT101, BLG-201, TDL 101, FIZ 1001, etc.
-  const m = code.match(/\b[A-Za-zÇĞİÖŞÜçğıöşü]{2,6}\s*[-_]?\s*([1-4])\d{2,3}\b/);
+  // Match course code like HZR001, MAT101, BLG-201, TDL 101, TIP501, TIP601, FIZ 1001, etc.
+  const m = code.match(/\b[A-Za-zÇĞİÖŞÜçğıöşü]{2,6}\s*[-_]?\s*([0-6])\d{2,3}\b/);
   if (m) {
     const digit = parseInt(m[1], 10);
-    if (digit >= 1 && digit <= 4) return digit;
+    if (digit === 0) return HAZIRLIK_GRADE;
+    if (digit >= 1 && digit <= 6) return digit;
   }
   return 0;
 }
@@ -89,11 +93,13 @@ export function detectGradeFromText(text: string): number {
   if (!raw) return 0;
 
   // 1. Direct match for standalone single digit or Roman numeral in cell/header
-  // Unicode Roman numerals (e.g. Ⅰ, Ⅱ, Ⅲ, Ⅳ)
+  // Unicode Roman numerals (e.g. Ⅰ, Ⅱ, Ⅲ, Ⅳ, Ⅴ, Ⅵ)
   if (/^[Ⅰⅰ]\.?$/.test(raw)) return 1;
   if (/^[Ⅱⅱ]\.?$/.test(raw)) return 2;
   if (/^[Ⅲⅲ]\.?$/.test(raw)) return 3;
   if (/^[Ⅳⅳ]\.?$/.test(raw)) return 4;
+  if (/^[Ⅴⅴ]\.?$/.test(raw)) return 5;
+  if (/^[Ⅵⅵ]\.?$/.test(raw)) return 6;
 
   // Exact single digit in a grade cell ("1", "2", "3", "4", "5", "6", "1.", etc.)
   if (/^[1-6]\.?$/.test(raw)) return parseInt(raw, 10);
@@ -458,10 +464,25 @@ export function parseRawTextLines(
     for (let i = headerRowIndex + 1; i < rawLines.length; i++) {
       const line = rawLines[i];
 
-      // Grade section header check (e.g. "I. SINIF", "II. SINIF", "III. SINIF", "IV. SINIF")
+      // Grade section header check (e.g. "HAZIRLIK SINIFI", "I. SINIF".."VI. SINIF", "9. YARIYIL", "LİSANSÜSTÜ")
       if (!forcedGrade || forcedGrade === 0) {
         const detected = detectGradeFromText(line);
-        if (detected > 0 && (line.toLowerCase().includes('sınıf') || line.toLowerCase().includes('sinif') || line.length < 15)) {
+        const lowerLine = line.toLocaleLowerCase('tr');
+        const looksLikeGradeHeader =
+          lowerLine.includes('sınıf') ||
+          lowerLine.includes('sinif') ||
+          lowerLine.includes('hazırlık') ||
+          lowerLine.includes('hazirlik') ||
+          lowerLine.includes('lisansüstü') ||
+          lowerLine.includes('lisansustu') ||
+          lowerLine.includes('yüksek lisans') ||
+          lowerLine.includes('doktora') ||
+          lowerLine.includes('yarıyıl') ||
+          lowerLine.includes('yariyil') ||
+          lowerLine.includes('dönem') ||
+          lowerLine.includes('donem') ||
+          line.length < 18;
+        if (detected > 0 && looksLikeGradeHeader) {
           flushCellBuffers();
           currentGrade = detected;
           currentTimeSlot = null;
@@ -1072,13 +1093,50 @@ export function generateIcsFile(exams: ExamItem[], calendarName: string = 'Kilis
  * Helper to trigger client download of a text/blob file
  */
 export function downloadFile(content: string, filename: string, mimeType: string) {
+  if (
+    Capacitor.isNativePlatform() &&
+    Capacitor.isPluginAvailable('Filesystem') &&
+    Capacitor.isPluginAvailable('Share')
+  ) {
+    (async () => {
+      try {
+        await Filesystem.writeFile({
+          path: filename,
+          data: content,
+          directory: Directory.Cache,
+          encoding: Encoding.UTF8,
+        });
+        const uriRes = await Filesystem.getUri({
+          path: filename,
+          directory: Directory.Cache,
+        });
+        await Share.share({
+          title: filename,
+          files: [uriRes.uri],
+          dialogTitle: 'Dosyayı Kaydet veya Aç',
+        });
+      } catch (err: any) {
+        const msg = String(err?.message || '').toLowerCase();
+        if (!msg.includes('cancel') && !msg.includes('abort')) {
+          console.warn('[DownloadFile] Native export failed:', err);
+        }
+      }
+    })();
+    return;
+  }
+
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(() => {
+    try {
+      document.body.removeChild(a);
+    } catch {}
+    URL.revokeObjectURL(url);
+  }, 15000);
 }

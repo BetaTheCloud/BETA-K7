@@ -185,51 +185,13 @@ export function buildBolognaCurriculumPdfDoc(
       doc.setLineWidth(0.35);
       doc.line(marginX, currentY, pageWidth - marginX, currentY);
       currentY += 5.5;
-    } else {
-      setPdfTypography(doc, 'body', 'bold');
-      doc.setFontSize(8.2);
-      setTextRgb(doc, PDF_PRINT_PALETTE.burgundy);
-      doc.text('K7AÜ BOLOGNA BİLGİ SİSTEMİ', marginX, currentY);
-
-      setPdfTypography(doc, 'body', 'normal');
-      setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
-      doc.text(
-        truncateTextToWidth(doc, formatPdfText(`${departmentName} Müfredatı`), contentWidth - 65),
-        pageWidth - marginX,
-        currentY,
-        { align: 'right' }
-      );
-
-      currentY += 3.5;
-      setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
-      doc.setLineWidth(0.3);
-      doc.line(marginX, currentY, pageWidth - marginX, currentY);
-      currentY += 5.5;
     }
-  };
-
-  const drawPageFooter = (pageNum: number, totalPages: number) => {
-    const footerY = pageHeight - PDF_PAGE_MARGINS.footerOffset;
-    setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
-    doc.setLineWidth(0.3);
-    doc.line(marginX, footerY - 2.5, pageWidth - marginX, footerY - 2.5);
-
-    setPdfTypography(doc, 'body', 'normal');
-    doc.setFontSize(7.5);
-    setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
-    doc.text(
-      truncateTextToWidth(doc, formatPdfText(`K7AÜ Kampüs Dijital • ${departmentName} Bologna Müfredatı`), contentWidth - 30),
-      marginX,
-      footerY
-    );
-    doc.text(`Sayfa ${pageNum} / ${totalPages}`, pageWidth - marginX, footerY, { align: 'right' });
   };
 
   const ensureSpace = (neededHeight: number) => {
     if (currentY + neededHeight > pageHeight - bottomMargin) {
       doc.addPage();
       currentY = marginTop;
-      drawPageHeader(false);
     }
   };
 
@@ -396,12 +358,6 @@ export function buildBolognaCurriculumPdfDoc(
     currentY += 5.0;
   }
 
-  const totalPages = doc.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p);
-    drawPageFooter(p, totalPages);
-  }
-
   const filename = `K7AU_Bologna_${slugifyFilename(departmentName)}_Mufredat.pdf`;
   return { doc, filename };
 }
@@ -528,50 +484,13 @@ export function buildBolognaCoursePdfDoc(
       doc.setLineWidth(0.35);
       doc.line(marginX, currentY, pageWidth - marginX, currentY);
       currentY += 6;
-    } else {
-      setPdfTypography(doc, 'body', 'bold');
-      doc.setFontSize(8.2);
-      setTextRgb(doc, PDF_PRINT_PALETTE.burgundy);
-      doc.text(
-        truncateTextToWidth(doc, formatPdfText(`${course.code} • ${course.name}`), contentWidth - 52),
-        marginX,
-        currentY
-      );
-
-      setPdfTypography(doc, 'body', 'normal');
-      setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
-      doc.text('Bologna Ders Bilgi Paketi', pageWidth - marginX, currentY, { align: 'right' });
-
-      currentY += 3.5;
-      setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
-      doc.setLineWidth(0.3);
-      doc.line(marginX, currentY, pageWidth - marginX, currentY);
-      currentY += 5.5;
     }
-  };
-
-  const drawPageFooter = (pageNum: number, totalPages: number) => {
-    const footerY = pageHeight - PDF_PAGE_MARGINS.footerOffset;
-    setDrawRgb(doc, PDF_PRINT_PALETTE.paperBorder);
-    doc.setLineWidth(0.3);
-    doc.line(marginX, footerY - 2.5, pageWidth - marginX, footerY - 2.5);
-
-    setPdfTypography(doc, 'body', 'normal');
-    doc.setFontSize(7.5);
-    setTextRgb(doc, PDF_PRINT_PALETTE.inkSecondary);
-    doc.text(
-      truncateTextToWidth(doc, formatPdfText(`K7AÜ Kampüs Dijital • ${course.code} ${course.name}`), contentWidth - 30),
-      marginX,
-      footerY
-    );
-    doc.text(`Sayfa ${pageNum} / ${totalPages}`, pageWidth - marginX, footerY, { align: 'right' });
   };
 
   const ensureSpace = (neededHeight: number) => {
     if (currentY + neededHeight > pageHeight - bottomMargin) {
       doc.addPage();
       currentY = marginTop;
-      drawPageHeader(false);
     }
   };
 
@@ -738,12 +657,6 @@ export function buildBolognaCoursePdfDoc(
 
       currentY += rowH;
     }
-  }
-
-  const totalPages = doc.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p);
-    drawPageFooter(p, totalPages);
   }
 
   const filename = `K7AU_Bologna_${slugifyFilename(course.code || 'Ders')}_${slugifyFilename(course.name)}.pdf`;

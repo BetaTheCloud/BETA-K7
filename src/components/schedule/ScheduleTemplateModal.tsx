@@ -84,7 +84,7 @@ export default function ScheduleTemplateModal({
       : 'K7AÜ Ders & Sınav Programım';
   });
   const [exportDepartment, setExportDepartment] = useState(() => currentCourses[0]?.department || '');
-  const [exportGrade, setExportGrade] = useState<number>(() => currentCourses[0]?.grade || 1);
+  const [exportGrade, setExportGrade] = useState<number>(() => currentCourses[0]?.grade ?? 1);
   const [exportDescription, setExportDescription] = useState('');
   const [copiedSuccess, setCopiedSuccess] = useState(false);
 

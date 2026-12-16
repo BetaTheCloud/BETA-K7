@@ -10,6 +10,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Smartphone,
+  Thermometer,
   Umbrella,
   Volume2,
   VolumeX,
@@ -119,6 +120,13 @@ function describePhaseFromMinutes(totalMinutes: number): string {
   return 'Gece';
 }
 
+function describeWinterColdness(tempC: number): string {
+  if (tempC <= 1) return 'Dondurucu';
+  if (tempC <= 5) return 'Çok Soğuk';
+  if (tempC <= 9) return 'Serin';
+  return 'Ilık Kış';
+}
+
 export default function CampusWeatherDiorama({
   weatherCode,
   isDay,
@@ -154,6 +162,7 @@ export default function CampusWeatherDiorama({
   const [simWeather, setSimWeather] = useState<DioramaWeatherPreset | null>(null);
   const [simTime, setSimTime] = useState<DioramaTimeOfDay | null>(null);
   const [simSeason, setSimSeason] = useState<DioramaSeason | null>(null);
+  const [simTemp, setSimTemp] = useState<number | null>(null);
   const [scrubMinutes, setScrubMinutes] = useState<number | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [webglFallback, setWebglFallback] = useState(false);
@@ -167,9 +176,14 @@ export default function CampusWeatherDiorama({
   );
 
   const isSimulating =
-    simWeather !== null || simTime !== null || simSeason !== null || scrubMinutes !== null;
+    simWeather !== null ||
+    simTime !== null ||
+    simSeason !== null ||
+    simTemp !== null ||
+    scrubMinutes !== null;
 
   const effectiveSeason: DioramaSeason = simSeason ?? realSeason;
+  const effectiveTemperature = simTemp !== null ? simTemp : temperature;
   const effectiveWeatherCode = simWeather ? presetToWmo(simWeather) : weatherCode;
   const effectivePreset = simWeather ?? wmoToPreset(weatherCode);
   const scrubbedClockStr = scrubMinutes !== null ? formatClockFromMinutes(scrubMinutes) : undefined;
@@ -189,7 +203,7 @@ export default function CampusWeatherDiorama({
         windSpeed: simWeather === 'storm' ? Math.max(windSpeed || 12, 34) : windSpeed,
         windDirection,
         rainChance,
-        temperature,
+        temperature: effectiveTemperature,
         timeStr: effectiveTimeStr,
         sunrise,
         sunset,
@@ -202,7 +216,7 @@ export default function CampusWeatherDiorama({
       windSpeed,
       windDirection,
       rainChance,
-      temperature,
+      effectiveTemperature,
       effectiveTimeStr,
       sunrise,
       sunset,
@@ -373,6 +387,148 @@ export default function CampusWeatherDiorama({
     };
   }, [isFullscreen, closeFullscreen]);
 
+  // Native non-passive touch gestures in Fullscreen (Android APK / iOS pinch-to-zoom, drag parallax, double-tap reset)
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const el = stageRootRef.current;
+    if (!el) return;
+
+    let activeTouchOnCanvas = false;
+    let lastPinchDist: number | null = null;
+    let lastSingleX = 0;
+    let lastSingleY = 0;
+    let gestureMoved = false;
+    let wasPinching = false;
+    let lastTapTime = 0;
+    let lastTapX = 0;
+    let lastTapY = 0;
+
+    const isUiTarget = (target: EventTarget | null) =>
+      target instanceof Element &&
+      Boolean(target.closest('button, input, a, [data-diorama-ui="true"]'));
+
+    const getPinchDist = (t0: Touch, t1: Touch) =>
+      Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (isUiTarget(e.target)) {
+        activeTouchOnCanvas = false;
+        return;
+      }
+      activeTouchOnCanvas = true;
+
+      if (e.touches.length >= 2) {
+        lastPinchDist = getPinchDist(e.touches[0], e.touches[1]);
+        wasPinching = true;
+        gestureMoved = true;
+      } else if (e.touches.length === 1) {
+        lastPinchDist = null;
+        wasPinching = false;
+        gestureMoved = false;
+        lastSingleX = e.touches[0].clientX;
+        lastSingleY = e.touches[0].clientY;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!activeTouchOnCanvas) return;
+
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        const dist = getPinchDist(e.touches[0], e.touches[1]);
+        if (lastPinchDist !== null) {
+          const deltaDist = dist - lastPinchDist;
+          // Uses the exact same adjustZoom clamp as desktop mouse wheel (no extra zoom beyond existing limits)
+          engineRef.current?.adjustZoom(-deltaDist * 0.014);
+        }
+        lastPinchDist = dist;
+        wasPinching = true;
+        gestureMoved = true;
+      } else if (e.touches.length === 1 && !wasPinching) {
+        e.preventDefault();
+        const touch = e.touches[0];
+        const dx = touch.clientX - lastSingleX;
+        const dy = touch.clientY - lastSingleY;
+        lastSingleX = touch.clientX;
+        lastSingleY = touch.clientY;
+
+        if (Math.hypot(dx, dy) > 3) {
+          gestureMoved = true;
+        }
+
+        const rect = el.getBoundingClientRect();
+        const normDx = (dx / Math.max(220, rect.width)) * 2.2;
+        const normDy = (-dy / Math.max(220, rect.height)) * 2.2;
+        if (isLandscapeRotated) {
+          engineRef.current?.addDragParallax(-normDy, normDx);
+        } else {
+          engineRef.current?.addDragParallax(normDx, normDy);
+        }
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!activeTouchOnCanvas) return;
+
+      if (e.touches.length === 1) {
+        // Finger lifted from 2-finger pinch -> re-anchor single finger without jump
+        lastPinchDist = null;
+        lastSingleX = e.touches[0].clientX;
+        lastSingleY = e.touches[0].clientY;
+        return;
+      }
+
+      if (e.touches.length === 0) {
+        if (!gestureMoved && !wasPinching && e.changedTouches.length === 1) {
+          const t = e.changedTouches[0];
+          const now = Date.now();
+          if (
+            now - lastTapTime < 300 &&
+            Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) < 36
+          ) {
+            engineRef.current?.resetCamera();
+            lastTapTime = 0;
+          } else {
+            lastTapTime = now;
+            lastTapX = t.clientX;
+            lastTapY = t.clientY;
+          }
+        }
+        activeTouchOnCanvas = false;
+        lastPinchDist = null;
+        wasPinching = false;
+        gestureMoved = false;
+      }
+    };
+
+    const onTouchCancel = () => {
+      activeTouchOnCanvas = false;
+      lastPinchDist = null;
+      wasPinching = false;
+      gestureMoved = false;
+    };
+
+    const onNativeWheel = (e: WheelEvent) => {
+      if (isUiTarget(e.target)) return;
+      e.preventDefault();
+      engineRef.current?.adjustZoom(e.deltaY * 0.0042);
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    el.addEventListener('wheel', onNativeWheel, { passive: false });
+
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchCancel);
+      el.removeEventListener('wheel', onNativeWheel);
+    };
+  }, [isFullscreen, isLandscapeRotated]);
+
   const toggleSound = useCallback((e?: React.MouseEvent) => {
     e?.stopPropagation();
     setSoundEnabled((prev) => {
@@ -398,6 +554,7 @@ export default function CampusWeatherDiorama({
     setSimWeather(null);
     setSimTime(null);
     setSimSeason(null);
+    setSimTemp(null);
     setScrubMinutes(null);
   }, []);
 
@@ -425,12 +582,6 @@ export default function CampusWeatherDiorama({
     if (!targetEl?.closest('button, input, a, [data-diorama-ui="true"]')) {
       onOpenDetails?.();
     }
-  };
-
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (!isFullscreen) return;
-    e.preventDefault();
-    engineRef.current?.adjustZoom(e.deltaY * 0.0042);
   };
 
   const currentClockMin = scrubMinutes ?? parseClockMinutes(timeStr);
@@ -495,6 +646,35 @@ export default function CampusWeatherDiorama({
         </span>
       </div>
 
+      {/* Winter Dynamic Coldness / Temperature Scrubber */}
+      {effectiveSeason === 'winter' && (() => {
+        const currentWinterTemp = Math.max(
+          -4,
+          Math.min(16, Math.round(typeof effectiveTemperature === 'number' && !isNaN(effectiveTemperature) ? effectiveTemperature : 8))
+        );
+        return (
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-white/55 shrink-0">
+              <Thermometer className="w-3 h-3 text-sky-300" />
+              <span>Soğuk</span>
+            </span>
+            <input
+              type="range"
+              min={-4}
+              max={16}
+              step={1}
+              value={currentWinterTemp}
+              onChange={(e) => setSimTemp(Number(e.target.value))}
+              aria-label="Kış sıcaklığına göre soğukluk etkisini ayarla"
+              className="flex-1 h-1.5 rounded-full accent-sky-400 bg-white/15 cursor-pointer"
+            />
+            <span className="text-[11px] font-semibold text-sky-300 tabular-nums shrink-0 min-w-[82px] text-right">
+              {currentWinterTemp}°C · {describeWinterColdness(currentWinterTemp)}
+            </span>
+          </div>
+        );
+      })()}
+
       {/* Quick Time + 4 Seasons Row */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10">
         <div className="flex items-center gap-1">
@@ -528,7 +708,10 @@ export default function CampusWeatherDiorama({
               <button
                 key={s.id}
                 type="button"
-                onClick={() => setSimSeason(s.id)}
+                onClick={() => {
+                  setSimSeason(s.id);
+                  if (s.id !== 'winter') setSimTemp(null);
+                }}
                 className={`px-2 py-1 rounded-lg text-[10px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? 'bg-emerald-400 text-slate-950'
@@ -550,7 +733,7 @@ export default function CampusWeatherDiorama({
       {!webglFallback ? (
         <div
           ref={canvasMountRef}
-          className="absolute inset-0 w-full h-full"
+          className={`absolute inset-0 w-full h-full ${isFullscreen ? 'touch-none' : ''}`}
           aria-hidden="true"
         />
       ) : (
@@ -835,7 +1018,7 @@ export default function CampusWeatherDiorama({
             <div className="absolute inset-x-0 bottom-0 z-10 pt-8 pb-2.5 px-3 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent pointer-events-none flex items-end justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-white tracking-tight truncate">
-                  Merkez Kampüs · 3B Diorama
+                  {CAMPUS_DIORAMA_TITLE}
                 </div>
                 <div className="flex items-center gap-1.5 text-[10px] text-white/80 font-medium truncate">
                   <span>{activeWeatherLabel}</span>
@@ -891,8 +1074,7 @@ export default function CampusWeatherDiorama({
               ref={stageRootRef}
               onPointerMove={handlePointerMove}
               onPointerLeave={handlePointerLeave}
-              onWheel={handleWheel}
-              className="relative overflow-hidden bg-[#060d17]"
+              className="relative overflow-hidden bg-[#060d17] touch-none"
               style={
                 isLandscapeRotated
                   ? {
@@ -920,12 +1102,12 @@ export default function CampusWeatherDiorama({
               >
                 <div className="px-3.5 py-2 rounded-xl bg-[#0a1422]/90 border border-white/15">
                   <div className="text-xs sm:text-sm font-display font-bold text-white tracking-tight">
-                    {CAMPUS_DIORAMA_TITLE} · 3B Diorama
+                    {CAMPUS_DIORAMA_TITLE}
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] text-white/75 tabular-nums mt-0.5">
-                    {typeof temperature === 'number' && !isNaN(temperature) && (
+                    {typeof effectiveTemperature === 'number' && !isNaN(effectiveTemperature) && (
                       <>
-                        <span className="font-bold text-white">{Math.round(temperature)}°C</span>
+                        <span className="font-bold text-white">{Math.round(effectiveTemperature)}°C</span>
                         <span aria-hidden="true">·</span>
                       </>
                     )}

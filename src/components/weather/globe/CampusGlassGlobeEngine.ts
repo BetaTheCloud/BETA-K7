@@ -1840,7 +1840,7 @@ export class CampusGlassGlobeEngine {
     // 4. Update Perimeter Valley Mist Ribbons (outer wooded hillsides during fog & chilly winter air)
     const winterChillMist =
       p.seasonWinter *
-      smoothstep(0.45, 0.96, p.winterChill) *
+      smoothstep(0.52, 0.96, p.winterChill) *
       (0.20 + p.cloudDarkness * 0.24 + p.rainAmount * 0.14 + (1 - p.daylight) * 0.14) *
       (1 - p.snowAmount * 0.45);
     const effectiveMistOpacity = Math.max(p.fogAmount, winterChillMist);
@@ -2038,7 +2038,7 @@ export class CampusGlassGlobeEngine {
     const autumnStrength = p.seasonAutumn * (1 - p.snowAmount * 0.9) * THREE.MathUtils.lerp(0.32, 1.0, p.daylight);
     const winterFrostStrength =
       p.seasonWinter *
-      smoothstep(0.45, 0.96, p.winterChill) *
+      smoothstep(0.58, 0.96, p.winterChill) *
       (1 - p.snowAmount * 0.95) *
       (1 - p.rainAmount * 0.72) *
       THREE.MathUtils.lerp(0.42, 1.0, p.daylight);

@@ -1269,7 +1269,12 @@ app.get('/api/download-image', async (req, res) => {
     }
 
     const parsedOrigin = new URL(imageUrl).origin;
-    const safeUrl = encodeURI(decodeURI(imageUrl));
+    let safeUrl = imageUrl;
+    try {
+      safeUrl = encodeURI(decodeURI(imageUrl));
+    } catch {
+      safeUrl = imageUrl;
+    }
 
     const imageRes = await axiosInstance.get(safeUrl, {
       responseType: 'arraybuffer',

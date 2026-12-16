@@ -117,7 +117,12 @@ export default function Menu() {
   const [dailyCalorieGoal, setDailyCalorieGoal] = useState<number>(() => {
     try {
       const saved = localStorage.getItem('k7_calorie_goal');
-      if (saved) return parseInt(saved, 10);
+      if (saved) {
+        const parsed = parseInt(saved, 10);
+        if (Number.isFinite(parsed) && parsed >= 1200 && parsed <= 4500) {
+          return parsed;
+        }
+      }
       const savedGender = localStorage.getItem('k7_calorie_gender');
       return savedGender === 'female' ? 1900 : 2350;
     } catch {
@@ -167,14 +172,22 @@ export default function Menu() {
   };
 
   useEffect(() => {
+    let isMounted = true;
     async function load() {
-      const data = await getMenu();
-      if (data && data.length > 0) {
-        setMenu(data);
-        syncMealNotifications(data);
+      try {
+        const data = await getMenu();
+        if (isMounted && data && data.length > 0) {
+          setMenu(data);
+          syncMealNotifications(data);
+        }
+      } catch (err) {
+        console.warn('Yemek menüsü yüklenemedi:', err);
       }
     }
     load();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   if (loading) {

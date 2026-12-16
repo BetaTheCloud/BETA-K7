@@ -68,7 +68,7 @@ const ACADEMY_MODULES: AcademyModuleItem[] = [
   {
     key: 'progress',
     label: 'Sınıf ve Ders Takibi',
-    description: '1–4. sınıf ve lisansüstü derslerin haftalık ilerlemesi ve notları.',
+    description: 'Hazırlık, 1–6. sınıf ve lisansüstü derslerin haftalık ilerlemesi ve notları.',
     iconName: 'CheckSquare',
     group: 'courses',
     iconBgClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
@@ -346,6 +346,21 @@ export default function AcademyPage() {
     setSwitcherOpen(false);
     setSearchParams({}, { replace: true });
   };
+
+  // Synchronize global header back button with Akademi sub-modules & module switcher
+  useEffect(() => {
+    const handleHeaderBack = (e: Event) => {
+      if (switcherOpen) {
+        e.preventDefault();
+        setSwitcherOpen(false);
+      } else if (activeTab !== null) {
+        e.preventDefault();
+        handleReturnToHub();
+      }
+    };
+    window.addEventListener('k7_header_back', handleHeaderBack);
+    return () => window.removeEventListener('k7_header_back', handleHeaderBack);
+  }, [switcherOpen, activeTab]);
 
   const activeModule = useMemo(
     () => (activeTab ? ACADEMY_MODULES.find((m) => m.key === activeTab) || null : null),

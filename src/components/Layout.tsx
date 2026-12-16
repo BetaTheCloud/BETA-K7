@@ -32,8 +32,8 @@ export default function Layout() {
       const href = anchor.getAttribute('href');
       if (!href) return;
 
-      // Skip in-app hash anchors and internal SPA routes
-      if (href.startsWith('#') || href.startsWith('javascript:')) return;
+      // Skip in-app hash anchors, internal SPA routes, and explicit download links
+      if (href.startsWith('#') || href.startsWith('javascript:') || anchor.hasAttribute('download')) return;
 
       // Handle external links (http/https)
       if (href.startsWith('http://') || href.startsWith('https://')) {

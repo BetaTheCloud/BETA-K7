@@ -195,7 +195,7 @@ export const DEFAULT_CAMPUS_SERVICES: CampusServiceConfig[] = [
     tabLabel: 'Akademi',
     shortDesc: 'Sınıf-ders takibi, izlence, föy kitapçığı, ÖÇ matrisi ve ofis afişi',
     description:
-      'Akademisyenler için 1–4. sınıf ve lisansüstü ders takibi, Bologna bağlantılı ders izlencesi ve föy kitapçığı, ÖÇ–sınav matrisi, grup kurası, tez panosu ve A4 ofis kapı afişi.',
+      'Akademisyenler için Hazırlık, 1–6. sınıf ve lisansüstü ders takibi, Bologna bağlantılı ders izlencesi ve föy kitapçığı, ÖÇ–sınav matrisi, grup kurası, tez panosu ve A4 ofis kapı afişi.',
     iconName: 'School',
     iconBgClass: 'bg-teal-500/10 text-teal-600 dark:text-teal-400',
     tabColorClass: 'text-teal-600 dark:text-teal-400',

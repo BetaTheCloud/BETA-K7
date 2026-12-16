@@ -190,7 +190,7 @@ const SKY_ATMOSPHERE_FRAGMENT_SHADER = /* glsl */ `
     vec3 dayHorizon     = vec3(0.62, 0.80, 0.94);
     vec3 dayLower       = vec3(0.07, 0.16, 0.30);
 
-    float winterSkyW = clamp(uSeason.w * (0.58 + 0.42 * uWinterChill), 0.0, 1.0);
+    float winterSkyW = clamp(uSeason.w * mix(0.20, 1.0, clamp(uWinterChill, 0.0, 1.0)), 0.0, 1.0);
     dayZenith  = mix(dayZenith,  vec3(0.08, 0.35, 0.80), uSeason.y * 0.55);
     dayHorizon = mix(dayHorizon, vec3(0.72, 0.82, 0.89), uSeason.y * 0.50);
     dayHorizon = mix(dayHorizon, vec3(0.74, 0.76, 0.80), uSeason.z * 0.45);

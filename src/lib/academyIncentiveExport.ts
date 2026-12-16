@@ -24,8 +24,7 @@ const A4_W = 1240;
 const A4_H = 1754;
 const MARGIN = 82;
 const CONTENT_W = A4_W - MARGIN * 2;
-const FOOTER_Y = A4_H - 76;
-const CONTENT_BOTTOM = FOOTER_Y - 26;
+const CONTENT_BOTTOM = A4_H - MARGIN;
 
 const FONT_DISPLAY = '"Outfit", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
 const FONT_BODY = '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
@@ -153,31 +152,14 @@ class ReportPageWriter {
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
 
-    ctx.fillStyle = this.palette.primary;
-    ctx.fillRect(0, 0, A4_W, isFirst ? 10 : 6);
+    if (isFirst) {
+      ctx.fillStyle = this.palette.primary;
+      ctx.fillRect(0, 0, A4_W, 10);
+    }
 
     this.pages.push(canvas);
     this.ctx = ctx;
-
-    if (isFirst) {
-      this.y = 52;
-    } else {
-      ctx.font = `600 13px ${FONT_BODY}`;
-      ctx.fillStyle = INK_MUTED;
-      ctx.fillText(this.headerLabel, MARGIN, 34);
-      ctx.textAlign = 'right';
-      ctx.fillText(`Değerlendirme Yılı: ${this.yearLabel}`, A4_W - MARGIN, 34);
-      ctx.textAlign = 'left';
-
-      ctx.strokeStyle = RULE_LIGHT;
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.moveTo(MARGIN, 60);
-      ctx.lineTo(A4_W - MARGIN, 60);
-      ctx.stroke();
-
-      this.y = 82;
-    }
+    this.y = isFirst ? 52 : MARGIN;
   }
 
   ensureSpace(needed: number): boolean {
@@ -211,42 +193,6 @@ class ReportPageWriter {
     ctx.stroke();
 
     this.y += 16;
-  }
-
-  stampFooters(ownerName: string): void {
-    const total = this.pages.length;
-    const todayStr = new Intl.DateTimeFormat('tr-TR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(new Date());
-
-    this.pages.forEach((canvas, idx) => {
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      ctx.strokeStyle = RULE_LIGHT;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(MARGIN, FOOTER_Y - 12);
-      ctx.lineTo(A4_W - MARGIN, FOOTER_Y - 12);
-      ctx.stroke();
-
-      ctx.font = `500 12.5px ${FONT_BODY}`;
-      ctx.fillStyle = INK_SUBTLE;
-      ctx.textBaseline = 'top';
-      ctx.textAlign = 'left';
-      ctx.fillText(
-        `Kilis 7 Aralık Üniversitesi · ${ownerName} · Oluşturma: ${todayStr}`,
-        MARGIN,
-        FOOTER_Y
-      );
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = INK_MUTED;
-      ctx.fillText(`Sayfa ${idx + 1} / ${total}`, A4_W - MARGIN, FOOTER_Y);
-      ctx.textAlign = 'left';
-    });
   }
 }
 
@@ -581,28 +527,40 @@ export async function renderIncentiveReportPages(
     discCtx.fillText(line, MARGIN + 14, writer.y + 10 + idx * 18);
   });
 
-  writer.stampFooters(fullName);
   return writer.pages;
 }
 
 async function savePdfDocument(pdf: jsPDF, filename: string, shareTitle: string): Promise<void> {
-  if (Capacitor.isNativePlatform()) {
+  if (
+    Capacitor.isNativePlatform() &&
+    Capacitor.isPluginAvailable('Filesystem') &&
+    Capacitor.isPluginAvailable('Share')
+  ) {
     const dataUri = pdf.output('datauristring');
     const base64Data = dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
     try {
-      const saved = await Filesystem.writeFile({
+      await Filesystem.writeFile({
         path: filename,
         data: base64Data,
+        directory: Directory.Cache,
+      });
+      const uriRes = await Filesystem.getUri({
+        path: filename,
         directory: Directory.Cache,
       });
       await Share.share({
         title: shareTitle,
         text: shareTitle,
-        url: saved.uri,
+        files: [uriRes.uri],
         dialogTitle: shareTitle,
       });
       return;
-    } catch (err) {
+    } catch (err: any) {
+      const msg = String(err?.message || '').toLowerCase();
+      const name = String(err?.name || '').toLowerCase();
+      if (name === 'aborterror' || msg.includes('cancel') || msg.includes('abort')) {
+        return;
+      }
       console.warn('Native PDF share fallback:', err);
     }
   }

@@ -75,6 +75,7 @@ export function getIndexedDB(): Promise<IDBDatabase> {
     };
 
     request.onerror = (event) => {
+      dbInitPromise = null;
       console.error('[IndexedDB] Failed to open database:', event);
       reject((event.target as IDBOpenDBRequest).error);
     };

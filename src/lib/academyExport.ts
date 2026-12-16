@@ -457,13 +457,6 @@ export async function renderOfficePosterCanvas(profile: OfficeCardProfile): Prom
     ctx.fillText(truncateToWidth(ctx, item.value, colMaxW), x, footerY + 84);
   });
 
-  // Quiet bottom signature
-  ctx.font = `600 17px ${fontBody}`;
-  ctx.fillStyle = '#a8a29e';
-  const footerBrand = 'K7AÜ Kampüs · Akademi';
-  const brandW = ctx.measureText(footerBrand).width;
-  ctx.fillText(footerBrand, W - 104 - brandW, H - 72);
-
   return canvas;
 }
 
@@ -482,27 +475,36 @@ export async function downloadOfficePosterPdf(profile: OfficeCardProfile): Promi
   const filename = `kapi-afisi-${safeName}.pdf`;
 
   if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Filesystem') && Capacitor.isPluginAvailable('Share')) {
-    const dataUri = pdf.output('datauristring');
-    const base64 = dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
-    await Filesystem.writeFile({
-      path: filename,
-      data: base64,
-      directory: Directory.Cache,
-    });
-    const uriRes = await Filesystem.getUri({
-      path: filename,
-      directory: Directory.Cache,
-    });
-    await Share.share({
-      title: 'Ofis Saatleri Kapı Afişi (A4 PDF)',
-      text: `${profile.title} ${profile.fullName} - Ofis Saatleri`,
-      files: [uriRes.uri],
-      dialogTitle: 'A4 PDF Afişi Kaydet veya Yazdır',
-    });
-    return {
-      success: true,
-      message: 'A4 kapı afişi hazırlandı. Paylaşım menüsünden kaydedebilir veya yazdırabilirsiniz.',
-    };
+    try {
+      const dataUri = pdf.output('datauristring');
+      const base64 = dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
+      await Filesystem.writeFile({
+        path: filename,
+        data: base64,
+        directory: Directory.Cache,
+      });
+      const uriRes = await Filesystem.getUri({
+        path: filename,
+        directory: Directory.Cache,
+      });
+      await Share.share({
+        title: 'Ofis Saatleri Kapı Afişi (A4 PDF)',
+        text: `${profile.title} ${profile.fullName} - Ofis Saatleri`,
+        files: [uriRes.uri],
+        dialogTitle: 'A4 PDF Afişi Kaydet veya Yazdır',
+      });
+      return {
+        success: true,
+        message: 'A4 kapı afişi hazırlandı. Paylaşım menüsünden kaydedebilir veya yazdırabilirsiniz.',
+      };
+    } catch (err: any) {
+      const msg = String(err?.message || '').toLowerCase();
+      const name = String(err?.name || '').toLowerCase();
+      if (name === 'aborterror' || msg.includes('cancel') || msg.includes('abort')) {
+        return { success: true, message: 'Paylaşım iptal edildi.' };
+      }
+      throw err;
+    }
   }
 
   pdf.save(filename);
@@ -634,11 +636,6 @@ export async function renderBusinessCardCanvas(profile: OfficeCardProfile): Prom
       }
     });
   }
-
-  // Bottom tag on left
-  ctx.font = `700 15px ${fontBody}`;
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.fillText('K7AÜ AKADEMİ · DİJİTAL KARTVİZİT', 54, H - 40);
 
   // Right panel: Contact details + Office Hours
   const rx = leftW + 56;
@@ -779,7 +776,7 @@ export async function downloadGroupResultPng(
   const W = 1200;
   const padding = 56;
   const headerH = 152;
-  const footerH = 54;
+  const footerH = 24;
 
   const isGroups = state.mode === 'groups';
   const groupCols = 2;
@@ -918,25 +915,6 @@ export async function downloadGroupResultPng(
       ctx.fillText(truncateToWidth(ctx, slot.student, studentMaxW), padding + 70, y + 31);
     });
   }
-
-  // Footer
-  ctx.font = `600 16px ${fontBody}`;
-  ctx.fillStyle = '#78716c';
-  const brand = 'K7AÜ Kampüs · Akademi';
-  const brandW = ctx.measureText(brand).width;
-  ctx.fillText(brand, W - padding - brandW, H - 22);
-
-  const dateStr = new Date().toLocaleDateString('tr-TR', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-  const leftFooter = instructorLine ? `${instructorLine} · ${dateStr}` : `Oluşturulma: ${dateStr}`;
-  ctx.fillText(
-    truncateToWidth(ctx, leftFooter, W - padding * 2 - brandW - 24),
-    padding,
-    H - 22
-  );
 
   const blob = await canvasToBlob(canvas);
   const safeTitle = slugifyFileName(titleText, isGroups ? 'proje-gruplari' : 'sunum-sirasi');

@@ -271,7 +271,10 @@ export const CAMPUS_ISLAND_FRAGMENT_SHADER = /* glsl */ `
     // gracefully yields to Section 2 when actively snowing so snowfall visuals stay untouched).
     if (uSeason.w > 0.01 || uWinterChill > 0.04) {
       float winterWeight = clamp(max(uSeason.w, uWinterChill * 0.65), 0.0, 1.0);
-      float chill = clamp(max(uWinterChill, uSeason.w * 0.58), 0.0, 1.0);
+      // Dynamic cold intensity: 0 = mild winter day, 1 = freezing/coldest winter (preserves peak look)
+      float chill = clamp(uWinterChill, 0.0, 1.0);
+      float dormancyW = mix(0.28, 1.0, smoothstep(0.0, 0.92, chill));
+      float frostGate = smoothstep(0.32, 0.96, chill);
       float nonSnowYield = 1.0 - smoothstep(0.05, 0.52, uSnowAmount) * 0.82;
 
       // Multi-scale normalized frost & dormant vegetation variation
@@ -281,18 +284,22 @@ export const CAMPUS_ISLAND_FRAGMENT_SHADER = /* glsl */ `
       float frostFine   = clamp((fbm(vUv * 36.0 + vec2(4.3, 8.2)) - 0.28) / 0.36, 0.0, 1.0);
       float rimeCrystal = valueNoise(vUv * 175.0 + vec2(2.6, 5.1));
 
-      // 1) Dormant winter trees: weathered silver-taupe bare deciduous crowns + deep frosted pine-slate evergreens
-      vec3 dormantBranch = vec3(luma * 0.78 + 0.032, luma * 0.76 + 0.030, luma * 0.77 + 0.042);
-      vec3 coldPine      = vec3(col.r * 0.68, col.g * 0.78, col.b * 0.87);
-      vec3 winterTree    = mix(coldPine, dormantBranch, smoothstep(0.24, 0.68, winterPatch));
+      // 1) Dormant winter trees: mild winter keeps muted cool evergreens; deep cold shifts to weathered silver-taupe crowns
+      vec3 dormantBranch  = vec3(luma * 0.78 + 0.032, luma * 0.76 + 0.030, luma * 0.77 + 0.042);
+      vec3 coldPine       = vec3(col.r * 0.68, col.g * 0.78, col.b * 0.87);
+      vec3 mildWinterTree = vec3(col.r * 0.84, col.g * 0.88, col.b * 0.91);
+      vec3 peakWinterTree = mix(coldPine, dormantBranch, smoothstep(0.24, 0.68, winterPatch));
+      vec3 winterTree     = mix(mildWinterTree, peakWinterTree, smoothstep(0.08, 0.88, chill));
 
-      // 2) Dormant cold winter lawns & hillside grass (desaturated chilly sage-olive / winter ochre)
-      vec3 winterGrass   = vec3(luma * 0.82 + 0.028, luma * 0.85 + 0.028, luma * 0.87 + 0.042);
-      vec3 outerDormant  = vec3(luma * 0.80 + 0.036, luma * 0.79 + 0.034, luma * 0.78 + 0.046);
-      vec3 winterLawnCol = mix(winterGrass, outerDormant, outerHillsMask * 0.55);
+      // 2) Dormant winter lawns & hillside grass: softly muted winter sage on mild days -> frosty pale dormant grass when freezing
+      vec3 mildWinterGrass = vec3(col.r * 0.88, col.g * 0.89, col.b * 0.87);
+      vec3 winterGrass     = vec3(luma * 0.82 + 0.028, luma * 0.85 + 0.028, luma * 0.87 + 0.042);
+      vec3 outerDormant    = vec3(luma * 0.80 + 0.036, luma * 0.79 + 0.034, luma * 0.78 + 0.046);
+      vec3 peakWinterLawn  = mix(winterGrass, outerDormant, outerHillsMask * 0.55);
+      vec3 winterLawnCol   = mix(mildWinterGrass, peakWinterLawn, smoothstep(0.08, 0.88, chill));
 
-      vec3 winterCol = mix(col, winterTree, canopyMask * (0.76 + 0.14 * chill));
-      winterCol = mix(winterCol, winterLawnCol, meadowMask * (0.68 + 0.16 * chill));
+      vec3 winterCol = mix(col, winterTree, canopyMask * mix(0.38, 0.90, dormancyW));
+      winterCol = mix(winterCol, winterLawnCol, meadowMask * mix(0.32, 0.84, dormancyW));
 
       // Protect vivid red/terracotta landmark accents (campus entrance arch) from washing out
       float redLandmark = clamp(
@@ -302,8 +309,8 @@ export const CAMPUS_ISLAND_FRAGMENT_SHADER = /* glsl */ `
         1.0
       );
 
-      // 3) Crisp photographic hoarfrost / rime (kırağı) across outer hills, shaded lawns,
-      // tree crown tips, upward roof borders & upper rocky cliff ledges when weather is cold
+      // 3) Crisp photographic hoarfrost / rime (kırağı): absent on mild winter days,
+      // emerging progressively in cold air and peaking at freezing temperatures
       float upwardCatch = smoothstep(0.74, 0.94, reliefN.y);
       float coldField   = clamp(frostMacro * 0.58 + frostFine * 0.28 + rimeCrystal * 0.14, 0.0, 1.0);
       float wetSuppress = 1.0 - smoothstep(0.10, 0.75, uRainAmount) * 0.68;
@@ -311,30 +318,30 @@ export const CAMPUS_ISLAND_FRAGMENT_SHADER = /* glsl */ `
       // Frosty silver-white rime on open winter grass & outer hillsides
       float lawnFrost = clamp(meadowMask * 1.10 + vegMask * smoothstep(0.15, 0.40, luma) * 0.55, 0.0, 1.0)
                       * smoothstep(0.32 - chill * 0.14, 0.80, coldField + outerHillsMask * 0.20)
-                      * (0.24 + 0.26 * chill);
+                      * (0.24 + 0.26 * chill) * frostGate;
 
       // Delicate frosted crown tips on cold winter trees (dark icy evergreen shadows preserved)
       float crownFrost = canopyMask
                        * smoothstep(0.13, 0.38, luma)
                        * smoothstep(0.38 - chill * 0.12, 0.84, frostFine * 0.62 + rimeCrystal * 0.38)
-                       * (0.18 + 0.22 * chill);
+                       * (0.18 + 0.22 * chill) * frostGate;
 
-      // Thin frosty rime along upward-facing pale roofs, ledges & domes on freezing mornings/cold days
+      // Thin frosty rime along upward-facing pale roofs, ledges & domes on genuinely cold/freezing days
       float roofRime = builtMask * upwardCatch
                      * smoothstep(0.42, 0.74, luma)
                      * (1.0 - redLandmark * 0.90)
                      * smoothstep(0.44 - chill * 0.14, 0.86, coldField)
-                     * (0.14 + 0.22 * chill);
+                     * (0.14 + 0.22 * chill) * smoothstep(0.46, 0.96, chill);
 
-      // Sheltered cold-weather residual frost/snow patches clinging to high outer wooded hills when very cold
+      // Sheltered cold-weather residual frost patches clinging to high outer wooded hills when very cold
       float shelteredFrost = outerHillsMask * topSurfaceMask
                            * smoothstep(0.56 - chill * 0.16, 0.88, frostMacro * 0.72 + frostFine * 0.28)
-                           * smoothstep(0.42, 0.92, chill) * 0.34;
+                           * smoothstep(0.50, 0.95, chill) * 0.34;
 
-      // Subtle frosty rim crust on the upper rocky island cliff ledge
+      // Subtle frosty rim crust on the upper rocky island cliff ledge in cold weather
       float cliffFrost = cliffZone * smoothstep(0.19, 0.31, vUv.y)
                        * smoothstep(0.42 - chill * 0.10, 0.84, coldField)
-                       * (0.14 + 0.22 * chill);
+                       * (0.14 + 0.22 * chill) * smoothstep(0.42, 0.96, chill);
 
       float totalFrost = clamp(
         max(max(lawnFrost, crownFrost), max(max(roofRime, shelteredFrost), cliffFrost))
@@ -357,10 +364,10 @@ export const CAMPUS_ISLAND_FRAGMENT_SHADER = /* glsl */ `
       float chilledStone = flatRoadMask * (1.0 - totalFrost * 1.4) * chill;
       winterCol = mix(winterCol, winterCol * vec3(0.90, 0.94, 1.01), chilledStone * 0.36);
 
-      // Overall crisp winter air color grade (cool alpine shadows, slightly lower warm saturation)
+      // Overall crisp winter air color grade (gently cool on mild days -> full alpine blue chill when freezing)
       float winterLuma = dot(winterCol, vec3(0.299, 0.587, 0.114));
       winterCol = mix(vec3(winterLuma), winterCol, mix(1.0, 0.86, chill * 0.65));
-      winterCol *= mix(vec3(0.96, 0.985, 1.03), vec3(0.91, 0.96, 1.06), chill);
+      winterCol *= mix(vec3(0.98, 0.992, 1.015), vec3(0.91, 0.96, 1.06), chill);
 
       col = mix(col, winterCol, winterWeight);
     }
@@ -534,8 +541,8 @@ export const CAMPUS_ISLAND_FRAGMENT_SHADER = /* glsl */ `
     float ndl = clamp(dot(reliefN, sunDirection), 0.0, 1.0);
 
     vec3 dayTint = mix(vec3(0.94, 0.97, 1.02), vec3(1.05, 1.03, 0.98), ndl);
-    // Crisp low-angle pale alpine winter daylight (cool glacier-blue shadows, pale silver-gold sun)
-    float winterLightMix = uSeason.w * (0.45 + 0.55 * uWinterChill);
+    // Crisp low-angle pale alpine winter daylight (scales smoothly from mild winter sun to full glacier-cool daylight when freezing)
+    float winterLightMix = uSeason.w * mix(0.18, 1.0, clamp(uWinterChill, 0.0, 1.0));
     vec3 winterDayTint = mix(vec3(0.84, 0.91, 1.02), vec3(1.03, 1.03, 1.02), ndl);
     dayTint = mix(dayTint, winterDayTint, winterLightMix * 0.72);
 
@@ -581,7 +588,7 @@ export const CAMPUS_ISLAND_FRAGMENT_SHADER = /* glsl */ `
       float domeSpec = pow(ndh, 20.0) * mosqueDomeArea * builtMask * smoothstep(0.42, 0.82, luma);
 
       vec3 glintCol = mix(vec3(1.0, 0.97, 0.90), vec3(1.0, 0.76, 0.44), uGoldenHour);
-      glintCol = mix(glintCol, vec3(0.95, 0.98, 1.0), uSeason.w * (1.0 - uGoldenHour) * 0.45);
+      glintCol = mix(glintCol, vec3(0.95, 0.98, 1.0), winterLightMix * (1.0 - uGoldenHour) * 0.45);
       col += glintCol * (glassSpec * 0.28 + domeSpec * 0.38) * clearSunVis * (1.0 + uGoldenHour * 0.38);
     }
 
@@ -604,6 +611,13 @@ export const CAMPUS_ISLAND_FRAGMENT_SHADER = /* glsl */ `
       float hallsGlow  = softPool(vUv, vec2(0.345, 0.375), vec2(0.055, 0.042))
                        + softPool(vUv, vec2(0.365, 0.455), vec2(0.052, 0.040))
                        + softPool(vUv, vec2(0.725, 0.495), vec2(0.055, 0.038)) * 0.45;
+      // Right-side standalone campus building & annex nestled in the eastern grove
+      float eastPavilionGlow = clamp(
+        softPool(vUv, vec2(0.860, 0.538), vec2(0.036, 0.028))
+        + softPool(vUv, vec2(0.836, 0.546), vec2(0.024, 0.020)) * 0.78,
+        0.0,
+        1.12
+      );
       float sportsGlow = softPool(vUv, vec2(0.342, 0.608), vec2(0.058, 0.048));
 
       vec3 warmTungsten   = vec3(1.12, 0.80, 0.44);
@@ -613,6 +627,7 @@ export const CAMPUS_ISLAND_FRAGMENT_SHADER = /* glsl */ `
       vec3 archLight = vec3(0.0);
       archLight += baseCol * warmTungsten * (plazaGlow * (0.28 + 0.34 * builtLit) + ringBand * builtLit * 0.40);
       archLight += baseCol * warmTungsten * (aveGlow * builtLit * 0.30 + hallsGlow * builtLit * 0.28);
+      archLight += mix(baseCol, vec3(1.0, 0.84, 0.58), 0.12) * warmTungsten * eastPavilionGlow * (0.10 + 0.38 * builtLit);
       archLight += mix(baseCol, vec3(1.0, 0.82, 0.55), 0.20) * goldenLandmark * gateGlow * (0.36 + 0.42 * builtLit);
       archLight += mix(baseCol, vec3(1.0, 0.88, 0.62), 0.18) * goldenLandmark * mosqueGlow * (0.34 + 0.40 * builtLit);
       archLight += baseCol * coolStadium * sportsGlow * (0.26 + 0.28 * builtLit);
@@ -625,13 +640,14 @@ export const CAMPUS_ISLAND_FRAGMENT_SHADER = /* glsl */ `
         float rGate   = softPool(reflUv, vec2(0.495, 0.302), vec2(0.055, 0.052));
         float rMosque = softPool(reflUv, vec2(0.672, 0.775), vec2(0.058, 0.072));
         float rSports = softPool(reflUv, vec2(0.342, 0.608), vec2(0.062, 0.056));
+        float rEastPavilion = softPool(reflUv, vec2(0.854, 0.539), vec2(0.044, 0.034));
 
         float shimmerBreakup = 0.62 + 0.38 * sin(vUv.x * 145.0 - uTime * 5.2 + vUv.y * 92.0)
                              * cos(vUv.y * 180.0 + uTime * 3.8);
         float wetRoadMirror = flatRoadMask * (0.48 + 0.52 * wetPuddleMask) * uRainAmount * shimmerBreakup;
 
         vec3 wetReflectCol = vec3(0.0);
-        wetReflectCol += warmTungsten * (rPlaza * 0.44 + rAve * 0.36 + ringBand * 0.28);
+        wetReflectCol += warmTungsten * (rPlaza * 0.44 + rAve * 0.36 + ringBand * 0.28 + rEastPavilion * 0.28);
         wetReflectCol += goldenLandmark * (rGate * 0.42 + rMosque * 0.38);
         wetReflectCol += coolStadium * (rSports * 0.34);
 

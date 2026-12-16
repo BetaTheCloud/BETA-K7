@@ -187,7 +187,7 @@ export async function renderAcademicCalendarToCanvas(
   const marginX = isStory ? 48 : 72;
   const headerY = isStory ? 64 : 52;
   const contentTop = headerY + (isStory ? 156 : 138);
-  const footerHeight = isStory ? 72 : 60;
+  const footerHeight = isStory ? 36 : 30;
   const contentWidth = width - marginX * 2;
 
   // Measure layout using an offscreen context first so we calculate exact dynamic height (never clips!)
@@ -374,16 +374,6 @@ export async function renderAcademicCalendarToCanvas(
       cursorY += grp.totalHeight + (isStory ? 20 : 18);
     }
   });
-
-  // 4. Footer
-  const footerY = height - (isStory ? 32 : 26);
-  ctx.fillStyle = '#64748b';
-  ctx.font = '14px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('K7AÜ Kampüs Dijital • Akademik Takvim', marginX, footerY);
-
-  const rightText = 'kilis.edu.tr';
-  const rW = ctx.measureText(rightText).width;
-  ctx.fillText(rightText, width - marginX - rW, footerY);
 
   return canvas;
 }

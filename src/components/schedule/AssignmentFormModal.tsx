@@ -83,7 +83,7 @@ export default function AssignmentFormModal({
       setSelectedCourseId(matchedCourse ? matchedCourse.id : 'custom');
       setCustomCourseName(initialAssignment.courseName || '');
       setCustomCourseCode(initialAssignment.courseCode || '');
-      setCustomGrade(initialAssignment.grade || defaultGrade || 1);
+      setCustomGrade(initialAssignment.grade ?? defaultGrade ?? 1);
       setTitle(initialAssignment.title || '');
       setCategory(initialAssignment.category || 'odev');
       setDueDate(initialAssignment.dueDate || formatIsoDateOffset(3));
@@ -95,7 +95,7 @@ export default function AssignmentFormModal({
       setSelectedCourseId(initialCourse.id);
       setCustomCourseName(initialCourse.courseName);
       setCustomCourseCode(initialCourse.courseCode || '');
-      setCustomGrade(initialCourse.grade || defaultGrade || 1);
+      setCustomGrade(initialCourse.grade ?? defaultGrade ?? 1);
       setTitle('');
       setCategory('odev');
       setDueDate(formatIsoDateOffset(3));
@@ -109,7 +109,7 @@ export default function AssignmentFormModal({
       const fallbackCourse = gradeCourses[0] || courses[0];
       if (fallbackCourse) {
         setSelectedCourseId(fallbackCourse.id);
-        setCustomGrade(fallbackCourse.grade || defaultGrade || 1);
+        setCustomGrade(fallbackCourse.grade ?? defaultGrade ?? 1);
       } else {
         setSelectedCourseId('custom');
         setCustomGrade(defaultGrade > 0 ? defaultGrade : 1);

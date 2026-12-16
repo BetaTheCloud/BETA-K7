@@ -324,25 +324,29 @@ export function computeDioramaParams(opts: {
     staggerSports = nightFallback * 0.85;
   }
 
-  // Compute realistic winter chill / frost intensity (0..1) combining winter season, temperature & weather dampness
+  // Compute dynamic winter chill / frost intensity (0..1) driven primarily by ambient temperature:
+  // mild winter days (~11-15°C+) stay light & frost-free, cool winter (~5-10°C) adds gentle chill,
+  // and very cold / freezing weather (<= 1°C) reaches the full frosted winter look (1.0).
   const tempVal = typeof opts.temperature === 'number' && !isNaN(opts.temperature) ? opts.temperature : null;
   let winterChill = 0;
   if (opts.season === 'winter') {
-    // Rich unmistakable winter baseline even when simulating Winter on a milder day,
-    // intensifying sharply as real temperature drops below 12°C -> 4°C -> freezing (<= 0°C)
     const tempCold = tempVal !== null
-      ? 1.0 - smoothstepJS(-2, 14, tempVal)
-      : 0.62;
+      ? 1.0 - smoothstepJS(-1, 15, tempVal)
+      : 0.48;
+    // Dampness & wind chill only reinforce coldness when the air is actually chilly (< ~9°C)
+    const coldGate = smoothstepJS(0.18, 0.72, tempCold);
     const dampBoost =
-      (preset === 'overcast' ? 0.08 : 0) +
-      (preset === 'fog' ? 0.14 : 0) +
-      (preset === 'drizzle' || preset === 'rain' ? 0.10 : 0) +
-      (preset === 'snow' ? 0.22 : 0);
-    const windChillBoost = clampedWind > 20 ? ((clampedWind - 20) / 35) * 0.08 : 0;
-    winterChill = Math.max(0.58, Math.min(1.0, 0.54 + tempCold * 0.42 + dampBoost + windChillBoost));
-  } else if (tempVal !== null && tempVal < 7) {
-    // Subtle cold-snap frost response during chilly late autumn / early spring mornings
-    winterChill = (1.0 - smoothstepJS(-1, 7, tempVal)) * 0.34;
+      coldGate * (
+        (preset === 'overcast' ? 0.05 : 0) +
+        (preset === 'fog' ? 0.10 : 0) +
+        (preset === 'drizzle' || preset === 'rain' ? 0.06 : 0) +
+        (preset === 'snow' ? 0.14 : 0)
+      );
+    const windChillBoost = coldGate * (clampedWind > 18 ? ((clampedWind - 18) / 37) * 0.08 : 0);
+    winterChill = Math.max(0.0, Math.min(1.0, tempCold + dampBoost + windChillBoost));
+  } else if (tempVal !== null && tempVal < 6) {
+    // Subtle cold-snap chill response during freezing late autumn / early spring mornings
+    winterChill = (1.0 - smoothstepJS(-1, 6, tempVal)) * 0.30;
   }
 
   return {
