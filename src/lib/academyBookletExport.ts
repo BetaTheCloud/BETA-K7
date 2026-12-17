@@ -48,7 +48,6 @@ const FONT_BODY = '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
 const BRAND_DARK = '#1d3540';
 const BRAND_MID = '#264653';
 const BRAND_ACCENT = '#8a2a43';
-const BRAND_GOLD = '#c28b46';
 const INK_DARK = '#1c1917';
 const INK_MUTED = '#57534e';
 const INK_SUBTLE = '#78716c';
@@ -336,13 +335,9 @@ class A4DocumentEngine {
 
     const ctx = this.ctx;
     ctx.textBaseline = 'top';
-    ctx.fillStyle = BRAND_ACCENT;
-    drawRoundedRect(ctx, MARGIN, this.y + 3, 6, 26, 3);
-    ctx.fill();
-
     ctx.font = `800 24px ${FONT_DISPLAY}`;
     ctx.fillStyle = INK_DARK;
-    ctx.fillText(truncateToWidth(ctx, title, CONTENT_W - 22), MARGIN + 18, this.y + 2);
+    ctx.fillText(truncateToWidth(ctx, title, CONTENT_W), MARGIN, this.y + 2);
 
     // Subtle hairline below heading
     ctx.strokeStyle = BORDER_SOFT;
@@ -575,18 +570,14 @@ export async function downloadCourseSyllabusPdf(
 
   // Top kicker row inside banner
   const kickerY = book.y + padTop;
-  ctx.fillStyle = BRAND_GOLD;
-  drawRoundedRect(ctx, MARGIN + padX, kickerY + 7, 36, 5, 2.5);
-  ctx.fill();
-
   ctx.font = `700 15px ${FONT_BODY}`;
   const termText = course.term ? truncateToWidth(ctx, course.term, 260) : '';
   const termW = termText ? ctx.measureText(termText).width : 0;
-  const kickerMaxW = CONTENT_W - padX * 2 - 48 - (termW > 0 ? termW + 20 : 0);
+  const kickerMaxW = CONTENT_W - padX * 2 - (termW > 0 ? termW + 20 : 0);
   ctx.fillStyle = '#f8e1a9';
   ctx.fillText(
     truncateToWidth(ctx, 'DERS İZLENCESİ (SYLLABUS) VE BİLGİ PAKETİ', kickerMaxW),
-    MARGIN + padX + 48,
+    MARGIN + padX,
     kickerY
   );
   if (termText) {
@@ -972,14 +963,11 @@ export async function downloadWeeklySheetPdf(
   ctx.fill();
 
   let hy = book.y + padY;
-  ctx.fillStyle = BRAND_GOLD;
-  drawRoundedRect(ctx, MARGIN + padX, hy + 6, 34, 5, 2.5);
-  ctx.fill();
   ctx.font = `700 15px ${FONT_BODY}`;
   ctx.fillStyle = '#f8e1a9';
   ctx.fillText(
-    truncateToWidth(ctx, `${weekNumber}. HAFTA DERS FÖYÜ · ${course.code || 'AKADEMİ'}`, CONTENT_W - padX * 2 - 48),
-    MARGIN + padX + 46,
+    truncateToWidth(ctx, `${weekNumber}. HAFTA DERS FÖYÜ · ${course.code || 'AKADEMİ'}`, CONTENT_W - padX * 2),
+    MARGIN + padX,
     hy
   );
   hy += 34;
@@ -1095,12 +1083,9 @@ export async function downloadCourseBookletPdf(
   let cy = 146;
 
   // Top label
-  coverCtx.fillStyle = BRAND_GOLD;
-  drawRoundedRect(coverCtx, cx, cy + 8, 66, 6, 3);
-  coverCtx.fill();
   coverCtx.font = `700 20px ${FONT_BODY}`;
   coverCtx.fillStyle = '#f8e1a9';
-  coverCtx.fillText('DÖNEMLİK DERS NOTU KİTAPÇIĞI', cx + 84, cy);
+  coverCtx.fillText('DÖNEMLİK DERS NOTU KİTAPÇIĞI', cx, cy);
   cy += 68;
 
   // Dynamic-width code + grade badges
@@ -1412,12 +1397,9 @@ function renderOutcomeMatrixDocument(
   ctx.fill();
 
   let hy = book.y + padY;
-  ctx.fillStyle = BRAND_GOLD;
-  drawRoundedRect(ctx, MARGIN + padX, hy + 6, 34, 5, 2.5);
-  ctx.fill();
   ctx.font = `700 14px ${FONT_BODY}`;
   ctx.fillStyle = '#f8e1a9';
-  ctx.fillText('BOLOGNA ÖĞRENME ÇIKTISI – SINAV SORUSU MATRİSİ', MARGIN + padX + 46, hy);
+  ctx.fillText('BOLOGNA ÖĞRENME ÇIKTISI – SINAV SORUSU MATRİSİ', MARGIN + padX, hy);
   hy += 32;
 
   ctx.font = `800 32px ${FONT_DISPLAY}`;
@@ -1764,10 +1746,7 @@ function drawThesisBanner(
   drawRoundedRect(ctx, MARGIN, book.y, CONTENT_W, bannerH, 18);
   ctx.fill();
 
-  // Top gold accent + tag
-  ctx.fillStyle = BRAND_GOLD;
-  ctx.fillRect(MARGIN + padX, book.y + 30, 44, 5);
-
+  // Top tag + optional right badge
   let badgeW = 0;
   if (rightBadge) {
     ctx.font = `700 14px ${FONT_BODY}`;
@@ -1782,8 +1761,8 @@ function drawThesisBanner(
 
   ctx.font = `700 15px ${FONT_BODY}`;
   ctx.fillStyle = '#f8e1a9';
-  const tagMaxW = maxTextW - 58 - (badgeW > 0 ? badgeW + 16 : 0);
-  ctx.fillText(truncateToWidth(ctx, tag, tagMaxW), MARGIN + padX + 56, book.y + 24);
+  const tagMaxW = maxTextW - (badgeW > 0 ? badgeW + 16 : 0);
+  ctx.fillText(truncateToWidth(ctx, tag, tagMaxW), MARGIN + padX, book.y + 24);
 
   let cy = book.y + 64;
   ctx.font = `800 32px ${FONT_DISPLAY}`;
@@ -2052,10 +2031,6 @@ export async function downloadThesisBoardPdf(
       drawRoundedRect(c, MARGIN, book.y, CONTENT_W, subHeadH, 12);
       c.fill();
       c.stroke();
-
-      c.fillStyle = BRAND_MID;
-      drawRoundedRect(c, MARGIN, book.y, 7, subHeadH, 4);
-      c.fill();
 
       // Right stage pill inside student header
       c.font = `700 13px ${FONT_BODY}`;

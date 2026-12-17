@@ -90,18 +90,14 @@ export async function renderScheduleToCanvas(
   const marginX = isStory ? 48 : 80;
   const headerY = isStory ? 80 : 60;
 
-  // University Badge Bar
-  ctx.fillStyle = '#8a2a43';
-  roundRect(ctx, marginX, headerY, 8, isStory ? 74 : 64, 4);
-  ctx.fill();
-
+  // University Header
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 36px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
-  ctx.fillText('KİLİS 7 ARALIK ÜNİVERSİTESİ', marginX + 24, headerY + 34);
+  ctx.fillText('KİLİS 7 ARALIK ÜNİVERSİTESİ', marginX, headerY + 34);
 
   ctx.fillStyle = '#ff577f';
   ctx.font = 'bold 20px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
-  ctx.fillText(`${title} • ${gradeLabel}`.toUpperCase(), marginX + 24, headerY + 65);
+  ctx.fillText(`${title} • ${gradeLabel}`.toUpperCase(), marginX, headerY + 65);
 
   // Date stamp badge on top right
   const dateStr = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });

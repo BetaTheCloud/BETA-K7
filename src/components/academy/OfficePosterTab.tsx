@@ -661,11 +661,7 @@ export default function OfficePosterTab({ onOpenProfile }: OfficePosterTabProps)
 
               {/* Weekly Hours */}
               <div className="space-y-2">
-                <h4 className="text-xs font-display font-extrabold text-stone-900 flex items-center gap-2">
-                  <span
-                    className="w-1.5 h-4 rounded-full inline-block"
-                    style={{ backgroundColor: palette.primary }}
-                  />
+                <h4 className="text-xs font-display font-extrabold text-stone-900">
                   Haftalık Öğrenci Görüşme Saatleri
                 </h4>
 

@@ -312,19 +312,6 @@ export default function WeatherDetailView({
   const globalDailyMax = visibleDaily.reduce((m, d) => Math.max(m, d.maxTemp), -Infinity);
   const dailyTempSpan = Math.max(1, globalDailyMax - globalDailyMin);
 
-  const getCampusTip = () => {
-    if (activeRainChance > 40 || activeWeatherCode >= 60) {
-      return `${activeLabel} (${activeTimeStr}) için yağış ihtimali %${activeRainChance}. Kampüse çıkarken şemsiyenizi yanınıza almanız veya kapalı alanları tercih etmeniz iyi olur.`;
-    }
-    if (activeTemp >= 26) {
-      return `${activeLabel} saatinde sıcak bir hava bekleniyor (${Math.round(activeTemp)}°). Açık alanda çalışacaksanız gölgelik alanları tercih edip su tüketimine dikkat edebilirsiniz.`;
-    }
-    if (activeTemp <= 10) {
-      return `${activeLabel} saatinde serin bir hava hakim (${Math.round(activeTemp)}°). SKS kafeteryası veya kütüphane etüt salonlarında sıcak bir mola verebilirsiniz.`;
-    }
-    return `${activeLabel} saatinde kampüste yürüyüş ve açık hava etkinlikleri için dengeli ve ferah bir hava var.`;
-  };
-
   return (
     <div
       className={`w-full rounded-3xl border ${palette.accentRing} text-white shadow-[0_20px_60px_rgba(0,0,0,0.28)] overflow-hidden`}
@@ -798,15 +785,6 @@ export default function WeatherDetailView({
             </div>
           </div>
         </section>
-
-        {/* ============ 6. KAMPÜS REHBERİ NOTU ============ */}
-        <div className="rounded-2xl bg-white/[0.045] border border-white/[0.08] px-4 py-3.5 flex items-start gap-3">
-          <Info className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" strokeWidth={1.8} />
-          <div className="min-w-0">
-            <div className="text-xs font-semibold text-white/90">Kampüs rehberi notu</div>
-            <p className="text-xs text-white/70 mt-1 leading-relaxed">{getCampusTip()}</p>
-          </div>
-        </div>
 
         {/* Quiet Coordinate Footnote */}
         <div className="pt-1 flex items-center justify-between text-[11px] text-white/40 tabular-nums">

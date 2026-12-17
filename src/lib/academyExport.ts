@@ -239,9 +239,6 @@ export async function renderOfficePosterCanvas(profile: OfficeCardProfile): Prom
   ctx.restore();
 
   // Top label inside header (pixel-bounded against semester label)
-  ctx.fillStyle = palette.accent;
-  ctx.fillRect(108, 108, 56, 6);
-
   let semW = 0;
   if (profile.semesterLabel.trim()) {
     ctx.font = `600 20px ${fontBody}`;
@@ -253,10 +250,10 @@ export async function renderOfficePosterCanvas(profile: OfficeCardProfile): Prom
 
   ctx.font = `700 22px ${fontBody}`;
   ctx.fillStyle = 'rgba(255,255,255,0.88)';
-  const topLabelMaxW = W - 108 - 180 - (semW > 0 ? semW + 28 : 0);
+  const topLabelMaxW = W - 108 - 108 - (semW > 0 ? semW + 28 : 0);
   ctx.fillText(
     truncateToWidth(ctx, 'OFİS SAATLERİ VE İLETİŞİM BİLGİLERİ', topLabelMaxW),
-    180,
+    108,
     118
   );
 
@@ -338,11 +335,9 @@ export async function renderOfficePosterCanvas(profile: OfficeCardProfile): Prom
 
   // Section Heading: Haftalık Ofis Saatleri
   const scheduleTitleY = 710;
-  ctx.fillStyle = palette.primary;
-  ctx.fillRect(104, scheduleTitleY - 26, 8, 34);
   ctx.font = `800 34px ${fontDisplay}`;
   ctx.fillStyle = '#1c1917';
-  ctx.fillText('Haftalık Öğrenci Görüşme Saatleri', 130, scheduleTitleY);
+  ctx.fillText('Haftalık Öğrenci Görüşme Saatleri', 104, scheduleTitleY);
 
   // Office hours table rows (supports up to 6 slots safely above note box)
   const tableStartY = 752;
@@ -814,11 +809,9 @@ export async function downloadGroupResultPng(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, headerH);
 
-  ctx.fillStyle = '#e9c46a';
-  ctx.fillRect(padding, 40, 48, 5);
   ctx.font = `700 17px ${fontBody}`;
   ctx.fillStyle = '#f4d58d';
-  ctx.fillText(isGroups ? 'RASTGELE PROJE GRUPLARI' : 'SUNUM SIRALAMASI', padding + 62, 48);
+  ctx.fillText(isGroups ? 'RASTGELE PROJE GRUPLARI' : 'SUNUM SIRALAMASI', padding, 48);
 
   const countLabel = isGroups
     ? `${state.groups.length} Grup · ${state.groups.reduce((acc, g) => acc + g.members.length, 0)} Öğrenci`

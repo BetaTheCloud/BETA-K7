@@ -260,19 +260,15 @@ export async function renderAcademicCalendarToCanvas(
   ctx.fillRect(0, 0, width, height);
 
   // 2. Header
-  ctx.fillStyle = '#8a2a43';
-  roundRect(ctx, marginX, headerY, 8, isStory ? 74 : 66, 4);
-  ctx.fill();
-
   ctx.fillStyle = '#ffffff';
   ctx.font = `bold ${isStory ? 34 : 32}px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif`;
-  ctx.fillText('KİLİS 7 ARALIK ÜNİVERSİTESİ', marginX + 24, headerY + 32);
+  ctx.fillText('KİLİS 7 ARALIK ÜNİVERSİTESİ', marginX, headerY + 32);
 
   ctx.fillStyle = '#ff577f';
   ctx.font = `bold ${isStory ? 20 : 18}px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif`;
   ctx.fillText(
     `${academicYearLabel} AKADEMİK TAKVİMİ • ${scopeLabel}`.toUpperCase(),
-    marginX + 24,
+    marginX,
     headerY + 64
   );
 
