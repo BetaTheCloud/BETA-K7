@@ -391,7 +391,7 @@ export default function WeeklyTimetable({
                                 e.stopPropagation();
                                 onAddNote?.(course);
                               }}
-                              className="mt-1 w-full flex items-center justify-between text-[9px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-lg border border-emerald-500/25 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+                              className="mt-1 w-full flex items-center justify-between text-[9px] font-bold text-teal-700 dark:text-teal-300 bg-teal-600/15 px-2 py-0.5 rounded-lg border border-teal-600/25 hover:bg-teal-600/25 transition-colors cursor-pointer"
                               title="Ders bugün tamamlandı. Ders notu eklemek için tıklayın."
                             >
                               <span>Bugün Tamamlandı</span>

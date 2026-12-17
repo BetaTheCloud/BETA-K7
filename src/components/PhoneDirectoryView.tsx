@@ -420,7 +420,7 @@ export default function PhoneDirectoryView() {
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/15 text-stone-700 dark:text-stone-300 transition-colors text-[11px] cursor-pointer"
                         title="Dahili numarayı kopyala"
                       >
-                        {copiedId === contact.id ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                        {copiedId === contact.id ? <Check className="w-3 h-3 text-teal-600 dark:text-teal-400" /> : <Copy className="w-3 h-3" />}
                         <span>Dahili {contact.extension}</span>
                       </button>
                     )}
@@ -762,8 +762,8 @@ export default function PhoneDirectoryView() {
                                       >
                                         {copiedId === contact.id ? (
                                           <>
-                                            <Check className="w-3 h-3 text-emerald-500" />
-                                            <span className="text-emerald-600 font-bold">Kopyalandı</span>
+                                            <Check className="w-3 h-3 text-teal-600 dark:text-teal-400" />
+                                            <span className="text-teal-700 dark:text-teal-300 font-bold">Kopyalandı</span>
                                           </>
                                         ) : (
                                           <>
@@ -782,7 +782,7 @@ export default function PhoneDirectoryView() {
                                         title="E-posta adresini kopyala"
                                       >
                                         {copiedId === `mail-${contact.id}` ? (
-                                          <Check className="w-3 h-3 text-emerald-500" />
+                                          <Check className="w-3 h-3 text-teal-600 dark:text-teal-400" />
                                         ) : (
                                           <Mail className="w-3 h-3" />
                                         )}

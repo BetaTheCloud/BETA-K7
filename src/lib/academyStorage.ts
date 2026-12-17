@@ -45,7 +45,7 @@ export const COURSE_GRADE_LEVELS: Array<{
     label: '1. Sınıf',
     shortLabel: '1. Sınıf',
     order: 1,
-    badgeClass: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/25',
+    badgeClass: 'bg-cyan-600/15 text-cyan-800 dark:text-cyan-300 border-cyan-600/25',
   },
   {
     value: '2',
@@ -240,9 +240,9 @@ export const WEEK_STATUS_META: Record<
   done: {
     label: 'İşlendi',
     short: 'İşlendi',
-    badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    badgeClass: 'bg-teal-600/15 text-teal-800 dark:text-teal-300',
     cellClass:
-      'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 border-emerald-500/35 dark:bg-emerald-500/20 dark:hover:bg-emerald-500/30 dark:text-emerald-200 dark:border-emerald-400/35',
+      'bg-teal-600/15 hover:bg-teal-600/25 text-teal-800 border-teal-600/35 dark:bg-teal-500/20 dark:hover:bg-teal-500/30 dark:text-teal-200 dark:border-teal-400/35',
   },
   partial: {
     label: 'Yarım Kaldı',
@@ -755,7 +755,7 @@ export const THESIS_STAGES: Array<{
     id: 'tamamlandi',
     label: 'Tamamlandı',
     shortLabel: 'Tamamlandı',
-    colorClass: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30',
+    colorClass: 'bg-teal-600/15 text-teal-800 dark:text-teal-300 border-teal-600/30',
   },
 ];
 

@@ -280,9 +280,9 @@ export function ThemedToastItem({ toast: t }: ThemedToastProps) {
 
       case 'sync':
         badgeText = 'CANLI SENKRONİZASYON';
-        avatarGradient = 'from-[#047857] via-[#059669] to-[#10b981]';
-        progressGradient = 'from-[#047857] via-[#059669] to-teal-400';
-        badgeColorClass = 'text-emerald-700 dark:text-emerald-400';
+        avatarGradient = 'from-[#1f4e5f] via-[#264653] to-[#2a9d8f]';
+        progressGradient = 'from-[#1f4e5f] via-[#264653] to-teal-400';
+        badgeColorClass = 'text-teal-700 dark:text-teal-300';
         iconElement = <RefreshCw className="w-5 h-5 text-white" strokeWidth={2.2} />;
         break;
 
@@ -314,9 +314,9 @@ export function ThemedToastItem({ toast: t }: ThemedToastProps) {
       case 'success':
       default:
         badgeText = 'İŞLEM BAŞARILI';
-        avatarGradient = 'from-[#264653] via-[#2a9d8f] to-[#059669]';
-        progressGradient = 'from-[#264653] via-[#2a9d8f] to-emerald-500';
-        badgeColorClass = 'text-emerald-700 dark:text-emerald-400';
+        avatarGradient = 'from-[#264653] via-[#2a7f78] to-[#2a9d8f]';
+        progressGradient = 'from-[#264653] via-[#2a9d8f] to-teal-400';
+        badgeColorClass = 'text-teal-700 dark:text-teal-300';
         iconElement = <CheckCircle2 className="w-5 h-5 text-white" strokeWidth={2.2} />;
         break;
     }

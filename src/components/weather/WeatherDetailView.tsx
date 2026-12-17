@@ -191,9 +191,15 @@ export default function WeatherDetailView({
   const pad = (n: number) => String(n).padStart(2, '0');
   const liveNowTimeStr = `${pad(trHour)}:${pad(trMinute)}`;
 
+  const fallbackRiseMin = parseClockMinutes(weather.sunrise) ?? 420;
+  const fallbackSetMin = parseClockMinutes(weather.sunset) ?? 1050;
   const rawHourly = Array.isArray(weather.hourlyList) ? weather.hourlyList : [];
   const hourlyList: HourlyForecastItem[] = TARGET_OFFSETS.map((t) => {
     const existing = rawHourly.find((item) => item.hourOffset === t.offset);
+    const targetHour = (trHour + t.offset) % 24;
+    const targetMin = t.offset === 0 ? trHour * 60 + trMinute : targetHour * 60;
+    const fallbackIsDay = targetMin >= fallbackRiseMin && targetMin < fallbackSetMin ? 1 : 0;
+
     const baseItem =
       existing ||
       rawHourly.reduce(
@@ -211,14 +217,14 @@ export default function WeatherDetailView({
             windSpeed: weather.windSpeed,
             windDirection: weather.windDirection,
             surfacePressure: weather.surfacePressure,
-            uvIndex: weather.uvIndexMax,
+            uvIndex: fallbackIsDay ? weather.uvIndexMax : 0,
             weatherCode: weather.weathercode,
-            isDay: weather.is_day,
+            isDay: fallbackIsDay,
           } as HourlyForecastItem)
       );
 
     const computedTimeStr =
-      t.offset === 0 ? liveNowTimeStr : `${pad((trHour + t.offset) % 24)}:00`;
+      t.offset === 0 ? liveNowTimeStr : `${pad(targetHour)}:00`;
 
     return {
       ...baseItem,
@@ -416,7 +422,13 @@ export default function WeatherDetailView({
       />
 
       {/* ============ 2. ATMOSPHERIC BODY CONTENT ============ */}
-      <div className="px-4 sm:px-6 pt-3 pb-6 space-y-5">
+      <div
+        className={`px-4 sm:px-6 pt-3 space-y-5 ${
+          mode === 'modal'
+            ? 'pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]'
+            : 'pb-6'
+        }`}
+      >
         {/* Clean Source Switcher Segmented Control */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div

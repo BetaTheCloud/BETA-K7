@@ -304,7 +304,7 @@ export default function AppSettingsModal({
 
   const modalMarkup = (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5 overscroll-contain"
+      className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-0 sm:p-5 overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-label={VIEW_TITLES[activeView]}
@@ -367,7 +367,7 @@ export default function AppSettingsModal({
         </header>
 
         {/* Scrollable Content Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-5 pb-safe">
+        <div className="flex-1 overflow-y-auto px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeView}

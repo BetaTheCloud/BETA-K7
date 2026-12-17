@@ -137,7 +137,9 @@ export default function Layout() {
         <main
           className={cn(
             'flex-1 min-w-0 px-4 py-5 max-w-4xl mx-auto w-full',
-            pathname === '/weather' || pathname === '/hava-durumu' ? 'pb-8' : 'pb-24 md:pb-8'
+            pathname === '/weather' || pathname === '/hava-durumu'
+              ? 'pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:pb-8'
+              : 'pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))] md:pb-8'
           )}
         >
           <Outlet />

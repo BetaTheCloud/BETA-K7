@@ -308,7 +308,7 @@ export default function ExamScheduleView({
                     {exam.gradeLabel}
                   </span>
                   {exam.department && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-teal-600/12 text-teal-800 dark:text-teal-300 border border-teal-600/25">
                       {exam.department}
                     </span>
                   )}

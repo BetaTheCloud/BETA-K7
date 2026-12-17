@@ -506,7 +506,7 @@ export default function Home() {
                     <span
                       className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${
                         todayMenuInfo.isToday
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                          ? 'bg-teal-600/15 text-teal-800 dark:text-teal-300 border border-teal-600/30'
                           : 'bg-[var(--brand-primary)]/15 text-[var(--brand-primary)] dark:text-[var(--brand-accent)] border border-[var(--brand-primary)]/30'
                       }`}
                     >
@@ -970,16 +970,16 @@ export default function Home() {
 
                 <a
                   href="tel:03488142666"
-                  className="flex items-center justify-between p-3.5 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/20 transition-all text-stone-900 dark:text-white"
+                  className="flex items-center justify-between p-3.5 rounded-xl bg-teal-600/10 dark:bg-teal-600/15 border border-teal-600/30 hover:bg-teal-600/20 transition-all text-stone-900 dark:text-white"
                 >
                   <div className="flex items-center gap-2.5">
-                    <HeartHandshake className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                    <HeartHandshake className="w-5 h-5 text-teal-700 dark:text-teal-300" />
                     <div>
                       <div className="text-xs font-bold">Sağlık & Revir</div>
                       <div className="text-[10px] text-stone-500 dark:text-white/60">Mediko-Sosyal Merkezi</div>
                     </div>
                   </div>
-                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-white/70 dark:bg-black/40 px-2 py-1 rounded">
+                  <span className="text-xs font-bold text-teal-800 dark:text-teal-300 bg-white/70 dark:bg-black/40 px-2 py-1 rounded">
                     Ara
                   </span>
                 </a>

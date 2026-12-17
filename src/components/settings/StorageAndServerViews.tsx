@@ -272,7 +272,7 @@ export function StorageView({
           </div>
 
           {lastSavedLocation && (
-            <div className="px-3 py-2 rounded-xl bg-emerald-50/90 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 text-[11px] text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
+            <div className="px-3 py-2 rounded-xl bg-teal-50/90 dark:bg-teal-900/25 border border-teal-200/80 dark:border-teal-600/30 text-[11px] text-teal-800 dark:text-teal-300 flex items-start gap-2">
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span className="break-all leading-snug">{lastSavedLocation}</span>
             </div>
@@ -431,7 +431,7 @@ export function StorageView({
                   type="button"
                   onClick={handleConfirmRestore}
                   disabled={isRestoring || (!restoreAcademic && !restoreSettings)}
-                  className="min-h-[42px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  className="min-h-[42px] rounded-xl bg-[var(--brand-active-bg)] hover:opacity-90 text-[var(--brand-active-text)] font-semibold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                 >
                   <Check className="w-4 h-4 stroke-[2.5]" />
                   <span>{isRestoring ? 'Yükleniyor...' : 'Geri Yükle'}</span>
@@ -632,15 +632,15 @@ export function ServerView({ isUnlocked, setIsUnlocked }: ServerViewProps) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between px-4 py-3 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 text-xs">
-        <span className="font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+      <div className="flex items-center justify-between px-4 py-3 rounded-2xl bg-teal-50 dark:bg-teal-900/25 border border-teal-200/80 dark:border-teal-600/30 text-xs">
+        <span className="font-semibold text-teal-800 dark:text-teal-300 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>Erişim Açık{isAndroid ? ' · Android APK' : ''}</span>
         </span>
         <button
           type="button"
           onClick={handleLock}
-          className="px-2.5 py-1.5 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-900 dark:text-emerald-200 font-semibold flex items-center gap-1 cursor-pointer"
+          className="px-2.5 py-1.5 rounded-lg bg-teal-600/12 hover:bg-teal-600/22 text-teal-900 dark:text-teal-200 font-semibold flex items-center gap-1 cursor-pointer transition-colors"
         >
           <Lock className="w-3.5 h-3.5" />
           <span>Kilitle</span>
@@ -721,7 +721,7 @@ export function ServerView({ isUnlocked, setIsUnlocked }: ServerViewProps) {
               className={cn(
                 'p-3 rounded-xl text-xs flex items-center gap-2 border',
                 testResult.success
-                  ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                  ? 'bg-teal-50 dark:bg-teal-900/25 border-teal-200 dark:border-teal-600/30 text-teal-800 dark:text-teal-300'
                   : 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-300'
               )}
             >

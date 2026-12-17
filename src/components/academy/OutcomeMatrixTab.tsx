@@ -524,7 +524,7 @@ export default function OutcomeMatrixTab({ initialCourseId }: OutcomeMatrixTabPr
                           className={cn(
                             'px-3 py-2 rounded-xl text-xs font-bold tabular-nums',
                             analytics.totalPoints === 100
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              ? 'bg-teal-600/15 text-teal-800 dark:text-teal-300'
                               : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
                           )}
                         >
@@ -663,8 +663,8 @@ export default function OutcomeMatrixTab({ initialCourseId }: OutcomeMatrixTabPr
                                         className={cn(
                                           'w-8 h-8 rounded-lg border inline-flex items-center justify-center transition-all active:scale-90 cursor-pointer',
                                           checked
-                                            ? 'bg-emerald-600 border-emerald-600 text-white shadow-2xs'
-                                            : 'bg-white dark:bg-[#1d3540] border-[#e6e2d6] dark:border-white/15 text-transparent hover:border-emerald-500/60'
+                                            ? 'bg-[var(--brand-active-bg)] border-[var(--brand-active-bg)] text-[var(--brand-active-text)] shadow-2xs'
+                                            : 'bg-white dark:bg-[#1d3540] border-[#e6e2d6] dark:border-white/15 text-transparent hover:border-[var(--brand-primary)]/60'
                                         )}
                                         aria-label={`${q.label} - ÖÇ${ocIdx + 1}`}
                                       >
@@ -722,7 +722,7 @@ export default function OutcomeMatrixTab({ initialCourseId }: OutcomeMatrixTabPr
                                   className={cn(
                                     'px-2 py-0.5 rounded-md font-display font-bold text-[11px] shrink-0 mt-0.5',
                                     covered
-                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      ? 'bg-teal-600/15 text-teal-800 dark:text-teal-300'
                                       : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
                                   )}
                                 >
@@ -738,7 +738,7 @@ export default function OutcomeMatrixTab({ initialCourseId }: OutcomeMatrixTabPr
                                   className={cn(
                                     'inline-flex items-center gap-1 text-[11px] font-bold whitespace-nowrap',
                                     covered
-                                      ? 'text-emerald-700 dark:text-emerald-300'
+                                      ? 'text-teal-700 dark:text-teal-300'
                                       : 'text-rose-700 dark:text-rose-300'
                                   )}
                                 >
@@ -762,7 +762,7 @@ export default function OutcomeMatrixTab({ initialCourseId }: OutcomeMatrixTabPr
                               <div
                                 className={cn(
                                   'h-full rounded-full transition-all duration-300',
-                                  covered ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-rose-400'
+                                  covered ? 'bg-teal-600 dark:bg-teal-400' : 'bg-rose-400'
                                 )}
                                 style={{ width: `${barWidth}%` }}
                               />

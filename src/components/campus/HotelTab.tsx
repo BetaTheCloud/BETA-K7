@@ -30,7 +30,7 @@ export default function HotelTab({ hotel }: HotelTabProps) {
 
           <a
             href={`tel:${hotel.phone.replace(/\s+/g, '')}`}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold tracking-wide self-start transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[var(--brand-active-bg)] hover:opacity-90 text-[var(--brand-active-text)] rounded-xl text-xs font-semibold tracking-wide self-start transition-all"
           >
             <PhoneCall className="w-4 h-4" />
             <span>Resepsiyonu Ara (Dahili: {hotel.extension})</span>

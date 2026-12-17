@@ -561,7 +561,7 @@ export default function SyllabusBookletTab({ initialCourseId }: SyllabusBookletT
                           className={cn(
                             'text-xs font-bold px-2.5 py-0.5 rounded-lg tabular-nums',
                             totalWeight === 100
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              ? 'bg-teal-600/15 text-teal-800 dark:text-teal-300'
                               : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
                           )}
                         >

@@ -58,6 +58,10 @@ export function registerBolognaRoutes(app: Express) {
       cachedFacultiesTime[type] = Date.now();
       res.json(faculties);
     } catch (error) {
+      const type = (req.query.type as string) || 'lis';
+      if (cachedFaculties[type]) {
+        return res.json(cachedFaculties[type]);
+      }
       console.error('Faculties fetch error', error);
       res.status(500).json({ error: 'Failed to fetch faculties' });
     }

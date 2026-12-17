@@ -336,7 +336,7 @@ export default function CourseNotesView({
               <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold tracking-wider uppercase bg-[#8a2a43] text-white">
                 DERS NOTLARI ARŞİVİ
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-teal-600/15 text-teal-800 dark:text-teal-300 border border-teal-600/25">
                 <FileCheck className="w-3 h-3" />
                 Kurumsal PDF Raporlama
               </span>

@@ -326,7 +326,7 @@ export default function GpaCalculatorModal({
                     !solverResult.isPossible
                       ? 'bg-rose-500/10 border-rose-500/30 text-rose-950 dark:text-rose-200'
                       : solverResult.requiredScore <= 50
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-950 dark:text-emerald-200'
+                      ? 'bg-teal-600/10 border-teal-600/30 text-teal-950 dark:text-teal-200'
                       : 'bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-200'
                   }`}
                 >
@@ -382,8 +382,8 @@ export default function GpaCalculatorModal({
                         <span>Yüksek Onur</span>
                       </div>
                     ) : semesterGpa.gpa >= 3.0 ? (
-                      <div className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold text-xs flex items-center gap-1.5">
-                        <Check className="w-4 h-4 text-emerald-400" />
+                      <div className="px-3 py-1.5 rounded-xl bg-teal-500/20 border border-teal-400/40 text-teal-200 font-bold text-xs flex items-center gap-1.5">
+                        <Check className="w-4 h-4 text-teal-300" />
                         <span>Onur Öğrencisi</span>
                       </div>
                     ) : (
@@ -550,7 +550,7 @@ export default function GpaCalculatorModal({
                             className={`w-11 py-1 rounded-lg font-bold text-center border font-mono ${
                               calculatedGrade
                                 ? calculatedGrade.points >= 2.0
-                                  ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
+                                  ? 'bg-teal-600/15 text-teal-800 dark:text-teal-300 border-teal-600/30'
                                   : calculatedGrade.points >= 1.0
                                   ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
                                   : 'bg-rose-500/15 text-rose-800 dark:text-rose-300 border-rose-500/30'

@@ -835,7 +835,7 @@ export default function DetailModal({ isOpen, onClose, item, url, title }: Detai
                             className={cn(
                               "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold backdrop-blur-md transition-all shadow-md active:scale-95 cursor-pointer border",
                               downloadedImage === currentDisplayImage
-                                ? "bg-emerald-600/90 border-emerald-400 text-white"
+                                ? "bg-teal-700/90 border-teal-400 text-white"
                                 : downloadingImage === currentDisplayImage
                                 ? "bg-black/80 border-amber-400/50 text-amber-300 cursor-wait"
                                 : "bg-black/60 hover:bg-black/85 hover:border-amber-400/40 border-white/20 text-white"
@@ -849,7 +849,7 @@ export default function DetailModal({ isOpen, onClose, item, url, title }: Detai
                               </>
                             ) : downloadedImage === currentDisplayImage ? (
                               <>
-                                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                <Check className="w-3.5 h-3.5 text-teal-200" />
                                 <span>Kaydedildi</span>
                               </>
                             ) : (
@@ -1081,7 +1081,7 @@ export default function DetailModal({ isOpen, onClose, item, url, title }: Detai
                                   : isDoc
                                   ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/25'
                                   : isXls
-                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25'
+                                  ? 'bg-teal-600/15 text-teal-700 dark:text-teal-300 border border-teal-600/25'
                                   : isImg
                                   ? 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/25'
                                   : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25'
@@ -1166,7 +1166,7 @@ export default function DetailModal({ isOpen, onClose, item, url, title }: Detai
                     className={cn(
                       "px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-md border backdrop-blur-md",
                       downloadedImage === zoomImage
-                        ? "bg-emerald-500/30 border-emerald-400 text-emerald-200"
+                        ? "bg-teal-700/80 border-teal-400 text-teal-100"
                         : downloadingImage === zoomImage
                         ? "bg-amber-500/25 border-amber-500/50 text-amber-300 cursor-wait"
                         : "bg-white/15 hover:bg-amber-500/20 hover:border-amber-400/40 border-white/20 text-white"
@@ -1180,7 +1180,7 @@ export default function DetailModal({ isOpen, onClose, item, url, title }: Detai
                       </>
                     ) : downloadedImage === zoomImage ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <Check className="w-3.5 h-3.5 text-teal-200" />
                         <span>Kaydedildi</span>
                       </>
                     ) : (

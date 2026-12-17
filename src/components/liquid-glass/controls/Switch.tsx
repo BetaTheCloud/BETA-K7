@@ -71,7 +71,7 @@ const ACCENT_TRACK_ON: Record<SwitchAccent, string> = {
   brand:
     'bg-[var(--brand-active-bg)] border-transparent shadow-[0_4px_14px_-3px_rgba(0,0,0,0.28),inset_0_1px_1.5px_rgba(255,255,255,0.42)]',
   emerald:
-    'bg-emerald-600 dark:bg-emerald-500 border-transparent shadow-[0_4px_14px_-3px_rgba(5,150,105,0.45),inset_0_1px_1.5px_rgba(255,255,255,0.42)]',
+    'bg-teal-700 dark:bg-teal-600 border-transparent shadow-[0_4px_14px_-3px_rgba(15,118,110,0.42),inset_0_1px_1.5px_rgba(255,255,255,0.42)]',
   amber:
     'bg-amber-600 dark:bg-amber-500 border-transparent shadow-[0_4px_14px_-3px_rgba(217,119,6,0.45),inset_0_1px_1.5px_rgba(255,255,255,0.42)]',
   rose:

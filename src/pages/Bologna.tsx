@@ -328,7 +328,7 @@ export default function Bologna() {
             t.visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
           )}
         >
-          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-teal-600/15 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
             <Check className="w-4 h-4" />
           </div>
           <p className="text-xs sm:text-sm font-semibold leading-snug flex-1">{message}</p>
@@ -1236,8 +1236,8 @@ export default function Bologna() {
                                     className={cn(
                                       'inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0',
                                       allInSchedule
-                                        ? 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300 border border-emerald-600/30 hover:bg-emerald-600/25'
-                                        : 'bg-[#264653] hover:bg-[#1d3540] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white shadow-xs'
+                                        ? 'bg-teal-600/15 text-teal-800 dark:text-teal-300 border border-teal-600/30 hover:bg-teal-600/25'
+                                        : 'bg-[var(--brand-active-bg)] hover:opacity-90 text-[var(--brand-active-text)] shadow-xs'
                                     )}
                                   >
                                     {allInSchedule ? (
@@ -1393,8 +1393,8 @@ export default function Bologna() {
                                                 className={cn(
                                                   'inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 border',
                                                   inSchedule
-                                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
-                                                    : 'bg-stone-100 dark:bg-white/10 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-white/10 hover:bg-[#264653] hover:text-white hover:border-[#264653] dark:hover:bg-emerald-600 dark:hover:border-emerald-600'
+                                                    ? 'bg-teal-600/15 text-teal-800 dark:text-teal-300 border-teal-600/30 hover:bg-teal-600/25'
+                                                    : 'bg-stone-100 dark:bg-white/10 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-white/10 hover:bg-[var(--brand-active-bg)] hover:text-[var(--brand-active-text)] hover:border-transparent'
                                                 )}
                                               >
                                                 {inSchedule ? (
@@ -1572,8 +1572,8 @@ export default function Bologna() {
                       className={cn(
                         'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0',
                         courseInSchedule
-                          ? 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300 border border-emerald-600/30 hover:bg-emerald-600/25'
-                          : 'bg-[#264653] hover:bg-[#1d3540] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white shadow-sm'
+                          ? 'bg-teal-600/15 text-teal-800 dark:text-teal-300 border border-teal-600/30 hover:bg-teal-600/25'
+                          : 'bg-[var(--brand-active-bg)] hover:opacity-90 text-[var(--brand-active-text)] shadow-sm'
                       )}
                     >
                       {courseInSchedule ? (

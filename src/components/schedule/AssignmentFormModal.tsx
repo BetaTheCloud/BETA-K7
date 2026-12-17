@@ -480,7 +480,7 @@ export default function AssignmentFormModal({
                   onClick={() => setReminderEnabled((prev) => !prev)}
                   className={`w-full min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                     reminderEnabled
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                      ? 'bg-[var(--brand-soft-bg)] border-[var(--brand-soft-border)] text-[var(--brand-fg)]'
                       : 'bg-white dark:bg-white/5 border-stone-200 dark:border-white/15 text-stone-500 dark:text-stone-400'
                   }`}
                 >

@@ -29,10 +29,10 @@ const STATUS_STYLES: Record<
 > = {
   open: {
     container:
-      'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-500/30',
-    icon: 'text-emerald-700 dark:text-emerald-300',
-    badgeText: 'text-emerald-800 dark:text-emerald-200',
-    subText: 'text-emerald-700/80 dark:text-emerald-300/80',
+      'bg-teal-50 dark:bg-teal-950/30 border-teal-200 dark:border-teal-600/30',
+    icon: 'text-teal-700 dark:text-teal-300',
+    badgeText: 'text-teal-800 dark:text-teal-200',
+    subText: 'text-teal-700/80 dark:text-teal-300/80',
   },
   exam_24_7: {
     container:
@@ -166,7 +166,7 @@ export default function LibraryTab({ library }: LibraryTabProps) {
           <div
             className={`rounded-xl p-3.5 border transition-colors ${
               isWeekdayActive
-                ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-300/70 dark:border-emerald-500/35'
+                ? 'bg-teal-50/70 dark:bg-teal-950/25 border-teal-300/70 dark:border-teal-600/35'
                 : 'bg-stone-50 dark:bg-white/5 border-stone-100 dark:border-white/5'
             }`}
           >
@@ -175,7 +175,7 @@ export default function LibraryTab({ library }: LibraryTabProps) {
                 Hafta İçi
               </span>
               {isWeekdayActive && (
-                <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                <span className="text-[10px] font-bold text-teal-700 dark:text-teal-300">
                   Bugün geçerli
                 </span>
               )}
@@ -188,7 +188,7 @@ export default function LibraryTab({ library }: LibraryTabProps) {
           <div
             className={`rounded-xl p-3.5 border transition-colors ${
               isWeekendActive
-                ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-300/70 dark:border-emerald-500/35'
+                ? 'bg-teal-50/70 dark:bg-teal-950/25 border-teal-300/70 dark:border-teal-600/35'
                 : 'bg-stone-50 dark:bg-white/5 border-stone-100 dark:border-white/5'
             }`}
           >
@@ -197,7 +197,7 @@ export default function LibraryTab({ library }: LibraryTabProps) {
                 Hafta Sonu
               </span>
               {isWeekendActive && (
-                <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                <span className="text-[10px] font-bold text-teal-700 dark:text-teal-300">
                   Bugün geçerli
                 </span>
               )}
@@ -248,7 +248,7 @@ export default function LibraryTab({ library }: LibraryTabProps) {
             rel="noopener noreferrer"
             className="inline-flex items-center justify-center gap-2 py-2.5 px-3 bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/15 text-stone-800 dark:text-white rounded-xl text-xs font-semibold transition-colors border border-stone-200 dark:border-white/10"
           >
-            <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <Users className="w-4 h-4 text-teal-600 dark:text-teal-400" />
             <span>Kütüphane Hesabım / Uzatma</span>
             <ExternalLink className="w-3.5 h-3.5 opacity-80" />
           </a>
@@ -287,7 +287,7 @@ export default function LibraryTab({ library }: LibraryTabProps) {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div className="bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 rounded-2xl p-4 sm:p-5 space-y-2.5 shadow-sm">
-            <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+            <div className="flex items-center gap-2 text-teal-600 dark:text-teal-400">
               <BookOpen className="w-4 h-4" />
               <h5 className="font-display font-bold text-sm text-stone-900 dark:text-white">
                 1. Kitap Ödünç Alma İşlemi
@@ -443,24 +443,24 @@ export default function LibraryTab({ library }: LibraryTabProps) {
           <div className="border border-stone-200 dark:border-white/10 rounded-xl p-4 bg-white/50 dark:bg-white/5 space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-stone-200/60 dark:border-white/10">
               <span className="font-display font-bold text-sm text-stone-900 dark:text-white flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span className="w-2 h-2 rounded-full bg-teal-600"></span>
                 1. Kat Kitap Salonu
               </span>
-              <span className="text-[10px] px-2 py-0.5 rounded font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+              <span className="text-[10px] px-2 py-0.5 rounded font-semibold bg-teal-600/12 text-teal-700 dark:text-teal-300">
                 Edebiyat, Sosyal, Fen, Tıp & Teknoloji
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <div className="p-2 rounded bg-stone-50 dark:bg-white/5">
-                <strong className="text-emerald-600 dark:text-emerald-400 font-mono block">P -</strong>
+                <strong className="text-teal-700 dark:text-teal-300 font-mono block">P -</strong>
                 <span className="text-stone-600 dark:text-white/70">Dil ve Edebiyat (Şiir, Hikâye, Roman)</span>
               </div>
               <div className="p-2 rounded bg-stone-50 dark:bg-white/5">
-                <strong className="text-emerald-600 dark:text-emerald-400 font-mono block">H, J, K -</strong>
+                <strong className="text-teal-700 dark:text-teal-300 font-mono block">H, J, K -</strong>
                 <span className="text-stone-600 dark:text-white/70">Sosyal Bilimler, Siyaset, Hukuk</span>
               </div>
               <div className="p-2 rounded bg-stone-50 dark:bg-white/5">
-                <strong className="text-emerald-600 dark:text-emerald-400 font-mono block">Q, R -</strong>
+                <strong className="text-teal-700 dark:text-teal-300 font-mono block">Q, R -</strong>
                 <span className="text-stone-600 dark:text-white/70">Fen Bilimleri, Tıp & Sağlık</span>
               </div>
               <div className="p-2 rounded bg-stone-50 dark:bg-white/5">

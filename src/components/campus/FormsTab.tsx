@@ -175,7 +175,7 @@ export default function FormsTab({ forms }: FormsTabProps) {
               href="https://ogrenciisleri.kilis.edu.tr/tr/department-forms"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-700 dark:text-emerald-400 font-semibold hover:underline flex items-center gap-1 bg-emerald-500/10 px-2 py-0.5 rounded"
+              className="text-teal-700 dark:text-teal-300 font-semibold hover:underline flex items-center gap-1 bg-teal-600/12 px-2 py-0.5 rounded"
             >
               <span>Öğrenci İşleri Portalı</span>
               <ExternalLink className="w-3 h-3" />
@@ -268,7 +268,7 @@ export default function FormsTab({ forms }: FormsTabProps) {
                         isWord
                           ? 'bg-blue-600 text-white'
                           : isExcel
-                          ? 'bg-emerald-600 text-white'
+                          ? 'bg-teal-700 text-white'
                           : isPdf
                           ? 'bg-rose-600 text-white'
                           : 'bg-stone-600 text-white'

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Wifi, WifiOff, RefreshCw, CheckCircle2, Database, ShieldCheck, X, ArrowUpRight, Clock, Activity, CloudSun, Megaphone, Newspaper } from './icons/AdaptiveIcon';
 import { toast } from 'react-hot-toast';
@@ -171,12 +172,24 @@ export default function SyncStatusBadge() {
     };
   }, [checkHealth, updateRelativeTime]);
 
-  // Re-check health and time on modal open
+  // Re-check health and time on modal open & bind Escape / back navigation
   useEffect(() => {
-    if (isModalOpen) {
-      checkHealth();
-      updateRelativeTime();
-    }
+    if (!isModalOpen) return;
+    checkHealth();
+    updateRelativeTime();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsModalOpen(false);
+    };
+    const onHeaderBack = (e: Event) => {
+      e.preventDefault();
+      setIsModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('k7_header_back', onHeaderBack);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('k7_header_back', onHeaderBack);
+    };
   }, [isModalOpen, checkHealth, updateRelativeTime]);
 
   const formatLastSyncClock = (timestamp: number) => {
@@ -256,7 +269,7 @@ export default function SyncStatusBadge() {
           <span className="relative flex h-2 w-2 rounded-full bg-amber-500"></span>
         )}
 
-        <span className="hidden xs:inline text-[11px] font-bold text-stone-700 dark:text-stone-200">
+        <span className="hidden sm:inline text-[11px] font-bold text-stone-700 dark:text-stone-200">
           {syncState === 'syncing' || isRefreshing
             ? 'Eşitleniyor'
             : syncState === 'live'
@@ -267,21 +280,26 @@ export default function SyncStatusBadge() {
         </span>
       </button>
 
-      {/* Detailed Status Modal */}
-      <AnimatePresence>
-        {isModalOpen && (
-          <div
-            onClick={() => setIsModalOpen(false)}
-            className="fixed inset-0 z-50 overflow-y-auto p-4 sm:p-6 flex min-h-screen items-center justify-center bg-black/65 backdrop-blur-sm"
-          >
-            <motion.div
-              onClick={(e) => e.stopPropagation()}
-              initial={{ opacity: 0, scale: 0.95, y: 15 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              transition={{ type: 'spring', duration: 0.35, bounce: 0.15 }}
-              className="w-full max-w-sm sm:max-w-md my-auto bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl text-stone-800 dark:text-white"
-            >
+      {/* Detailed Status Modal (portaled outside sticky backdrop-blur Header) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {isModalOpen && (
+              <div
+                onClick={() => setIsModalOpen(false)}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Veri ve Sunucu Bağlantı Durumu"
+                className="fixed inset-0 z-[110] overflow-y-auto p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] flex items-center justify-center bg-black/65 backdrop-blur-sm"
+              >
+                <motion.div
+                  onClick={(e) => e.stopPropagation()}
+                  initial={{ opacity: 0, scale: 0.95, y: 15 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: 15 }}
+                  transition={{ type: 'spring', duration: 0.35, bounce: 0.15 }}
+                  className="w-full max-w-sm sm:max-w-md my-auto bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl text-stone-800 dark:text-white"
+                >
               {/* Header */}
               <div className="flex items-center justify-between pb-3.5 border-b border-stone-200/60 dark:border-white/10">
                 <div className="flex items-center gap-2.5">
@@ -376,10 +394,12 @@ export default function SyncStatusBadge() {
                   <span>{isRefreshing ? 'Veriler Çekiliyor...' : 'Canlı Verileri Yenile (Zorunlu Senkronize)'}</span>
                 </button>
               </div>
-            </motion.div>
-          </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </>
   );
 }

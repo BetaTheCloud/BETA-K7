@@ -147,7 +147,7 @@ export default function SportsScheduleModal({ schedule, onClose }: SportsSchedul
 
                 <button
                   onClick={onClose}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs rounded-xl transition-all shadow-md cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[var(--brand-active-bg)] hover:opacity-90 active:scale-95 text-[var(--brand-active-text)] font-bold text-xs rounded-xl transition-all shadow-md cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>Tamam</span>

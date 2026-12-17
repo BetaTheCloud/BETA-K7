@@ -476,7 +476,7 @@ export default function AcademicIncentiveTab({
             <div
               className={cn(
                 'h-full rounded-full transition-all duration-200',
-                report.isEligible ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500'
+                report.isEligible ? 'bg-teal-600 dark:bg-teal-400' : 'bg-amber-500'
               )}
               style={{ width: `${Math.min(100, report.cappedTotal)}%` }}
             />

@@ -45,8 +45,8 @@ export default function SectionHeader({
     switch (t) {
       case 'emerald':
         return {
-          iconBg: 'bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25',
-          actionHover: 'hover:text-emerald-600 dark:hover:text-emerald-400'
+          iconBg: 'bg-teal-600/15 dark:bg-teal-600/20 text-teal-700 dark:text-teal-300 border border-teal-600/25',
+          actionHover: 'hover:text-teal-700 dark:hover:text-teal-300'
         };
       case 'rose':
         return {
@@ -133,7 +133,7 @@ export default function SectionHeader({
               <span
                 className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
                   badge.variant === 'emerald'
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                    ? 'bg-teal-600/15 text-teal-800 dark:text-teal-300 border-teal-600/30'
                     : badge.variant === 'rose'
                     ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
                     : badge.variant === 'amber'

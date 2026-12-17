@@ -494,11 +494,11 @@ export default function ScheduleTemplateModal({
 
                 {/* Staged Package Preview & Apply Area */}
                 {stagedPackage && (
-                  <div className="p-4 rounded-2xl bg-white dark:bg-stone-900/60 border border-emerald-500/40 shadow-sm space-y-3">
+                  <div className="p-4 rounded-2xl bg-white dark:bg-stone-900/60 border border-teal-600/40 shadow-sm space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-                        <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                        <CheckCircle2 className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
                           Şablon Hazır & Doğrulandı
                         </span>
                       </div>
@@ -556,7 +556,7 @@ export default function ScheduleTemplateModal({
                           onClick={() => setImportMode('merge')}
                           className={`p-2.5 rounded-xl border text-xs font-bold transition-all text-left cursor-pointer ${
                             importMode === 'merge'
-                              ? 'bg-emerald-500/10 border-emerald-500 text-emerald-900 dark:text-emerald-300 ring-2 ring-emerald-500/20'
+                              ? 'bg-[var(--brand-soft-bg)] border-[var(--brand-primary)] text-[var(--brand-fg)] ring-2 ring-[var(--brand-soft-border)]'
                               : 'bg-stone-100 dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-600 dark:text-white/60'
                           }`}
                         >

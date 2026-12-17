@@ -788,7 +788,7 @@ export default function MeetingMinutesTab({ onOpenProfile }: MeetingMinutesTabPr
                             'min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                             att.status === st
                               ? st === 'katildi'
-                                ? 'bg-emerald-600 text-white border-transparent'
+                                ? 'bg-teal-700 text-white border-transparent'
                                 : 'bg-amber-600 text-white border-transparent'
                               : 'bg-white dark:bg-[#264653] text-stone-600 dark:text-white/75 border-[#e6e2d6] dark:border-white/15'
                           )}

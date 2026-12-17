@@ -294,7 +294,7 @@ export default function ScheduleNotificationModal({
                 <div className="flex items-center gap-2 font-bold text-sm text-stone-900 dark:text-white">
                   <span>Otomatik Telefon Bildirimleri</span>
                   {config.enabled ? (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-600/15 text-teal-800 dark:text-teal-300 border border-teal-600/25">
                       Aktif
                     </span>
                   ) : (

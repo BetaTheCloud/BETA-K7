@@ -18,22 +18,27 @@ export default function WeatherPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isProviderSwitching, setIsProviderSwitching] = useState(false);
   const isFetchingRef = useRef(false);
+  const requestSeqRef = useRef(0);
   const providerRef = useRef<WeatherProvider>(provider);
 
   const loadWeather = useCallback(
     async (force = false, targetProvider?: WeatherProvider) => {
       if (isFetchingRef.current && !force) return;
       isFetchingRef.current = true;
+      const seq = ++requestSeqRef.current;
       if (force) setIsRefreshing(true);
 
       const activeProvider = targetProvider || providerRef.current;
       try {
         const { detailed } = await fetchWeatherBundle(activeProvider, force);
+        if (seq !== requestSeqRef.current) return;
         setDetailedWeather(detailed);
       } finally {
-        isFetchingRef.current = false;
-        setIsRefreshing(false);
-        setIsProviderSwitching(false);
+        if (seq === requestSeqRef.current) {
+          isFetchingRef.current = false;
+          setIsRefreshing(false);
+          setIsProviderSwitching(false);
+        }
       }
     },
     []

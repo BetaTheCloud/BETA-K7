@@ -77,7 +77,7 @@ export default function TransportTab({ transport }: TransportTabProps) {
       {/* Şehirlerarası & Havalimanı */}
       <div className="space-y-3">
         <h3 className="font-display font-bold text-lg text-stone-900 dark:text-white flex items-center gap-2">
-          <Compass className="w-5 h-5 text-emerald-500" />
+          <Compass className="w-5 h-5 text-teal-600 dark:text-teal-400" />
           Gaziantep Seferleri & Havalimanı
         </h3>
 

@@ -540,13 +540,13 @@ export default function AttendanceTrackerModal({
                   }
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all whitespace-nowrap cursor-pointer shrink-0 flex items-center gap-1.5 ${
                     statusFilter === 'safe'
-                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      ? 'bg-teal-700 text-white border-teal-700'
                       : 'bg-white/80 dark:bg-white/5 border-stone-200 dark:border-white/10 text-stone-700 dark:text-stone-300 hover:bg-white dark:hover:bg-white/10'
                   }`}
                 >
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      statusFilter === 'safe' ? 'bg-white' : 'bg-emerald-500'
+                      statusFilter === 'safe' ? 'bg-white' : 'bg-teal-600'
                     }`}
                   />
                   <span>Güvende ({stats.safeCount})</span>
@@ -617,7 +617,7 @@ export default function AttendanceTrackerModal({
                     ? 'bg-rose-500'
                     : health.status === 'warning'
                     ? 'bg-amber-500'
-                    : 'bg-emerald-500';
+                    : 'bg-teal-600';
 
                 return (
                   <div
@@ -767,7 +767,7 @@ export default function AttendanceTrackerModal({
                                       status === 'absent'
                                         ? 'bg-rose-500 text-white border border-rose-600 shadow-rose-500/20'
                                         : status === 'present'
-                                        ? 'bg-emerald-500 text-white border border-emerald-600 shadow-emerald-500/20'
+                                        ? 'bg-teal-600 text-white border border-teal-700 shadow-teal-600/20'
                                         : 'bg-white dark:bg-white/10 text-stone-600 dark:text-stone-300 border border-stone-200/80 dark:border-white/10 hover:bg-stone-100 dark:hover:bg-white/15'
                                     }`}
                                     title={`${weekNum}. Hafta: ${

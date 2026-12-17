@@ -70,10 +70,12 @@ export default function WeatherWidget({ onWeatherChange, variant = 'compact' }: 
   }, []);
 
   const isFetchingRef = useRef(false);
+  const requestSeqRef = useRef(0);
 
   const fetchWeather = useCallback(async (force = false, targetProvider?: WeatherProvider) => {
     if (isFetchingRef.current && !force) return;
     isFetchingRef.current = true;
+    const seq = ++requestSeqRef.current;
     if (force) {
       setIsRefreshing(true);
     }
@@ -82,15 +84,18 @@ export default function WeatherWidget({ onWeatherChange, variant = 'compact' }: 
 
     try {
       const { compact, detailed } = await fetchWeatherBundle(activeProvider, force);
+      if (seq !== requestSeqRef.current) return;
       setWeather(compact);
       setDetailedWeather(detailed);
       onWeatherChangeRef.current?.(compact.weathercode, compact.is_day);
     } catch (err) {
       console.warn('Weather fetch error:', err);
     } finally {
-      isFetchingRef.current = false;
-      setLoading(false);
-      setIsRefreshing(false);
+      if (seq === requestSeqRef.current) {
+        isFetchingRef.current = false;
+        setLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }, []);
 
@@ -202,7 +207,7 @@ export default function WeatherWidget({ onWeatherChange, variant = 'compact' }: 
           glowAura: 'bg-teal-400/20',
           badge: 'bg-teal-500/20 text-teal-200 border-teal-400/30',
         };
-      case code >= 51 && code <= 55:
+      case code >= 51 && code <= 57:
         return {
           text: 'Hafif Çisenti',
           Icon: CloudDrizzle,
@@ -211,9 +216,9 @@ export default function WeatherWidget({ onWeatherChange, variant = 'compact' }: 
           glowAura: 'bg-cyan-400/20',
           badge: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/30',
         };
-      case (code >= 61 && code <= 65) || (code >= 80 && code <= 82):
+      case (code >= 61 && code <= 67) || (code >= 80 && code <= 82):
         return {
-          text: 'Sağanak Yağışlı',
+          text: code === 66 || code === 67 ? 'Karla Karışık Yağmur' : 'Sağanak Yağışlı',
           Icon: CloudRain,
           color: 'text-blue-300',
           bgColor: 'bg-blue-500/15 border-blue-400/30',

@@ -28,16 +28,16 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
       exit={{ opacity: 0, y: -8 }}
       className="space-y-6"
     >
-      <div className="bg-gradient-to-br from-emerald-900 via-teal-800 to-[#182730] text-white p-5 sm:p-6 rounded-3xl flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-lg border border-emerald-500/20">
+      <div className="bg-gradient-to-br from-teal-900 via-[#1f4e5f] to-[#182730] text-white p-5 sm:p-6 rounded-3xl flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-lg border border-teal-500/20">
         <div className="space-y-1.5 max-w-xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold uppercase tracking-wider">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/20 border border-teal-400/30 text-teal-200 text-[11px] font-bold uppercase tracking-wider">
             <Trophy className="w-3.5 h-3.5" />
             <span>K7AÜ Spor Dostu Kampüs</span>
           </div>
           <h3 className="font-display font-bold text-xl sm:text-2xl text-white">
             Spor Tesisleri, Seans Saatleri ve Ücretleri
           </h3>
-          <p className="text-xs sm:text-sm text-emerald-100/80 leading-relaxed">
+          <p className="text-xs sm:text-sm text-teal-100/80 leading-relaxed">
             Sentetik Halı Saha, Yarı Olimpik Yüzme Havuzu ve Fitness Salonu seans tabloları, kadın/erkek gün ve saatleri ile güncel fiyat listelerine aşağıdan ulaşabilirsiniz.
           </p>
         </div>
@@ -70,10 +70,10 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
       </div>
 
       {/* Quick SKS Official Visual Schedule & Price Hub */}
-      <div className="bg-[#fcfbf9] dark:bg-[#1f3741] border border-emerald-500/30 rounded-3xl p-5 shadow-sm space-y-4">
+      <div className="bg-[#fcfbf9] dark:bg-[#1f3741] border border-teal-600/30 rounded-3xl p-5 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-200/60 dark:border-white/10 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-teal-600/12 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div>
@@ -89,7 +89,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
             href={sports.sksOfficialUrl || 'https://sks.kilis.edu.tr/tr/page/5063'}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition-all self-start sm:self-auto cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600/12 hover:bg-teal-600/22 text-teal-700 dark:text-teal-300 text-xs font-semibold transition-all self-start sm:self-auto cursor-pointer"
           >
             <span>sks.kilis.edu.tr/tr/page/5063</span>
             <ExternalLink className="w-3.5 h-3.5" />
@@ -107,7 +107,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                 imageUrl: 'https://sks.kilis.edu.tr/subdomain_files/sks/files/87/WhatsApp%20Image%202026-07-15%20at%2018.01.23.jpeg'
               })
             }
-            className="group flex flex-col p-3 rounded-2xl bg-white dark:bg-[#264653] border border-stone-200 dark:border-white/10 hover:border-emerald-500 dark:hover:border-emerald-400 hover:shadow-md transition-all text-left cursor-pointer active:scale-[0.98]"
+            className="group flex flex-col p-3 rounded-2xl bg-white dark:bg-[#264653] border border-stone-200 dark:border-white/10 hover:border-teal-600 dark:hover:border-teal-400 hover:shadow-md transition-all text-left cursor-pointer active:scale-[0.98]"
           >
             <div className="relative h-28 w-full rounded-xl overflow-hidden bg-stone-100 dark:bg-black/30 mb-2 border border-stone-100 dark:border-white/5">
               <img
@@ -125,7 +125,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                 </span>
               </div>
             </div>
-            <span className="text-xs font-bold text-stone-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors line-clamp-1">
+            <span className="text-xs font-bold text-stone-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors line-clamp-1">
               Yüzme Havuzu Seans Tablosu
             </span>
             <span className="text-[11px] text-stone-500 dark:text-white/60 line-clamp-1 mt-0.5">
@@ -143,7 +143,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                 imageUrl: 'https://sks.kilis.edu.tr/subdomain_files/sks/files/87/WhatsApp%20Image%202026-07-15%20at%2018.01.22.jpeg'
               })
             }
-            className="group flex flex-col p-3 rounded-2xl bg-white dark:bg-[#264653] border border-stone-200 dark:border-white/10 hover:border-emerald-500 dark:hover:border-emerald-400 hover:shadow-md transition-all text-left cursor-pointer active:scale-[0.98]"
+            className="group flex flex-col p-3 rounded-2xl bg-white dark:bg-[#264653] border border-stone-200 dark:border-white/10 hover:border-teal-600 dark:hover:border-teal-400 hover:shadow-md transition-all text-left cursor-pointer active:scale-[0.98]"
           >
             <div className="relative h-28 w-full rounded-xl overflow-hidden bg-stone-100 dark:bg-black/30 mb-2 border border-stone-100 dark:border-white/5">
               <img
@@ -161,7 +161,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                 </span>
               </div>
             </div>
-            <span className="text-xs font-bold text-stone-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors line-clamp-1">
+            <span className="text-xs font-bold text-stone-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors line-clamp-1">
               Yüzme Havuzu Ücret Listesi
             </span>
             <span className="text-[11px] text-stone-500 dark:text-white/60 line-clamp-1 mt-0.5">
@@ -179,7 +179,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                 imageUrl: 'https://sks.kilis.edu.tr/subdomain_files/sks/files/87/G%C3%9CNCEL%20F%C4%B0YATLAR%20F%C4%B0TNES.png'
               })
             }
-            className="group flex flex-col p-3 rounded-2xl bg-white dark:bg-[#264653] border border-stone-200 dark:border-white/10 hover:border-emerald-500 dark:hover:border-emerald-400 hover:shadow-md transition-all text-left cursor-pointer active:scale-[0.98]"
+            className="group flex flex-col p-3 rounded-2xl bg-white dark:bg-[#264653] border border-stone-200 dark:border-white/10 hover:border-teal-600 dark:hover:border-teal-400 hover:shadow-md transition-all text-left cursor-pointer active:scale-[0.98]"
           >
             <div className="relative h-28 w-full rounded-xl overflow-hidden bg-stone-100 dark:bg-black/30 mb-2 border border-stone-100 dark:border-white/5">
               <img
@@ -197,7 +197,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                 </span>
               </div>
             </div>
-            <span className="text-xs font-bold text-stone-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors line-clamp-1">
+            <span className="text-xs font-bold text-stone-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors line-clamp-1">
               Spor Salonu Seans & Fiyat
             </span>
             <span className="text-[11px] text-stone-500 dark:text-white/60 line-clamp-1 mt-0.5">
@@ -215,7 +215,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                 imageUrl: 'https://sks.kilis.edu.tr/subdomain_files/sks/files/87/sks%20hal%C4%B1%20saha%20(1)%20(1).pdf.jpg'
               })
             }
-            className="group flex flex-col p-3 rounded-2xl bg-white dark:bg-[#264653] border border-stone-200 dark:border-white/10 hover:border-emerald-500 dark:hover:border-emerald-400 hover:shadow-md transition-all text-left cursor-pointer active:scale-[0.98]"
+            className="group flex flex-col p-3 rounded-2xl bg-white dark:bg-[#264653] border border-stone-200 dark:border-white/10 hover:border-teal-600 dark:hover:border-teal-400 hover:shadow-md transition-all text-left cursor-pointer active:scale-[0.98]"
           >
             <div className="relative h-28 w-full rounded-xl overflow-hidden bg-stone-100 dark:bg-black/30 mb-2 border border-stone-100 dark:border-white/5">
               <img
@@ -224,7 +224,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                 className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
                 loading="lazy"
               />
-              <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold shadow">
+              <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-teal-700 text-white text-[10px] font-bold shadow">
                 Halı Saha
               </div>
               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -233,7 +233,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                 </span>
               </div>
             </div>
-            <span className="text-xs font-bold text-stone-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors line-clamp-1">
+            <span className="text-xs font-bold text-stone-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors line-clamp-1">
               Halı Saha Ücret Listesi
             </span>
             <span className="text-[11px] text-stone-500 dark:text-white/60 line-clamp-1 mt-0.5">
@@ -276,7 +276,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                     {f.name}
                   </h4>
                 </div>
-                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">{f.specs}</p>
+                <p className="text-xs font-semibold text-teal-700 dark:text-teal-300">{f.specs}</p>
                 <p className="text-xs text-stone-600 dark:text-white/70 leading-relaxed mt-1.5">{f.info}</p>
               </div>
 
@@ -306,7 +306,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                 <div className="pt-2 border-t border-stone-200/60 dark:border-white/10 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-stone-800 dark:text-white">
-                      <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <FileSpreadsheet className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                       <span>Resmi Seans & Fiyat Belgeleri:</span>
                     </div>
                     <span className="text-[10px] text-stone-400 dark:text-white/40">Büyütmek için tıklayın</span>
@@ -325,7 +325,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                             imageUrl: img.url
                           })
                         }
-                        className="group relative flex flex-col text-left p-3 rounded-2xl bg-white dark:bg-[#1f3741] border border-stone-200 dark:border-white/10 hover:border-emerald-500 dark:hover:border-emerald-400 hover:shadow-md transition-all active:scale-[0.98] cursor-pointer"
+                        className="group relative flex flex-col text-left p-3 rounded-2xl bg-white dark:bg-[#1f3741] border border-stone-200 dark:border-white/10 hover:border-teal-600 dark:hover:border-teal-400 hover:shadow-md transition-all active:scale-[0.98] cursor-pointer"
                       >
                         <div className="relative h-32 w-full rounded-xl overflow-hidden bg-stone-100 dark:bg-black/30 mb-2 border border-stone-100 dark:border-white/5">
                           <img
@@ -347,7 +347,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                           </div>
                         </div>
 
-                        <span className="text-xs font-bold text-stone-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors line-clamp-1">
+                        <span className="text-xs font-bold text-stone-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors line-clamp-1">
                           {img.title}
                         </span>
                         {img.subtitle && (
@@ -369,7 +369,7 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => openExternalUrl(f.bookingUrl, e)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl transition-all shadow-sm active:scale-95 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs rounded-xl transition-all shadow-sm active:scale-95 cursor-pointer"
                 >
                   <span>Rezervasyon Yap</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -387,13 +387,13 @@ export default function SportsTab({ sports, onSelectSchedule }: SportsTabProps) 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-[#fcfbf9] dark:bg-[#264653] border border-[#e6e2d6] dark:border-white/10 rounded-3xl p-5 sm:p-6 space-y-3 shadow-sm">
           <h4 className="font-display font-bold text-base text-stone-900 dark:text-white flex items-center gap-2">
-            <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <Check className="w-4 h-4 text-teal-600 dark:text-teal-400" />
             Rezervasyon Nasıl Yapılır?
           </h4>
           <div className="space-y-2 text-xs text-stone-600 dark:text-white/70">
             {sports.reservationSteps?.map((step: string, sIdx: number) => (
               <div key={sIdx} className="flex items-start gap-2">
-                <div className="w-4 h-4 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-4 h-4 rounded-full bg-teal-600/15 text-teal-700 dark:text-teal-300 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                   {sIdx + 1}
                 </div>
                 <span className="leading-relaxed">{step.replace(/^\d+\.\s*/, '')}</span>

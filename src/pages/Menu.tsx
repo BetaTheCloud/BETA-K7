@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { getMenu, getCachedOrFallback, FALLBACK_MENU } from '../mockData';
@@ -410,12 +411,12 @@ export default function Menu() {
             className={cn(
               'inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all border self-start sm:self-auto shrink-0 cursor-pointer shadow-xs active:scale-95',
               mealNotifConfig.enabled
-                ? 'bg-emerald-50 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-500/35 hover:bg-emerald-100 dark:hover:bg-emerald-950/50'
+                ? 'bg-[var(--brand-soft-bg)] text-[var(--brand-fg)] border-[var(--brand-soft-border)] hover:opacity-90'
                 : 'bg-stone-100 dark:bg-white/10 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-white/10 hover:bg-stone-200 dark:hover:bg-white/15'
             )}
           >
             {mealNotifConfig.enabled ? (
-              <Bell className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <Bell className="w-4 h-4 text-[var(--brand-fg)]" />
             ) : (
               <BellOff className="w-4 h-4 text-stone-500 dark:text-white/60" />
             )}
@@ -440,8 +441,8 @@ export default function Menu() {
               <Wallet className="w-3 h-3 text-[var(--brand-accent)]" />
               <span>K7AÜ Kampüs Kart Portalı</span>
             </div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold border border-emerald-500/30 tracking-wide">
-              <Clock className="w-3 h-3 text-emerald-400" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[11px] font-bold border border-amber-400/30 tracking-wide">
+              <Clock className="w-3 h-3 text-amber-300" />
               <span>Öğle Yemeği: 11:00 – 13:00</span>
             </div>
           </div>
@@ -614,8 +615,8 @@ export default function Menu() {
                   </div>
 
                   {isSelectedDateToday() && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-xs font-bold">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-100 border border-amber-300/35 text-xs font-bold">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-amber-200" />
                       <span>Bugünün Menüsü</span>
                     </span>
                   )}
@@ -791,7 +792,7 @@ export default function Menu() {
                           caloriePercentage >= 100
                             ? 'bg-rose-400'
                             : caloriePercentage >= 40
-                            ? 'bg-emerald-400'
+                            ? 'bg-amber-300'
                             : 'bg-white'
                         )}
                         style={{ width: `${Math.min(100, Math.max(4, caloriePercentage))}%` }}
@@ -826,7 +827,7 @@ export default function Menu() {
                           className={cn(
                             'w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition-colors',
                             activeCalorieLog.checkedDishes.includes('mainDish')
-                              ? 'bg-emerald-500 text-white'
+                              ? 'bg-white text-[var(--brand-primary)] shadow-xs'
                               : 'border border-white/30 bg-white/10'
                           )}
                         >
@@ -860,7 +861,7 @@ export default function Menu() {
                           className={cn(
                             'w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition-colors',
                             activeCalorieLog.checkedDishes.includes('sideDish')
-                              ? 'bg-emerald-500 text-white'
+                              ? 'bg-white text-[var(--brand-primary)] shadow-xs'
                               : 'border border-white/30 bg-white/10'
                           )}
                         >
@@ -894,7 +895,7 @@ export default function Menu() {
                           className={cn(
                             'w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition-colors',
                             activeCalorieLog.checkedDishes.includes('soup')
-                              ? 'bg-emerald-500 text-white'
+                              ? 'bg-white text-[var(--brand-primary)] shadow-xs'
                               : 'border border-white/30 bg-white/10'
                           )}
                         >
@@ -928,7 +929,7 @@ export default function Menu() {
                           className={cn(
                             'w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition-colors',
                             activeCalorieLog.checkedDishes.includes('dessertOrFruit')
-                              ? 'bg-emerald-500 text-white'
+                              ? 'bg-white text-[var(--brand-primary)] shadow-xs'
                               : 'border border-white/30 bg-white/10'
                           )}
                         >
@@ -963,7 +964,7 @@ export default function Menu() {
                         <div
                           className={cn(
                             'w-4 h-4 rounded flex items-center justify-center transition-colors',
-                            activeCalorieLog.includeBread ? 'bg-emerald-500 text-white' : 'border border-white/30'
+                            activeCalorieLog.includeBread ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'border border-white/30'
                           )}
                         >
                           {activeCalorieLog.includeBread && <Check className="w-3 h-3 stroke-[3]" />}
@@ -1229,15 +1230,25 @@ export default function Menu() {
       </section>
 
       {/* ================= AKILLI KART BAKİYE YÜKLEME & TURNİKE REHBERİ MODAL ================= */}
-      <AnimatePresence>
-        {showPortalModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 15 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              className="bg-white dark:bg-[#1f3a47] border border-[#e6e2d6] dark:border-white/10 rounded-3xl p-6 sm:p-7 max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative space-y-5"
-            >
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {showPortalModal && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="K7AÜ Kampüs Kart Bakiye Yükleme ve Turnike Rehberi"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setShowPortalModal(false);
+                }}
+                className="fixed inset-0 z-[110] flex items-center justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-black/60 backdrop-blur-sm"
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: 15 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: 15 }}
+                  className="bg-white dark:bg-[#1f3a47] border border-[#e6e2d6] dark:border-white/10 rounded-3xl p-6 sm:p-7 max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative space-y-5"
+                >
               <button
                 type="button"
                 onClick={() => setShowPortalModal(false)}
@@ -1337,10 +1348,12 @@ export default function Menu() {
                   Kapat
                 </button>
               </div>
-            </motion.div>
-          </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
 
       {/* ================= GÜNLÜK YEMEK MENÜSÜ BİLDİRİM HATIRLATICISI MODAL ================= */}
       <MealNotificationModal

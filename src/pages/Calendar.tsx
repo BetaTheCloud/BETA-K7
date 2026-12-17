@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -668,14 +669,14 @@ export default function Calendar() {
               title="Akademik Takvim Kaynağını Yönet"
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border shadow-xs cursor-pointer active:scale-95 ${
                 usingCustomSource
-                  ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 border-emerald-500/35'
+                  ? 'bg-teal-600/15 hover:bg-teal-600/25 text-teal-800 dark:text-teal-300 border-teal-600/35'
                   : 'bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/15 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-white/10'
               }`}
             >
               <Globe className="w-3.5 h-3.5" />
               <span>Takvim Kaynağı</span>
               {usingCustomSource && (
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                <span className="w-2 h-2 rounded-full bg-teal-600" />
               )}
             </button>
 
@@ -702,13 +703,13 @@ export default function Calendar() {
               Kilis 7 Aralık Üniversitesi {academicYearLabel} Eğitim Öğretim Yılı Sınav, Kayıt ve Tatil Takvimi
             </p>
             {usingCustomSource && (
-              <div className="mt-2 inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+              <div className="mt-2 inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-teal-600/12 border border-teal-600/25 text-[11px] font-semibold text-teal-800 dark:text-teal-300">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate max-w-xs sm:max-w-md">Özel Kaynak: {activeSourceUrl}</span>
                 <button
                   type="button"
                   onClick={openSourceModal}
-                  className="underline font-bold hover:text-emerald-950 dark:hover:text-white cursor-pointer"
+                  className="underline font-bold hover:text-teal-950 dark:hover:text-white cursor-pointer"
                 >
                   Yönet
                 </button>
@@ -1211,16 +1212,26 @@ export default function Calendar() {
       </div>
 
       {/* TAKVİM KAYNAĞI YÖNETİMİ MODALI */}
-      <AnimatePresence>
-        {sourceModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 12 }}
-              transition={{ duration: 0.18 }}
-              className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-[#fcfbf9] dark:bg-[#1f3741] border border-[#e6e2d6] dark:border-white/15 rounded-3xl shadow-2xl p-5 sm:p-6 space-y-5"
-            >
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {sourceModalOpen && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Takvim Kaynağı Yönetimi"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setSourceModalOpen(false);
+                }}
+                className="fixed inset-0 z-[110] flex items-center justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-black/55 backdrop-blur-xs"
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                  transition={{ duration: 0.18 }}
+                  className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-[#fcfbf9] dark:bg-[#1f3741] border border-[#e6e2d6] dark:border-white/15 rounded-3xl shadow-2xl p-5 sm:p-6 space-y-5"
+                >
               {/* Modal Header */}
               <div className="flex items-start justify-between gap-3 border-b border-[#e6e2d6] dark:border-white/10 pb-4">
                 <div className="flex items-center gap-3">
@@ -1253,7 +1264,7 @@ export default function Calendar() {
                   </span>
                   <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${
                     usingCustomSource
-                      ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
+                      ? 'bg-teal-600/15 text-teal-800 dark:text-teal-300 border-teal-600/30'
                       : 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
                   }`}>
                     {usingCustomSource ? 'Özel Kaynak' : 'Varsayılan Kaynak'}
@@ -1308,7 +1319,7 @@ export default function Calendar() {
                   </button>
                 </div>
                 <div className="flex items-start gap-2 text-[11px] text-stone-500 dark:text-white/55">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
                   <span>
                     Güvenlik gereği yalnızca resmi <strong className="text-stone-700 dark:text-white/80">kilis.edu.tr</strong> sayfaları kabul edilir. Mevcut çalışan takviminiz, yeni bağlantı doğrulanana kadar kesinlikle bozulmaz.
                   </span>
@@ -1319,14 +1330,14 @@ export default function Calendar() {
               {sourceFeedback && (
                 <div className={`p-3.5 rounded-2xl border text-xs space-y-2 ${
                   sourceFeedback.type === 'success'
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
+                    ? 'bg-teal-600/12 border-teal-600/30 text-teal-900 dark:text-teal-200'
                     : sourceFeedback.type === 'error'
                     ? 'bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-200'
                     : 'bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200'
                 }`}>
                   <div className="flex items-start gap-2 font-bold">
                     {sourceFeedback.type === 'success' ? (
-                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-teal-600 dark:text-teal-400" />
                     ) : (
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     )}
@@ -1440,10 +1451,12 @@ export default function Calendar() {
                   Kapat
                 </button>
               </div>
-            </motion.div>
-          </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
 
       {/* DIŞA AKTARIM MODALI (PDF, PNG & .ics) */}
       <CalendarExportModal

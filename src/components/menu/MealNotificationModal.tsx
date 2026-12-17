@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
 import type { MenuItem } from '../../types';
@@ -68,7 +69,20 @@ export default function MealNotificationModal({
     if (!isOpen) return;
     setConfig(getMealNotificationConfig());
     refreshDiagnostics();
-  }, [isOpen, menuItems]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    const onHeaderBack = (e: Event) => {
+      e.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('k7_header_back', onHeaderBack);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('k7_header_back', onHeaderBack);
+    };
+  }, [isOpen, menuItems, onClose]);
 
   const updateConfig = async (patch: Partial<MealNotificationConfig>) => {
     const next: MealNotificationConfig = { ...config, ...patch };
@@ -132,11 +146,16 @@ export default function MealNotificationModal({
     diagnostics.exactAlarmStatus !== 'granted' &&
     diagnostics.exactAlarmStatus !== 'unknown';
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Yemek Menüsü Hatırlatıcısı"
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-black/60 backdrop-blur-sm"
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
@@ -381,24 +400,24 @@ export default function MealNotificationModal({
 
             {/* Next Scheduled Notification Preview */}
             {config.enabled && diagnostics?.nextTrigger && (
-              <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-500/30 space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-200">
+              <div className="p-3.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/25 border border-teal-200 dark:border-teal-600/30 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold text-teal-800 dark:text-teal-200">
                   <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
                     <span>Sıradaki Planlı Bildirim</span>
                   </span>
                   <span className="tabular-nums text-[11px] font-semibold">
                     {diagnostics.nextTrigger.timeLabel}
                   </span>
                 </div>
-                <p className="text-[11px] font-semibold text-emerald-900/80 dark:text-emerald-200/85">
+                <p className="text-[11px] font-semibold text-teal-900/80 dark:text-teal-200/85">
                   {formatTriggerDateTR(diagnostics.nextTrigger.triggerTime)}
                 </p>
                 <p className="text-xs text-stone-700 dark:text-white/80 leading-relaxed">
                   {diagnostics.nextTrigger.body}
                 </p>
                 {diagnostics.scheduledCount > 1 && (
-                  <p className="text-[11px] text-emerald-700/80 dark:text-emerald-300/75 tabular-nums pt-0.5">
+                  <p className="text-[11px] text-teal-700/80 dark:text-teal-300/75 tabular-nums pt-0.5">
                     Önümüzdeki {diagnostics.scheduledCount} yemek servisi için hatırlatma cihaza planlandı (hafta sonları otomatik atlanır).
                   </p>
                 )}
@@ -428,6 +447,7 @@ export default function MealNotificationModal({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

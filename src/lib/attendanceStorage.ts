@@ -439,7 +439,7 @@ export function getAttendanceHealthStatus(record: AttendanceRecord): {
     status: 'safe',
     remainingWeeks,
     label: `${remainingWeeks} Hafta Hak Kaldı`,
-    badgeClass: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
+    badgeClass: 'bg-teal-600/15 text-teal-800 dark:text-teal-300 border-teal-600/30'
   };
 }
 

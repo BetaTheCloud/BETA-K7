@@ -71,7 +71,7 @@ const ACADEMY_MODULES: AcademyModuleItem[] = [
     description: 'Hazırlık, 1–6. sınıf ve lisansüstü derslerin haftalık ilerlemesi ve notları.',
     iconName: 'CheckSquare',
     group: 'courses',
-    iconBgClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+    iconBgClass: 'bg-teal-600/12 text-teal-700 dark:text-teal-300',
   },
   {
     key: 'syllabus',

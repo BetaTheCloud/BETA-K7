@@ -70,7 +70,7 @@ const ACCENT_CHECKED_STYLES: Record<CheckboxAccent, string> = {
   brand:
     'bg-[var(--brand-active-bg)] text-[var(--brand-active-text)] border-transparent shadow-[0_4px_12px_-3px_rgba(0,0,0,0.28),inset_0_1px_1px_rgba(255,255,255,0.45)]',
   emerald:
-    'bg-emerald-600 dark:bg-emerald-500 text-white border-transparent shadow-[0_4px_12px_-3px_rgba(5,150,105,0.45),inset_0_1px_1px_rgba(255,255,255,0.45)]',
+    'bg-teal-700 dark:bg-teal-600 text-white border-transparent shadow-[0_4px_12px_-3px_rgba(15,118,110,0.42),inset_0_1px_1px_rgba(255,255,255,0.45)]',
   amber:
     'bg-amber-600 dark:bg-amber-500 text-white border-transparent shadow-[0_4px_12px_-3px_rgba(217,119,6,0.45),inset_0_1px_1px_rgba(255,255,255,0.45)]',
   rose:

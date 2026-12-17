@@ -379,6 +379,6 @@ nav[class*="backdrop-blur"] > div {
   background-color: var(--app-header-bg) !important;
 }
 
-aside[class*="fixed"] {
+aside[class*="fixed"][class*="inset-y-0"] {
   background-color: var(--app-card) !important;
 }

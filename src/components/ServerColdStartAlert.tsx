@@ -36,7 +36,12 @@ export function ServerColdStartAlert() {
   if (!shouldShow) return null;
 
   return (
-    <aside aria-label="Sunucu Durum Bildirimi" className="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto md:max-w-md z-50 pointer-events-none">
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Sunucu Durum Bildirimi"
+      className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 left-4 md:left-auto md:max-w-md z-50 pointer-events-none"
+    >
       <AnimatePresence mode="wait">
         {serverState.stage === 'connected' ? (
           <motion.div
@@ -44,20 +49,20 @@ export function ServerColdStartAlert() {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="pointer-events-auto p-4 rounded-2xl bg-emerald-900/90 dark:bg-emerald-950/90 text-white shadow-2xl backdrop-blur-md border border-emerald-500/30 flex items-center justify-between gap-3"
+            className="pointer-events-auto p-4 rounded-2xl bg-teal-900/90 dark:bg-teal-950/90 text-white shadow-2xl backdrop-blur-md border border-teal-500/30 flex items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-teal-500/20 text-teal-300 flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-emerald-100">Sunucu Bağlantısı Sağlandı</h4>
-                <p className="text-[11px] text-emerald-200/80">Canlı veriler başarıyla senkronize edildi.</p>
+                <h4 className="text-xs font-bold text-teal-100">Sunucu Bağlantısı Sağlandı</h4>
+                <p className="text-[11px] text-teal-200/80">Canlı veriler başarıyla senkronize edildi.</p>
               </div>
             </div>
             <button
               onClick={() => setDismissed(true)}
-              className="p-1.5 rounded-lg text-emerald-300 hover:text-white hover:bg-white/10 transition-colors"
+              className="p-1.5 rounded-lg text-teal-300 hover:text-white hover:bg-white/10 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -205,6 +210,6 @@ export function ServerColdStartAlert() {
           </motion.div>
         )}
       </AnimatePresence>
-    </aside>
+    </div>
   );
 }

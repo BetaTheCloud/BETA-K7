@@ -733,7 +733,7 @@ export default function TodayScheduleWidget({ onOpenManager }: TodayScheduleWidg
                                   }}
                                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
                                     todayAttStatus === 'present'
-                                      ? 'bg-emerald-600 text-white shadow-2xs'
+                                      ? 'bg-teal-700 text-white shadow-2xs'
                                       : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/10'
                                   }`}
                                   title="Bugün derse girdim"

@@ -235,7 +235,7 @@ function persistWeatherCache(compact: WeatherData, detailed: DetailedWeatherInfo
 
 export async function fetchOpenMeteoDirect(): Promise<DetailedWeatherInfo> {
   const url =
-    'https://api.open-meteo.com/v1/forecast?latitude=36.7161&longitude=37.1150&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,apparent_temperature,surface_pressure&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,apparent_temperature,surface_pressure,uv_index,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max&forecast_days=7&timezone=Europe%2FIstanbul';
+    'https://api.open-meteo.com/v1/forecast?latitude=36.7161&longitude=37.1150&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,apparent_temperature,pressure_msl,surface_pressure&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,apparent_temperature,pressure_msl,surface_pressure,uv_index,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset,uv_index_max&forecast_days=7&timezone=Europe%2FIstanbul';
   let data: any = null;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 8000);
@@ -263,6 +263,37 @@ export async function fetchOpenMeteoDirect(): Promise<DetailedWeatherInfo> {
     };
   }
 
+  const round1 = (v: number) => Math.round(v * 10) / 10;
+  const formatClockHHMM = (raw: unknown, fallback: string) => {
+    if (typeof raw !== 'string' || !raw.trim()) return fallback;
+    const part = raw.includes('T') ? raw.split('T')[1] : raw;
+    const match = part?.match(/(\d{1,2}):(\d{2})/);
+    if (!match) return fallback;
+    return `${String(Number(match[1])).padStart(2, '0')}:${match[2]}`;
+  };
+  const describeWmo = (code: number, rainMax: number) =>
+    code === 0
+      ? 'Açık & Güneşli'
+      : code === 1
+        ? 'Az Bulutlu'
+        : code === 2
+          ? 'Parçalı Bulutlu'
+          : code === 3
+            ? 'Çok Bulutlu'
+            : code === 45 || code === 48
+              ? 'Sisli / Puslu'
+              : code >= 51 && code <= 57
+                ? 'Hafif Çisenti'
+                : (code >= 61 && code <= 67) || (code >= 80 && code <= 82)
+                  ? 'Yağışlı'
+                  : (code >= 71 && code <= 77) || (code >= 85 && code <= 86)
+                    ? 'Kar Yağışlı'
+                    : code >= 95
+                      ? 'Gök Gürültülü Sağanak'
+                      : rainMax > 50
+                        ? 'Yağış Bekleniyor'
+                        : 'Parçalı Bulutlu';
+
   const times: string[] = data.hourly?.time || [];
   const currentTimeIso = data.current?.time || '';
   const currentHourPrefix = currentTimeIso ? currentTimeIso.slice(0, 13) : '';
@@ -273,8 +304,8 @@ export async function fetchOpenMeteoDirect(): Promise<DetailedWeatherInfo> {
   }
   if (baseIndex === -1) baseIndex = 0;
 
-  const currentHourlyRainChance = data.hourly?.precipitation_probability?.[baseIndex] ?? 0;
-  const dailyMaxRainChance = data.daily?.precipitation_probability_max?.[0] ?? currentHourlyRainChance;
+  const currentHourlyRainChance = Math.round(data.hourly?.precipitation_probability?.[baseIndex] ?? 0);
+  const dailyMaxRainChance = Math.round(data.daily?.precipitation_probability_max?.[0] ?? currentHourlyRainChance);
 
   const targetOffsets = [
     { offset: 0, label: 'Şu An' },
@@ -293,69 +324,83 @@ export async function fetchOpenMeteoDirect(): Promise<DetailedWeatherInfo> {
   const pad = (n: number) => String(n).padStart(2, '0');
   const liveNowTimeStr = `${pad(trHour)}:${pad(now.getUTCMinutes())}`;
 
+  const currentTemp = round1(data.current.temperature_2m);
+  const currentApparent = round1(data.current.apparent_temperature ?? data.current.temperature_2m);
+  const currentHumidity = Math.round(data.current.relative_humidity_2m ?? 60);
+  const currentWind = round1(data.current.wind_speed_10m ?? 5);
+  const currentWindDir = Math.round(data.current.wind_direction_10m ?? 0);
+  const currentPressure = round1(
+    typeof data.current.pressure_msl === 'number' && data.current.pressure_msl > 800
+      ? data.current.pressure_msl
+      : (typeof data.current.surface_pressure === 'number' && data.current.surface_pressure > 800
+        ? data.current.surface_pressure
+        : 1013)
+  );
+  const currentWeatherCode = data.current.weather_code ?? 0;
+  const currentIsDay = data.current.is_day ?? 1;
+
   const hourlyList: HourlyForecastItem[] = targetOffsets.map((item) => {
     const idx = baseIndex + item.offset;
-    const timeStr = item.offset === 0 ? liveNowTimeStr : `${pad((trHour + item.offset) % 24)}:00`;
+    const isNow = item.offset === 0;
+    const timeStr = isNow ? liveNowTimeStr : `${pad((trHour + item.offset) % 24)}:00`;
+    const hourlyPressure = data.hourly?.pressure_msl?.[idx] ?? data.hourly?.surface_pressure?.[idx] ?? currentPressure;
     return {
       hourOffset: item.offset,
       label: item.label,
       timeStr,
-      temp: data.hourly?.temperature_2m?.[idx] ?? data.current.temperature_2m,
-      apparentTemp: data.hourly?.apparent_temperature?.[idx] ?? data.current.apparent_temperature ?? data.current.temperature_2m,
-      humidity: data.hourly?.relative_humidity_2m?.[idx] ?? data.current.relative_humidity_2m ?? 60,
-      precipitationProb: data.hourly?.precipitation_probability?.[idx] ?? 0,
-      windSpeed: data.hourly?.wind_speed_10m?.[idx] ?? 0,
-      windDirection: data.hourly?.wind_direction_10m?.[idx] ?? (data.current.wind_direction_10m || 0),
-      surfacePressure: data.hourly?.surface_pressure?.[idx] ?? (data.current.surface_pressure || 1013),
-      uvIndex: data.hourly?.uv_index?.[idx] ?? 0,
-      weatherCode: data.hourly?.weather_code?.[idx] ?? 0,
-      isDay: data.hourly?.is_day?.[idx] ?? 1,
+      temp: isNow ? currentTemp : round1(data.hourly?.temperature_2m?.[idx] ?? currentTemp),
+      apparentTemp: isNow ? currentApparent : round1(data.hourly?.apparent_temperature?.[idx] ?? currentApparent),
+      humidity: isNow ? currentHumidity : Math.round(data.hourly?.relative_humidity_2m?.[idx] ?? currentHumidity),
+      precipitationProb: Math.round(data.hourly?.precipitation_probability?.[idx] ?? (isNow ? currentHourlyRainChance : 0)),
+      windSpeed: isNow ? currentWind : round1(data.hourly?.wind_speed_10m?.[idx] ?? currentWind),
+      windDirection: isNow ? currentWindDir : Math.round(data.hourly?.wind_direction_10m?.[idx] ?? currentWindDir),
+      surfacePressure: isNow ? currentPressure : round1(hourlyPressure),
+      uvIndex: round1(data.hourly?.uv_index?.[idx] ?? 0),
+      weatherCode: isNow ? currentWeatherCode : (data.hourly?.weather_code?.[idx] ?? currentWeatherCode),
+      isDay: isNow ? currentIsDay : (data.hourly?.is_day?.[idx] ?? 1),
     };
   });
+
+  const dailyHumidityBounds = new Map<string, { min: number; max: number }>();
+  const hourlyHumidityArr: number[] = data.hourly?.relative_humidity_2m || [];
+  for (let hIdx = 0; hIdx < times.length; hIdx++) {
+    const dayKey = typeof times[hIdx] === 'string' ? times[hIdx].slice(0, 10) : '';
+    const humVal = hourlyHumidityArr[hIdx];
+    if (!dayKey || typeof humVal !== 'number' || isNaN(humVal)) continue;
+    const prev = dailyHumidityBounds.get(dayKey);
+    if (!prev) {
+      dailyHumidityBounds.set(dayKey, { min: humVal, max: humVal });
+    } else {
+      if (humVal < prev.min) prev.min = humVal;
+      if (humVal > prev.max) prev.max = humVal;
+    }
+  }
 
   const dayNames = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
   const dailyForecasts = (data.daily?.time || []).map((tStr: string, i: number) => {
     const dt = new Date(tStr);
-    const rainMax = data.daily.precipitation_probability_max?.[i] ?? 0;
+    const rainMax = Math.round(data.daily.precipitation_probability_max?.[i] ?? 0);
     const dailyCode =
       typeof data.daily.weather_code?.[i] === 'number'
         ? data.daily.weather_code[i]
         : rainMax > 50
           ? 61
           : 1;
-    const condText =
-      dailyCode === 0
-        ? 'Açık & Güneşli'
-        : dailyCode === 1
-          ? 'Az Bulutlu'
-          : dailyCode === 2
-            ? 'Parçalı Bulutlu'
-            : dailyCode === 3
-              ? 'Çok Bulutlu'
-              : dailyCode === 45 || dailyCode === 48
-                ? 'Sisli / Puslu'
-                : dailyCode >= 51 && dailyCode <= 57
-                  ? 'Hafif Çisenti'
-                  : (dailyCode >= 61 && dailyCode <= 67) || (dailyCode >= 80 && dailyCode <= 82)
-                    ? 'Yağışlı'
-                    : (dailyCode >= 71 && dailyCode <= 77) || (dailyCode >= 85 && dailyCode <= 86)
-                      ? 'Kar Yağışlı'
-                      : dailyCode >= 95
-                        ? 'Gök Gürültülü Sağanak'
-                        : rainMax > 50
-                          ? 'Yağış Bekleniyor'
-                          : 'Parçalı Bulutlu';
+    const dayKey = typeof tStr === 'string' ? tStr.slice(0, 10) : '';
+    const humBounds = dailyHumidityBounds.get(dayKey);
+    const dailyWind = data.daily.wind_speed_10m_max?.[i];
+
     return {
       dayName: dayNames[dt.getUTCDay()] || 'Gün',
       dateStr: `${pad(dt.getUTCDate())}.${pad(dt.getUTCMonth() + 1)}`,
       hadise: '',
-      conditionText: condText,
+      conditionText: describeWmo(dailyCode, rainMax),
       weatherCode: dailyCode,
-      minTemp: data.daily.temperature_2m_min?.[i] ?? data.current.temperature_2m,
-      maxTemp: data.daily.temperature_2m_max?.[i] ?? data.current.temperature_2m,
-      minHumidity: 40,
-      maxHumidity: 85,
-      windSpeed: 10,
+      minTemp: round1(data.daily.temperature_2m_min?.[i] ?? currentTemp),
+      maxTemp: round1(data.daily.temperature_2m_max?.[i] ?? currentTemp),
+      minHumidity: humBounds ? Math.round(humBounds.min) : Math.max(25, currentHumidity - 15),
+      maxHumidity: humBounds ? Math.round(humBounds.max) : Math.min(95, currentHumidity + 15),
+      windSpeed: typeof dailyWind === 'number' ? round1(dailyWind) : currentWind,
     };
   });
 
@@ -365,21 +410,22 @@ export async function fetchOpenMeteoDirect(): Promise<DetailedWeatherInfo> {
 
   return {
     provider: 'openmeteo',
-    temperature: data.current.temperature_2m,
-    apparentTemperature: data.current.apparent_temperature || data.current.temperature_2m,
-    humidity: data.current.relative_humidity_2m ?? 60,
-    windSpeed: data.current.wind_speed_10m ?? 5,
-    windDirection: data.current.wind_direction_10m || 0,
-    surfacePressure: data.current.surface_pressure || 1013,
+    temperature: currentTemp,
+    apparentTemperature: currentApparent,
+    humidity: currentHumidity,
+    windSpeed: currentWind,
+    windDirection: currentWindDir,
+    surfacePressure: currentPressure,
     rainChance: currentHourlyRainChance,
     rainChanceMax: dailyMaxRainChance,
-    weathercode: data.current.weather_code ?? 0,
-    is_day: data.current.is_day ?? 1,
-    tempMin: data.daily?.temperature_2m_min?.[0] ?? data.current.temperature_2m,
-    tempMax: data.daily?.temperature_2m_max?.[0] ?? data.current.temperature_2m,
-    sunrise: data.daily?.sunrise?.[0] || trFallbackNorm.sunrise,
-    sunset: data.daily?.sunset?.[0] || trFallbackNorm.sunset,
-    uvIndexMax: data.daily?.uv_index_max?.[0] || 0,
+    weathercode: currentWeatherCode,
+    conditionText: describeWmo(currentWeatherCode, currentHourlyRainChance),
+    is_day: currentIsDay,
+    tempMin: round1(data.daily?.temperature_2m_min?.[0] ?? currentTemp),
+    tempMax: round1(data.daily?.temperature_2m_max?.[0] ?? currentTemp),
+    sunrise: formatClockHHMM(data.daily?.sunrise?.[0], trFallbackNorm.sunrise),
+    sunset: formatClockHHMM(data.daily?.sunset?.[0], trFallbackNorm.sunset),
+    uvIndexMax: round1(data.daily?.uv_index_max?.[0] ?? 0),
     hourlyList,
     dailyForecasts,
     source: 'Open-Meteo (Sayısal Model)',
